@@ -1,0 +1,74 @@
+-- Main panel: cockpit model, lighting, and gauges/annunciators (args 200-234).
+-- Stand-in cockpit until a Su-57 cockpit .edm exists. Its own args do not match 200-234, so some
+-- stand-in parts may move oddly; set COCKPIT_SHAPE = "Cockpit_Su-57" once the real cockpit is exported.
+local COCKPIT_SHAPE = "Cockpit_Su-25T"
+
+shape_name        = COCKPIT_SHAPE
+is_EDM            = true
+new_model_format  = true
+ambient_light     = { 255, 255, 255 }
+ambient_color_day_texture    = { 72, 100, 160 }
+ambient_color_night_texture  = { 40, 60, 150 }
+ambient_color_from_devices   = { 50, 50, 40 }
+ambient_color_from_panels    = { 35, 25, 25 }
+dusk_border                  = 0.4
+draw_pilot                   = false
+external_model_canopy_arg    = 38
+use_external_views           = false
+cockpit_local_point          = { 6.60, 1.20, 0.00 }
+day_texture_set_value        = 0.0
+night_texture_set_value      = 0.1
+
+local controllers = LoRegisterPanelControls()
+
+local function gauge(arg, param, input, output)
+	local g = CreateGauge("parameter")
+	g.arg_number     = arg
+	g.input          = input
+	g.output         = output or { 0, 1 }
+	g.parameter_name = param
+	return g
+end
+
+-- Flight instruments (standby)
+gauge(200, "FM_IAS",   { 0, 1600 })          -- km/h
+gauge(201, "FM_MACH",  { 0, 2.5 })
+gauge(202, "FM_ALT",   { 0, 20000 })         -- m
+gauge(203, "FM_VVI",   { -150, 150 }, { -1, 1 })
+gauge(204, "FM_AOA",   { -10, 70 }, { -0.125, 0.875 })
+gauge(205, "FM_NZ",    { -3, 10 }, { -0.23, 0.77 })
+-- Engines
+gauge(206, "FM_RPM_L", { 0, 110 })
+gauge(207, "FM_RPM_R", { 0, 110 })
+gauge(208, "FM_EGT_L", { 0, 1200 })
+gauge(209, "FM_EGT_R", { 0, 1200 })
+gauge(210, "FM_FF_L",  { 0, 40000 })         -- kg/h
+gauge(211, "FM_FF_R",  { 0, 40000 })
+gauge(212, "FM_FUEL",  { 0, 10300 })
+-- Configuration
+gauge(213, "FM_GEAR",  { 0, 1 })
+gauge(214, "FM_FLAP",  { 0, 1 })
+gauge(215, "FM_HYD",   { 0, 1 })
+gauge(216, "FM_APU_RPM", { 0, 1 })
+-- Annunciators (0 = off, 1 = lit)
+gauge(217, "FM_STALL_WARN", { 0, 1 })
+gauge(218, "FM_LIMITER",    { 0, 1 })
+gauge(219, "LAMP_FCS_NORM", { 0, 1 })
+gauge(220, "LAMP_FCS_OVR",  { 0, 1 })
+gauge(221, "LAMP_FCS_DIR",  { 0, 1 })
+gauge(222, "FM_BAY_MAIN",   { 0, 1 })
+gauge(223, "FM_BAY_SIDE",   { 0, 1 })
+gauge(224, "LAMP_MASTER_CAUTION", { 0, 1 })
+gauge(225, "LAMP_FIRE_L",   { 0, 1 })
+gauge(226, "LAMP_FIRE_R",   { 0, 1 })
+gauge(227, "LAMP_LOW_FUEL", { 0, 1 })
+gauge(228, "LAMP_GEN_L",    { 0, 1 })
+gauge(229, "LAMP_GEN_R",    { 0, 1 })
+gauge(230, "LAMP_MASTER_ARM", { 0, 1 })
+-- Controls in the cockpit
+gauge(231, "FM_STICK_PITCH", { -1, 1 }, { -1, 1 })
+gauge(232, "FM_STICK_ROLL",  { -1, 1 }, { -1, 1 })
+gauge(233, "FM_THROTTLE",    { 0, 1 })
+gauge(234, "LAMP_CANOPY",    { 0, 1 })
+
+need_to_be_closed = true

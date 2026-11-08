@@ -1,0 +1,237 @@
+// Offline 6-DOF harness: flies the SU57 EFM through its real DCS entry points (ed_fm_*),
+// with ISA atmosphere, flat earth, rigid body. Writes CSV time histories + a summary.
+// Build: see tools/fmsim/build.sh
+#include "../../src/Aero.h"
+#include "../../src/Data.h"
+#include "../../src/FCS.h"
+#include "../../src/Params.h"
+#include <cstdio>
+#include <functional>
+#include <string>
+#include <vector>
+
+extern "C" {
+void ed_fm_simulate(double);
+void ed_fm_add_local_force(double&, double&, double&, double&, double&, double&);
+void ed_fm_add_local_moment(double&, double&, double&);
+void ed_fm_set_atmosphere(double, double, double, double, double, double, double, double);
+void ed_fm_set_surface(double, double, unsigned, double, double, double);
+void ed_fm_set_current_mass_state(double, double, double, double, double, double, double);
+void ed_fm_set_current_state_body_axis(double, double, double, double, double, double, double, double, double,
+                                       double, double, double, double, double, double, double, double, double, double, double);
+void ed_fm_set_command(int, float);
+void ed_fm_set_internal_fuel(double);
+void ed_fm_hot_start_in_air();
+void ed_fm_unlimited_fuel(bool);
+}
+namespace su57 { namespace offline { const AeroOutput& aero(); const FcsOutput& fcs(); double nz(); double thrust(int); } }
+using namespace su57;
+
+struct Quat { double w = 1, x = 0, y = 0, z = 0; };
+// NED world, std body. Returns body->world rotated vector.
+Vec3 rot(const Quat& q, const Vec3& v) {
+    double w = q.w, x = q.x, y = q.y, z = q.z;
+    return {(1 - 2 * (y * y + z * z)) * v.x + 2 * (x * y - w * z) * v.y + 2 * (x * z + w * y) * v.z,
+            2 * (x * y + w * z) * v.x + (1 - 2 * (x * x + z * z)) * v.y + 2 * (y * z - w * x) * v.z,
+            2 * (x * z - w * y) * v.x + 2 * (y * z + w * x) * v.y + (1 - 2 * (x * x + y * y)) * v.z};
+}
+Vec3 rotT(const Quat& q, const Vec3& v) { Quat c{q.w, -q.x, -q.y, -q.z}; return rot(c, v); }
+Quat fromEuler(double phi, double th, double psi) {
+    double cr = cos(phi / 2), sr = sin(phi / 2), cp = cos(th / 2), sp = sin(th / 2), cy = cos(psi / 2), sy = sin(psi / 2);
+    return {cr * cp * cy + sr * sp * sy, sr * cp * cy - cr * sp * sy, cr * sp * cy + sr * cp * sy, cr * cp * sy - sr * sp * cy};
+}
+void euler(const Quat& q, double& phi, double& th, double& psi) {
+    phi = atan2(2 * (q.w * q.x + q.y * q.z), 1 - 2 * (q.x * q.x + q.y * q.y));
+    th = asin(clamp(2 * (q.w * q.y - q.z * q.x), -1, 1));
+    psi = atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z));
+}
+void isa(double h, double& T, double& p, double& rho, double& a) {
+    if (h < 11000) { T = 288.15 - 0.0065 * h; p = 101325 * pow(T / 288.15, 5.2559); }
+    else { T = 216.65; p = 22632 * exp(-(h - 11000) / 6341.6); }
+    rho = p / (287.05 * T); a = sqrt(1.4 * 287.05 * T);
+}
+
+struct Sim {
+    Vec3 pos{0, 0, -3000}, vb{200, 0, 0}, w;  // NED pos, std body vel, std body rates
+    Quat q;
+    double mass = data::m_nominal, t = 0, dt = 0.006;
+    Vec3 I{45000, 260000, 290000};
+    Vec3 cg_dcs{0.10, 0.0, 0.0};
+    double alt() const { return -pos.z; }
+    void init(double h, double V, double alpha, double phi = 0, double psi = 0) {
+        pos = {0, 0, -h}; vb = {V * cos(alpha), 0, V * sin(alpha)}; w = {};
+        q = fromEuler(phi, alpha, psi); t = 0;
+        ed_fm_set_current_mass_state(mass, cg_dcs.x, cg_dcs.y, cg_dcs.z, I.x, I.z, I.y);
+        ed_fm_hot_start_in_air(); ed_fm_unlimited_fuel(true); ed_fm_set_internal_fuel(6000);
+    }
+    void step() {
+        double T, p, rho, a; isa(alt(), T, p, rho, a);
+        ed_fm_set_atmosphere(alt(), T, a, rho, p, 0, 0, 0);
+        ed_fm_set_surface(0, 0, 0, 0, 1, 0);
+        ed_fm_set_current_mass_state(mass, cg_dcs.x, cg_dcs.y, cg_dcs.z, I.x, I.z, I.y);
+        double phi, th, psi; euler(q, phi, th, psi);
+        // std -> DCS: v(x, -z, y); omega: wx=p, wy=-r, wz=q
+        ed_fm_set_current_state_body_axis(0, 0, 0, vb.x, -vb.z, vb.y, 0, 0, 0, 0, 0, 0, w.x, -w.z, w.y, psi, th, phi, 0, 0);
+        ed_fm_simulate(dt);
+        double fx, fy, fz, px, py, pz, mx, my, mz;
+        ed_fm_add_local_force(fx, fy, fz, px, py, pz);
+        ed_fm_add_local_moment(mx, my, mz);
+        Vec3 F(fx, fz, -fy), M(mx, mz, -my);                // DCS -> std
+        Vec3 g = rotT(q, Vec3(0, 0, G0));
+        Vec3 vdot = F * (1.0 / mass) + g - cross(w, vb);
+        Vec3 Iw(I.x * w.x, I.y * w.y, I.z * w.z), h = M - cross(w, Iw);
+        Vec3 wdot(h.x / I.x, h.y / I.y, h.z / I.z);
+        vb += vdot * dt; w += wdot * dt;
+        pos += rot(q, vb) * dt;
+        Quat dq{0, w.x, w.y, w.z};                          // q_dot = 0.5 q * (0,w)
+        Quat qd{-0.5 * (q.x * dq.x + q.y * dq.y + q.z * dq.z), 0.5 * (q.w * dq.x + q.y * dq.z - q.z * dq.y),
+                0.5 * (q.w * dq.y + q.z * dq.x - q.x * dq.z), 0.5 * (q.w * dq.z + q.x * dq.y - q.y * dq.x)};
+        q.w += qd.w * dt; q.x += qd.x * dt; q.y += qd.y * dt; q.z += qd.z * dt;
+        double n = sqrt(q.w * q.w + q.x * q.x + q.y * q.y + q.z * q.z); q.w /= n; q.x /= n; q.y /= n; q.z /= n;
+        t += dt;
+    }
+    double V() const { return vb.norm(); }
+    double alpha() const { return atan2(vb.z, vb.x); }
+    double beta() const { return asin(clamp(vb.y / V(), -1, 1)); }
+};
+
+static void cmd(int c, float v) { ed_fm_set_command(c, v); }
+static void setFcs(int mode) { Param("FCS_MODE").set(mode); }
+
+struct Log {
+    FILE* f;
+    explicit Log(const std::string& n) { f = fopen(("out/" + n + ".csv").c_str(), "w");
+        fprintf(f, "t,V_kmh,alt,alpha,beta,nz,phi,theta,p,q,r,x_sep,CL,stick,dh,tvc,mach\n"); }
+    ~Log() { fclose(f); }
+    void row(const Sim& s, double stick) {
+        double phi, th, psi; euler(s.q, phi, th, psi);
+        double T, p, rho, a; isa(s.alt(), T, p, rho, a);
+        fprintf(f, "%.3f,%.1f,%.1f,%.2f,%.2f,%.2f,%.1f,%.1f,%.1f,%.1f,%.1f,%.3f,%.3f,%.3f,%.2f,%.2f,%.3f\n", s.t, s.V() * 3.6,
+                s.alt(), deg(s.alpha()), deg(s.beta()), offline::nz(), deg(phi), deg(th), deg(s.w.x), deg(s.w.y), deg(s.w.z),
+                offline::aero().x_sep, offline::aero().CL, stick, deg(offline::fcs().dh), deg(offline::fcs().tvc_pL), s.V() / a);
+    }
+};
+
+// Throttle helper: 0 idle, 0.8 MIL, 1.0 max AB  (DCS axis value = 1 - 2*thr)
+static void throttle(double thr) { cmd(2004, (float)(1 - 2 * thr)); }
+
+// ---------------------------------------------------------------- scenarios
+// Decelerating constant-load-factor turn: pilot bank = acos(1/n) and pulls to hold n.
+// Returns the speed at which n can no longer be held (stall or limiter).
+double turnStall(double n, int mode, bool landing, const char* name, double* aoa_at = nullptr, double* drop = nullptr, double* Vbreak = nullptr) {
+    Sim s; double V0 = landing ? (330 + 70 * (n - 1)) / 3.6 : 450 / 3.6 + 60 * (n - 1);
+    s.init(landing ? 1500 : 3000, V0, rad(6), acos(1 / n));
+    setFcs(mode);
+    cmd(landing ? 431 : 430, 0); cmd(landing ? 146 : 145, 0);
+    throttle(0.0);
+    Log log(name);
+    double stick = 0, i_err = 0, Vstall = -1, phi_ref = acos(1 / n), held = 0, t_st = 0;
+    for (int k = 0; s.t < 90; ++k) {
+        double phi, th, psi; euler(s.q, phi, th, psi);
+        double e = n - offline::nz();
+        i_err = clamp(i_err + e * s.dt, -3, 3);
+        stick = clamp(0.15 * e + 0.25 * i_err, -1, 1);
+        double roll = clamp(1.5 * (phi_ref - phi) - 0.3 * s.w.x, -1, 1);
+        if (Vstall > 0) roll = 0, stick = 1;                 // after the break the pilot keeps pulling (worst case)
+        cmd(2001, (float)stick); cmd(2002, (float)roll);
+        s.step();
+        if (Vbreak && *Vbreak <= 0 && offline::aero().x_sep < 0.5) *Vbreak = s.V() * 3.6;
+        if (s.t > 8 && e > 0.15) held += s.dt; else held = 0;
+        if (Vstall < 0 && held > 0.5) {
+            Vstall = s.V() * 3.6; t_st = s.t; if (aoa_at) *aoa_at = deg(s.alpha());
+        }
+        if (k % 10 == 0) log.row(s, stick);
+        if (Vstall > 0 && drop) *drop = std::max(*drop, std::fabs(deg(phi) - deg(phi_ref)));
+        if (Vstall > 0 && s.t > t_st + 6) break;
+        if (s.alt() < 50) break;
+    }
+    return Vstall;
+}
+
+// Level acceleration run at fixed throttle to measure top speed (altitude hold by stick).
+double topSpeed(double h, double thr, double V0, double tmax, const char* name) {
+    Sim s; s.init(h, V0, rad(3)); setFcs(0); cmd(430, 0); throttle(thr);
+    Log log(name); double ih = 0, Vprev = 0, M = 0;
+    for (int k = 0; s.t < tmax; ++k) {
+        double eh = h - s.alt(), vz = -rot(s.q, s.vb).z;
+        ih = clamp(ih + eh * s.dt, -200, 200);
+        double stick = clamp(0.004 * eh - 0.02 * vz + 0.0004 * ih, -0.3, 0.3);
+        cmd(2001, (float)stick); cmd(2002, 0);
+        s.step();
+        if (k % 50 == 0) log.row(s, stick);
+        if (k % 1667 == 0) { if (std::fabs(s.V() - Vprev) < 0.3 && s.t > 30) break; Vprev = s.V(); }
+        double T, p, rho, a; isa(s.alt(), T, p, rho, a); M = s.V() / a;
+    }
+    return M;
+}
+
+// Full-stick roll at given speed, returns peak roll rate deg/s.
+double rollRate(double Vkmh, double h, const char* name) {
+    Sim s; s.init(h, Vkmh / 3.6, rad(3)); setFcs(0); throttle(0.75);
+    Log log(name); double pk = 0;
+    for (int k = 0; s.t < 6; ++k) {
+        cmd(2001, 0.0f); cmd(2002, s.t > 1 && s.t < 4 ? 1.0f : 0.0f);
+        s.step(); pk = std::max(pk, deg(s.w.x)); if (k % 5 == 0) log.row(s, 0);
+    }
+    return pk;
+}
+
+// Pitch step: full aft stick for 4 s at given speed; returns peak nz and peak alpha.
+void pitchPull(double Vkmh, double h, int mode, const char* name, double& nzpk, double& apk) {
+    Sim s; s.init(h, Vkmh / 3.6, rad(3)); setFcs(mode); throttle(0.9);
+    Log log(name); nzpk = apk = 0;
+    for (int k = 0; s.t < 8; ++k) {
+        cmd(2001, s.t > 1 && s.t < 5 ? 1.0f : 0.0f); cmd(2002, 0);
+        s.step(); nzpk = std::max(nzpk, offline::nz()); apk = std::max(apk, deg(s.alpha()));
+        if (k % 5 == 0) log.row(s, 0);
+    }
+}
+
+// Alpha sweep "stall" with FCS in DIRECT: slow pitch-up to 60 deg, then back: shows CL hysteresis.
+void hysteresis(const char* name) {
+    FILE* f = fopen((std::string("out/") + name + ".csv").c_str(), "w");
+    fprintf(f, "alpha,CL_up,CL_down,CL_static\n");
+    Aero up, dn, st; AeroInput in; in.V = 120; in.mach = 0.35; in.rho = 1.0;
+    std::vector<double> a_up, cl_up;
+    double dt = 0.006, rate = rad(15);  // 15 deg/s sweep
+    for (double a = 0; a <= rad(60); a += rate * dt) { in.alpha = a; a_up.push_back(a); cl_up.push_back(up.compute(in, dt, true).CL); }
+    dn = up; std::vector<double> cl_dn(a_up.size());
+    for (int i = (int)a_up.size() - 1; i >= 0; --i) { in.alpha = a_up[i]; cl_dn[i] = dn.compute(in, dt, true).CL; }
+    for (size_t i = 0; i < a_up.size(); i += 10) {
+        in.alpha = a_up[i]; Aero s2; for (int k = 0; k < 2000; ++k) s2.compute(in, dt, true);
+        fprintf(f, "%.2f,%.4f,%.4f,%.4f\n", deg(a_up[i]), cl_up[i], cl_dn[i], s2.compute(in, dt, false).CL);
+    }
+    fclose(f);
+}
+
+int main() {
+    std::system("mkdir -p out");
+    FILE* sum = fopen("out/summary.txt", "w");
+    auto P = [&](const char* fmt, auto... v) { printf(fmt, v...); fprintf(sum, fmt, v...); };
+    hysteresis("cl_hysteresis");
+
+    P("== Stall / minimum speed vs load factor (decelerating level turn at idle, 25 t) ==\n");
+    P("V_hold = speed where n can no longer be held; V_break = flow breakdown (x_sep<0.5).\n");
+    P("%-3s | %-22s | %-36s | %-22s | %-40s\n", "n", "clean NORMAL V_hold", "clean OVERRIDE V_break (sqrt-n law)", "landing NORMAL V_hold", "landing OVERRIDE V_break (sqrt-n) wingdrop");
+    double Vb1 = 0, Vl1 = 0;
+    for (double n : {1.0, 1.5, 2.0, 3.0, 4.0}) {
+        char a[64]; double an = 0, ao = 0, al = 0, aln = 0, d = 0, d0 = 0, vbo = 0, vbl = 0;
+        snprintf(a, 64, "turn_n%.1f_normal", n);   double vn = turnStall(n, 0, false, a, &an);
+        snprintf(a, 64, "turn_n%.1f_override", n); turnStall(n, 1, false, a, &ao, &d0, &vbo);
+        snprintf(a, 64, "turn_n%.1f_land_norm", n); double vln = n <= 2 ? turnStall(n, 0, true, a, &aln) : -1;
+        snprintf(a, 64, "turn_n%.1f_land_ovrd", n); if (n <= 2) turnStall(n, 1, true, a, &al, &d, &vbl);
+        if (n == 1) { Vb1 = vbo; Vl1 = vbl; }
+        P("%-3.1f | %4.0f km/h @ a=%4.1f      | %4.0f km/h (%4.0f)                   | %4.0f km/h @ a=%4.1f    | %4.0f km/h (%4.0f)  %3.0f deg\n",
+          n, vn, an, vbo, Vb1 * sqrt(n), vln, aln, n <= 2 ? vbl : -1, Vl1 * sqrt(n), d);
+    }
+    P("\n== Point performance ==\n");
+    P("Max Mach, MIL,   11 km : %.2f (supercruise)\n", topSpeed(11000, 0.80, 330, 600, "top_mil_11km"));
+    P("Max Mach, MAX AB 11 km : %.2f\n", topSpeed(11000, 1.00, 450, 600, "top_ab_11km"));
+    P("Max Mach, MAX AB  SL   : %.2f\n", topSpeed(200, 1.00, 300, 300, "top_ab_sl"));
+    P("Roll rate 600 km/h 3 km: %.0f deg/s\n", rollRate(600, 3000, "roll_600"));
+    double nz, a;
+    pitchPull(800, 3000, 0, "pull_800_normal", nz, a);  P("Full pull 800 km/h NORMAL : nz %.1f  alpha %.1f\n", nz, a);
+    pitchPull(400, 3000, 0, "pull_400_normal", nz, a);  P("Full pull 400 km/h NORMAL : nz %.1f  alpha %.1f\n", nz, a);
+    pitchPull(400, 3000, 1, "pull_400_override", nz, a); P("Full pull 400 km/h OVERRIDE: nz %.1f  alpha %.1f\n", nz, a);
+    fclose(sum);
+}

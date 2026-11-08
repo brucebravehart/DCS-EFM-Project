@@ -1,0 +1,177 @@
+"""Procedural PBR texture set for the Su-57 base mesh (same planform atlas as make_mesh.py).
+Outputs DDS for DCS + small PNG previews:
+  su57_airframe_diff.dds      base colour (sRGB): grey-blue splinter camo, grime, insignia
+  su57_airframe_RoughMet.dds  DCS RoughMet: R = ambient occlusion, G = roughness, B = metallic
+  su57_airframe_nrm.dds       tangent-space normal map (OpenGL +Y) from panel-line/rivet height map
+  su57_nozzle_*.dds           metallic petal nozzle with heat tint
+Usage: python3 make_textures.py [size]   (default 4096)
+"""
+import os, sys, numpy as np
+from PIL import Image, ImageDraw
+from scipy import ndimage
+from scipy.spatial import cKDTree
+from geometry import *
+
+N = int(sys.argv[1]) if len(sys.argv) > 1 else 4096
+OUT = "../../SU57/Liveries/Su-57/default"
+PREV = "../../SU57/Liveries/Su-57/preview"
+os.makedirs(OUT, exist_ok=True); os.makedirs(PREV, exist_ok=True)
+rng = np.random.default_rng(57)
+S = N / 4096.0                                       # line widths scale with resolution
+
+def px(x, z, bottom=False):                          # world (x, z) -> atlas pixel
+    u = (X_NOSE - x) / L; v = 0.25 + z / (4 * Z_HALF * 1.02) + (0.5 if bottom else 0)
+    return (u * N, v * N)
+
+def fin_px(x, h, side):
+    return ((0.02 + (FIN["root_x_le"] - x) * 0.055) * N, ((0.01 if side > 0 else 0.38) + h * 0.045) * N)
+
+def panel_poly(p, side, bottom, eta=(0, 1), xi=(0, 1)):
+    pts = []
+    for ee, cc in ((eta[0], xi[0]), (eta[1], xi[0]), (eta[1], xi[1]), (eta[0], xi[1])):
+        z = p["root_z"] + ee * (p["tip_z"] - p["root_z"])
+        le = p["root_le"] + ee * (p["tip_le"] - p["root_le"]); te = p["root_te"] + ee * (p["tip_te"] - p["root_te"])
+        pts.append(px(le - cc * (le - te), side * z, bottom))
+    return pts
+
+def fuse_poly(bottom):
+    xs = np.linspace(X_NOSE, FUSE[-1, 0], 80)
+    return [px(x, fuselage_halfwidth(x), bottom) for x in xs] + [px(x, -fuselage_halfwidth(x), bottom) for x in xs[::-1]]
+
+def fin_poly(side):
+    return [fin_px(FIN["root_x_le"], 0, side), fin_px(FIN["tip_x_le"], FIN["height"], side),
+            fin_px(FIN["tip_x_te"], FIN["height"], side), fin_px(FIN["root_x_te"], 0, side)]
+
+# ---------------- coverage mask + height map (panel lines, hinge gaps, rivets) ----------------
+mask = Image.new("L", (N, N), 0); md = ImageDraw.Draw(mask)
+H = Image.new("F", (N, N), 0.0); hd = ImageDraw.Draw(H)
+w_line, w_gap = max(1, int(3 * S)), max(2, int(6 * S))
+
+def outline(poly, depth, w): hd.line(poly + [poly[0]], fill=depth, width=w)
+
+for bottom in (False, True):
+    md.polygon(fuse_poly(bottom), fill=255)
+    for side in (1, -1):
+        for p in (WING, LEVCON, STAB):
+            poly = panel_poly(p, side, bottom); md.polygon(poly, fill=255); outline(poly, -1.0, w_gap)
+        outline(panel_poly(WING, side, bottom, (0.25, 1), (1 - FLAPERON_FRAC, 1)), -1.0, w_gap)    # flaperon
+        for f in (0.15, 0.45):                                                                    # spars
+            outline(panel_poly(WING, side, bottom, (0, 1), (f, f)), -0.5, w_line)
+        for ee in np.linspace(0.12, 0.92, 7):                                                     # ribs
+            outline(panel_poly(WING, side, bottom, (ee, ee), (0.05, 1 - FLAPERON_FRAC)), -0.5, w_line)
+    # fuselage frames and longerons
+    for x in np.arange(8.6, -8.6, -0.95):
+        hw = fuselage_halfwidth(x) * 0.97
+        hd.line([px(x, -hw, bottom), px(x, hw, bottom)], fill=-0.5, width=w_line)
+    for zz in (0.55, 1.35):
+        xs = [x for x in np.linspace(8.0, -8.4, 60) if fuselage_halfwidth(x) > zz + 0.1]
+        for sgn in (1, -1): hd.line([px(x, sgn * zz, bottom) for x in xs], fill=-0.5, width=w_line)
+
+def sawtooth_rect(x0, x1, z0, z1, bottom, teeth=8):
+    """Stealth-style serrated panel edges (bay doors, access panels)."""
+    pts = []
+    for k in range(teeth * 2 + 1):                     # forward edge
+        z = z0 + (z1 - z0) * k / (teeth * 2); pts.append(px(x0 - (0.18 if k % 2 else 0), z, bottom))
+    for k in range(teeth * 2 + 1):                     # aft edge
+        z = z1 - (z1 - z0) * k / (teeth * 2); pts.append(px(x1 + (0.18 if k % 2 else 0), z, bottom))
+    outline(pts, -1.0, w_gap)
+
+for x0, x1, zc in ((1.7, -3.9, 0.0),):                 # main tandem bay (bottom)
+    for sgn in (1, -1): sawtooth_rect(x0, x1, 0.02 * sgn, 0.95 * sgn, True)
+for sgn in (1, -1):
+    sawtooth_rect(3.1, 1.5, 1.6 * sgn, 2.2 * sgn, True, 4)     # side bays under LEVCON roots
+    sawtooth_rect(-0.4, -2.1, 1.3 * sgn, 2.0 * sgn, True, 4)   # main gear doors
+    sawtooth_rect(2.0, 0.8, 0.6 * sgn, 1.2 * sgn, False, 4)    # top access panels
+    sawtooth_rect(-3.0, -4.6, 0.7 * sgn, 1.6 * sgn, False, 5)
+sawtooth_rect(7.2, 5.6, -0.35, 0.35, True, 3)                  # nose gear doors
+for side in (1, -1):                                           # fins
+    poly = fin_poly(side); md.polygon(poly, fill=255); outline(poly, -1.0, w_gap)
+    for hh in (0.8, 1.6): hd.line([fin_px(FIN["root_x_le"] + hh / FIN["height"] * (FIN["tip_x_le"] - FIN["root_x_le"]) - 0.1, hh, side),
+                                    fin_px(FIN["root_x_te"] + hh / FIN["height"] * (FIN["tip_x_te"] - FIN["root_x_te"]) + 0.1, hh, side)], fill=-0.5, width=w_line)
+
+H = np.asarray(H, dtype=np.float32); M = np.asarray(mask, dtype=np.float32) / 255
+# rivet rows along frames (small domes)
+riv = np.zeros_like(H); ys, xs = np.nonzero(H < -0.4)
+sel = rng.random(len(ys)) < 0.02
+riv[np.clip(ys[sel] + int(5 * S), 0, N - 1), xs[sel]] = 1.0
+riv = ndimage.gaussian_filter(riv, 1.0 * S) * 6
+H = ndimage.gaussian_filter(H, 0.8 * S) + riv * 0.25
+
+# ---------------- base colour: splinter camo ----------------
+def splinter(seed_count, angle):
+    pts = rng.random((seed_count, 2)) * N
+    c, s = np.cos(angle), np.sin(angle)
+    R = np.array([[c, -s], [s, c]])
+    tree = cKDTree(pts @ R.T)
+    step = 2 if N >= 2048 else 1
+    g = np.mgrid[0:N:step, 0:N:step].reshape(2, -1).T[:, ::-1].astype(np.float32)
+    _, idx = tree.query(g @ R.T, p=1)                   # Manhattan metric -> angular, faceted cells
+    lab = idx.reshape(N // step, N // step)
+    return np.kron(lab, np.ones((step, step), dtype=lab.dtype))[:N, :N]
+
+PAL_TOP = np.array([[155, 168, 178], [118, 131, 142], [ 78,  90, 102], [196, 204, 210], [ 98, 120, 140]], np.float32)
+P_TOP = [0.38, 0.27, 0.15, 0.12, 0.08]
+PAL_BOT = np.array([[185, 195, 202], [168, 180, 190], [210, 216, 220]], np.float32)
+P_BOT = [0.5, 0.3, 0.2]
+
+lab = splinter(260, np.radians(31))
+ctop = PAL_TOP[rng.choice(len(PAL_TOP), lab.max() + 1, p=P_TOP)][lab]
+cbot = PAL_BOT[rng.choice(len(PAL_BOT), lab.max() + 1, p=P_BOT)][lab]
+vv = (np.arange(N) / N)[:, None, None]
+col = np.where(vv < 0.5, ctop, cbot)
+
+# grime: darker along panel lines, aft-streaked noise
+noise = ndimage.gaussian_filter(rng.standard_normal((N // 8, N // 8)).astype(np.float32), (0.6, 3.0))
+noise = np.array(Image.fromarray(noise).resize((N, N), Image.BICUBIC))
+grime = np.clip(-H, 0, 1) * 0.35 + noise * 0.04
+col *= (1 - grime)[..., None]
+
+# insignia: red star with white/blue edge on fins and lower wings
+def star(cx, cy, r):
+    pts = []
+    for k in range(10):
+        a = -np.pi / 2 + k * np.pi / 5; rr = r if k % 2 == 0 else r * 0.40
+        pts.append((cx + rr * np.cos(a), cy + rr * np.sin(a)))
+    return pts
+img = Image.fromarray(np.clip(col, 0, 255).astype(np.uint8)); d = ImageDraw.Draw(img)
+spots = [fin_px(-7.4, 1.2, 1), fin_px(-7.4, 1.2, -1)]
+for side in (1, -1): spots.append(px(-4.6, side * 5.4, True))
+for cx, cy in spots:
+    r = 0.022 * N
+    d.polygon(star(cx, cy, r * 1.22), fill=(40, 70, 150)); d.polygon(star(cx, cy, r * 1.10), fill=(235, 235, 235))
+    d.polygon(star(cx, cy, r), fill=(190, 30, 35))
+col = np.asarray(img, np.float32)
+col = col * M[..., None] + 128 * (1 - M[..., None])          # neutral grey outside the islands
+
+# ---------------- RoughMet + AO + normal ----------------
+ao = np.clip(1 - ndimage.gaussian_filter(np.clip(-H, 0, 1), 4 * S) * 1.6, 0.35, 1)
+rough = np.clip(0.62 + (lab % 3 - 1) * 0.03 + np.clip(-H, 0, 1) * 0.15 + noise * 0.05, 0.3, 0.9)
+metal = np.zeros_like(rough)
+rm = np.stack([ao, rough, metal], -1)
+
+def normal_from_height(h, strength):
+    gy, gx = np.gradient(h * strength)
+    n = np.stack([-gx, gy, np.ones_like(h)], -1)              # OpenGL convention (+Y up)
+    n /= np.linalg.norm(n, axis=-1, keepdims=True)
+    return ((n * 0.5 + 0.5) * 255).astype(np.uint8)
+nrm = normal_from_height(H, 6.0 / S)
+
+def save(name, arr, fmt):
+    im = Image.fromarray(arr if arr.dtype == np.uint8 else np.clip(arr * 255, 0, 255).astype(np.uint8))
+    im.convert("RGBA" if fmt == "DXT5" else "RGB").save(f"{OUT}/{name}.dds", pixel_format=fmt)
+    im.convert("RGB").resize((1024, 1024), Image.LANCZOS).save(f"{PREV}/{name}.png")
+
+save("su57_airframe_diff", np.clip(col, 0, 255).astype(np.uint8), "DXT1")
+save("su57_airframe_RoughMet", rm.astype(np.float32), "DXT1")
+save("su57_airframe_nrm", nrm, "DXT5")
+
+# ---------------- nozzle (512^2): petals, heat tint, metallic ----------------
+n = 512; u = np.linspace(0, 1, n)[None, :]; v = np.linspace(0, 1, n)[:, None]
+petal = (np.abs(((v * 24) % 1) - 0.5) < 0.03).astype(np.float32)
+heat = np.clip(1 - u, 0, 1)                                  # hot at the throat (u small)
+base = np.stack([110 + 60 * heat ** 2, 100 + 30 * heat, 95 - 25 * heat], -1) * (1 - 0.35 * petal[..., None])
+base = np.broadcast_to(base, (n, n, 3))
+save("su57_nozzle_diff", base.astype(np.uint8), "DXT1")
+save("su57_nozzle_RoughMet", np.stack(np.broadcast_arrays(1 - 0.4 * petal, 0.35 + 0.25 * heat, np.full((n, n), 0.9)), -1).astype(np.float32), "DXT1")
+save("su57_nozzle_nrm", normal_from_height(np.broadcast_to(-petal, (n, n)).astype(np.float32), 4.0), "DXT5")
+print("textures written:", OUT)
