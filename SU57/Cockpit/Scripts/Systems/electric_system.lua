@@ -15,11 +15,13 @@ dev:listen_command(device_commands.GenR)
 function post_initialize()
 	local birth = LockOn_Options.init_conditions.birth_place
 	local hot = birth == "GROUND_HOT" or birth == "AIR_HOT"
-	battery, genL, genR = hot, hot, hot
-	set_arg(100, hot and 1 or 0); set_arg(101, hot and 1 or 0); set_arg(102, hot and 1 or 0)
+	-- Generator switches are left ON (as in the real jet), so a cold start via autostart still gets AC
+	-- power once the engines pass 60 % N2; otherwise the FCS would drop into DIRECT after take-off.
+	battery, genL, genR = hot, true, true
+	set_arg(100, hot and 1 or 0); set_arg(101, 1); set_arg(102, 1)
 	try(dev, "DC_Battery_on", hot)
-	try(dev, "AC_Generator_1_on", hot)
-	try(dev, "AC_Generator_2_on", hot)
+	try(dev, "AC_Generator_1_on", true)
+	try(dev, "AC_Generator_2_on", true)
 end
 
 function SetCommand(command, value)

@@ -20,8 +20,10 @@ mount_vfs_model_path   (current_mod_path .. "/Shapes")
 mount_vfs_liveries_path(current_mod_path .. "/Liveries")
 mount_vfs_texture_path (current_mod_path .. "/Liveries/Su-57/default")
 
--- Weapons must be declared before the aircraft that references their CLSIDs.
-dofile(current_mod_path .. '/Weapons/SU57_Weapons.lua')
+-- Custom weapons (Weapons/SU57_Weapons.lua) are NOT loaded: they use DCS missile schemes without the
+-- scheme sub-tables (seeker, autopilot, ...), which made DCS's db_scan fail at startup
+-- ("utils.lua:4: bad argument #1 to 'pairs'"). SU57.lua uses stock DCS weapons as stand-ins until
+-- the custom declarations are rewritten.
 dofile(current_mod_path .. '/Views.lua')
 dofile(current_mod_path .. '/SU57.lua')
 make_view_settings('Su-57', ViewSettings, SnapViews)

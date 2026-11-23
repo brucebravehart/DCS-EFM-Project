@@ -1,6 +1,7 @@
 -- 34 clickables, connectors PNT_100 .. PNT_161 (needs the Su-57 cockpit model to be clickable).
 dofile(LockOn_Options.script_path .. "devices.lua")
 dofile(LockOn_Options.script_path .. "command_defs.lua")
+_ = _ or function(s) return s end   -- the cockpit Lua state has no translation function
 
 class_type = class_type or { NULL = 0, BTN = 1, TUMB = 2, SNGBTN = 3, LEV = 4, MOVABLE_LEV = 5 }
 cursor_mode = cursor_mode or { CUMODE_CLICKABLE = 0, CUMODE_CLICKABLE_AND_CAMERA = 1, CUMODE_CAMERA = 2 }

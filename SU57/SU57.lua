@@ -12,12 +12,20 @@ local function wing_store(clsids)
 	return t
 end
 
-local W = SU57_W
-local AA_WING_OUT = wing_store({ W.R77M.clsid })
-local WING_MID    = wing_store({ W.R77M.clsid, W.R37M.clsid, W.KH69.clsid, W.KAB500S.clsid })
-local WING_IN     = wing_store({ W.R77M.clsid, W.R37M.clsid, W.KH58USHK.clsid, W.KH59MK2.clsid, W.KH69.clsid, W.KAB500S.clsid })
-local MAIN_BAY    = wing_store({ W.R77M.clsid, W.KH59MK2.clsid, W.KH69.clsid, W.KAB500S.clsid })
-local SIDE_BAY    = wing_store({ W.R74M2.clsid })
+-- Stock DCS weapons as stand-ins (CLSIDs as used by the Su-34 / MiG-29 in this DCS install).
+-- The custom Su-57 weapons in Weapons/SU57_Weapons.lua are not loaded yet (see entry.lua).
+SU57_STOCK = {
+	R77  = "{B4C01D60-A8A3-4237-BD72-CA7655BC0FE9}",   -- R-77      (stand-in for R-77M / R-37M)
+	R73  = "{FBC29BFE-3D24-4C64-B81D-941239D12249}",   -- R-73      (stand-in for R-74M2)
+	-- Air-to-ground stand-ins left out: "{X-31P}" etc. are missile CLSIDs used inside launcher
+	-- definitions, not pylon store CLSIDs, and made db_scan assert (db_units.lua:34).
+}
+local W = SU57_STOCK
+local AA_WING_OUT = wing_store({ W.R77, W.R73 })
+local WING_MID    = wing_store({ W.R77, W.R73 })
+local WING_IN     = wing_store({ W.R77, W.R73 })
+local MAIN_BAY    = wing_store({ W.R77 })
+local SIDE_BAY    = wing_store({ W.R73 })
 
 -- pylon(number, type, x, y, z, params, launchers). Positions in the model frame (x fwd, y up, z right).
 local function st(n, x, y, z, launchers)
@@ -29,20 +37,31 @@ SU57 = {
 	DisplayName      = _('Su-57'),
 	DisplayNameShort = _('Su-57'),
 	ViewSettings     = ViewSettings,
+	-- Picture / Rate / CanopyGeometry: present in every stock aircraft; db_scan asserts without them
+	Picture          = "Su-27.png",   -- stand-in encyclopedia picture
+	Rate             = 50,            -- reward points in multiplayer
+	CanopyGeometry   = makeAirplaneCanopyGeometry(LOOK_GOOD, LOOK_GOOD, LOOK_AVERAGE),
 
 	HumanCockpit     = true,
 	HumanCockpitPath = current_mod_path .. '/Cockpit/',
 
 	Shape = SHAPE,
 	shape_table_data = {
-		{ file = SHAPE, life = 20, vis = 3, desrt = 'su-27-oblomok', fire = { 300, 2 }, username = 'Su-57',
+		-- own shape name: without "name" the entry is registered as the file name ("su-27"), which the
+		-- stock Su-27 already declares
+		{ name = "Su-57", file = SHAPE, life = 20, vis = 3, desrt = 'su-27-oblomok', fire = { 300, 2 }, username = 'Su-57',
 		  index = WSTYPE_PLACEHOLDER, classname = "lLandPlane", positioning = "BYNORMAL", drawonmap = true },
-		{ name = "su-27-oblomok", file = "su-27-oblomok", fire = { 240, 2 } },
+		-- debris shape "su-27-oblomok" is already declared by the stock Su-27; declaring it again breaks db_scan
 	},
 
+	-- WorldID is required by db_scan (like the stock aircraft and the A-4E-C mod); without it
+	-- db_units.lua:34 asserts
+	WorldID     = WSTYPE_PLACEHOLDER,
 	mapclasskey = "P0091000024",
 	attribute   = { wsType_Air, wsType_Airplane, wsType_Fighter, WSTYPE_PLACEHOLDER, "Multirole fighters", "Refuelable" },
 	Categories  = { "{78EFB7A2-FD52-4b57-A6A6-3BF0E1D6555F}", "Interceptor" },
+	Countries   = { "Russia" },
+	country_of_origin = "RUS",
 
 	-- Mass (kg)
 	M_empty    = 18500,
@@ -109,7 +128,11 @@ SU57 = {
 	},
 
 	crew_members = {
-		[1] = { ejection_seat_name = 17, drop_canopy_name = 41, pos = { 6.6, 1.15, 0 }, canopy_pos = { 6.6, 1.15, 0 } },
+		-- pilot_name is required (stand-in: the stock J-11A pilot shape); seat / canopy 0 = default. Without
+		-- pilot_name (and with seat 17 / canopy 41) db_scan asserted
+		-- (db_units.lua:34).
+		[1] = { pilot_name = "pilot_j11a", ejection_seat_name = 0, drop_canopy_name = 0, pos = { 6.6, 1.15, 0 },
+		        pilot_body_arg = 50, canopy_arg = 38, can_be_playable = true, role = "pilot", role_display_name = _("Pilot") },
 	},
 
 	fires_pos = {
@@ -133,8 +156,8 @@ SU57 = {
 	},
 
 	-- AI sensors: stock stand-ins until N036 / 101KS are modelled (report section 8).
-	Sensors = { RADAR = "N-019M", IRST = "OLS-27", RWR = "Abstract RWR" },
-	Countermeasures = { ECM = "AN/ALQ-135" },
+	Sensors = { RADAR = "N-011M", IRST = "OLS-27", RWR = "Abstract RWR" },
+	Countermeasures = { ECM = { "Sorbciya" } },
 	HumanRadio = { frequency = 124.0, editable = true, minFrequency = 100.000, maxFrequency = 400.000, modulation = MODULATION_AM },
 
 	Guns = {
@@ -209,21 +232,55 @@ SU57 = {
 		},
 	},
 
-	-- Damage elements used by the EFM (ed_fm_on_damage): wings 23/29/35 L, 24/30/36 R,
-	-- tail 53-56, engines 13/17/103 L, 14/18/104 R.
+	-- Damage cells must match the cells of the 3D model, or DCS reports "Corrupt damage model". This is
+	-- the Flanker cell layout of the stand-in su-27 shape (same as the stock J-11A). Cells used by the EFM
+	-- (ed_fm_on_damage): wings 23/29/35 L, 24/30/36 R, tail 53-55, engines 13/17 L, 14/18 R. Cells 56 / 103 /
+	-- 104 do not exist on this shape (TAIL_LEFT_SIDE, ENGINE_1, ENGINE_2); their integrity stays 1 in the EFM.
 	Damage = {
-		[0]   = { critical_damage = 5,  args = { 146 } },  -- nose
-		[3]   = { critical_damage = 8,  args = { 65 } },   -- cockpit
-		[13]  = { critical_damage = 6,  args = { 166 } },  [14]  = { critical_damage = 6, args = { 167 } },
-		[17]  = { critical_damage = 6,  args = { 168 } },  [18]  = { critical_damage = 6, args = { 169 } },
-		[23]  = { critical_damage = 10, args = { 223 }, deps_cells = { 29, 35 } },
-		[24]  = { critical_damage = 10, args = { 213 }, deps_cells = { 30, 36 } },
-		[29]  = { critical_damage = 7,  args = { 224 }, deps_cells = { 35 } },
-		[30]  = { critical_damage = 7,  args = { 214 }, deps_cells = { 36 } },
-		[35]  = { critical_damage = 6,  args = { 225 } },  [36]  = { critical_damage = 6, args = { 215 } },
-		[53]  = { critical_damage = 5,  args = { 248 } },  [54]  = { critical_damage = 5, args = { 247 } },
-		[55]  = { critical_damage = 5,  args = { 240 } },  [56]  = { critical_damage = 5, args = { 242 } },
-		[103] = { critical_damage = 4 }, [104] = { critical_damage = 4 },
+		[0]  = { critical_damage = 5, args = { 146 } },  -- nose
+		[1]  = { critical_damage = 3, args = { 296 } },
+		[2]  = { critical_damage = 3, args = { 297 } },
+		[3]  = { critical_damage = 8, args = { 65 } },   -- cockpit
+		[4]  = { critical_damage = 2, args = { 298 } },
+		[5]  = { critical_damage = 2, args = { 301 } },
+		[7]  = { critical_damage = 2, args = { 249 } },
+		[8]  = { critical_damage = 2, args = { 265 } },
+		[9]  = { critical_damage = 3, args = { 154 } },
+		[10] = { critical_damage = 3, args = { 153 } },
+		[11] = { critical_damage = 1, args = { 167 } },
+		[12] = { critical_damage = 1, args = { 161 } },
+		[13] = { critical_damage = 2, args = { 169 } },  -- engine L
+		[14] = { critical_damage = 2, args = { 163 } },  -- engine R
+		[15] = { critical_damage = 2, args = { 267 } },
+		[16] = { critical_damage = 2, args = { 266 } },
+		[17] = { critical_damage = 2, args = { 168 } },  -- engine L
+		[18] = { critical_damage = 2, args = { 162 } },  -- engine R
+		[20] = { critical_damage = 1, args = { 183 } },
+		[23] = { critical_damage = 5, args = { 223 } },  -- wing L
+		[24] = { critical_damage = 5, args = { 213 } },  -- wing R
+		[27] = { critical_damage = 3, args = { 231 } },
+		[28] = { critical_damage = 3, args = { 221 } },
+		[29] = { critical_damage = 6, args = { 224 }, deps_cells = { 23 } },
+		[30] = { critical_damage = 6, args = { 214 }, deps_cells = { 24 } },
+		[35] = { critical_damage = 6, args = { 225 }, deps_cells = { 23, 29, 27, 37 } },
+		[36] = { critical_damage = 6, args = { 215 }, deps_cells = { 24, 30, 28, 38 } },
+		[37] = { critical_damage = 2, args = { 228 } },
+		[38] = { critical_damage = 2, args = { 218 } },
+		[39] = { critical_damage = 2, args = { 244 } },
+		[40] = { critical_damage = 2, args = { 241 } },
+		[43] = { critical_damage = 2, args = { 243 }, deps_cells = { 39, 53 } },
+		[44] = { critical_damage = 2, args = { 242 }, deps_cells = { 40, 54 } },
+		[51] = { critical_damage = 2, args = { 240 } },
+		[52] = { critical_damage = 2, args = { 238 } },
+		[53] = { critical_damage = 2, args = { 248 } },  -- tail
+		[54] = { critical_damage = 2, args = { 247 } },  -- tail
+		[55] = { critical_damage = 2, args = { 159 } },  -- tail
+		[58] = { critical_damage = 2, args = { 156 } },
+		[59] = { critical_damage = 2, args = { 148 } },
+		[82] = { critical_damage = 2, args = { 152 } },
+		[83] = { critical_damage = 3, args = { 134 } },  -- nose wheel
+		[84] = { critical_damage = 3, args = { 136 } },  -- left wheel
+		[85] = { critical_damage = 3, args = { 135 } },  -- right wheel
 	},
 	DamageParts = {},
 

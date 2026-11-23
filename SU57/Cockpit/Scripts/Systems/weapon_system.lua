@@ -16,6 +16,10 @@ local MODE_AA, MODE_AG, MODE_GUN = 0, 1, 2
 
 -- CLSID -> weapon mode (AA / AG) and per-store drag on a wing station
 local KIND = {
+	-- stock stand-ins currently on the pylons (SU57.lua, SU57_STOCK)
+	["{B4C01D60-A8A3-4237-BD72-CA7655BC0FE9}"] = MODE_AA, ["{FBC29BFE-3D24-4C64-B81D-941239D12249}"] = MODE_AA,
+	["{X-31P}"] = MODE_AG, ["{X-31A}"] = MODE_AG, ["{X-29L}"] = MODE_AG,
+	-- custom Su-57 weapons (Weapons/SU57_Weapons.lua, not loaded yet)
 	["{SU57_R77M}"] = MODE_AA, ["{SU57_R74M2}"] = MODE_AA, ["{SU57_R37M}"] = MODE_AA,
 	["{SU57_KH58USHK}"] = MODE_AG, ["{SU57_KH59MK2}"] = MODE_AG, ["{SU57_KH69}"] = MODE_AG, ["{SU57_KAB500S}"] = MODE_AG,
 }
