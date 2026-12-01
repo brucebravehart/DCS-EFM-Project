@@ -103,6 +103,18 @@ MATS = {
     "SU57_Nozzle":   material("SU57_Nozzle", "su57_nozzle_diff", "su57_nozzle_nrm", "su57_nozzle_RoughMet"),
     "SU57_Glass":    material("SU57_Glass", None, glass=True),
 }
+def solid(name, rgb):
+    """Material with a 16x16 solid-colour PNG in SU57/Textures (the exporter writes base colour only as a texture)."""
+    d = os.path.join(ROOT, "SU57", "Textures"); os.makedirs(d, exist_ok=True)
+    img = bpy.data.images.new(name, 16, 16, alpha=False); img.pixels[:] = [*rgb, 1.0] * 256
+    img.filepath_raw = os.path.join(d, name + ".png"); img.file_format = "PNG"; img.save()
+    m = material(name, None)
+    nt = m.node_tree; g = next(n for n in nt.nodes if n.bl_idname == "EdmDefaultShaderNodeType")
+    t = nt.nodes.new("ShaderNodeTexImage"); t.image = img; nt.links.new(t.outputs["Color"], g.inputs["Base Color"])
+    return m
+MATS["SU57_Tire"] = solid("su57_tire", (0.05, 0.05, 0.05))
+MATS["SU57_Strut"] = solid("su57_strut", (0.62, 0.64, 0.66))
+MATS["SU57_Hub"] = solid("su57_hub", (0.35, 0.37, 0.40))
 TODO.append("Glass: set tint/opacity on the EDM_Glass_Material node of SU57_Glass if you want it darker than default.")
 
 # ---------------------------------------------------------------- OBJ import (own parser keeps pivot/arg comments)
@@ -120,7 +132,10 @@ for line in open(OBJ):
     elif t[0] == "vt": VT.append((float(t[1]), float(t[2])))
     elif t[0] == "f": parts[-1]["f"].append([tuple(int(a) - 1 for a in c.split("/")) for c in t[1:]])
 
-root = bpy.data.objects.new("Su-57", None); scene.collection.objects.link(root)
+# Scene layers the exporter reads: root layer "Export" (model, connectors, boxes) with a child layer "Collision".
+EXPORT = bpy.data.collections.new("Export"); scene.collection.children.link(EXPORT)
+COLL = bpy.data.collections.new("Collision"); EXPORT.children.link(COLL)
+root = bpy.data.objects.new("Su-57", None); EXPORT.objects.link(root)
 
 def make_mesh(p):
     used = sorted({vi for f in p["f"] for vi, _ in f}); remap = {v: i for i, v in enumerate(used)}
@@ -133,7 +148,7 @@ def make_mesh(p):
     me.materials.append(MATS[p["mat"]]); me.update()
     for poly in me.polygons: poly.use_smooth = True
     ob = bpy.data.objects.new(p["name"], me); ob.location = origin; ob.parent = root
-    scene.collection.objects.link(ob)
+    EXPORT.objects.link(ob)
     return ob
 
 # ---------------------------------------------------------------- argument animation
@@ -186,14 +201,14 @@ for p in parts:
 for side, (ap, ay) in (("L", (91, 93)), ("R", (92, 94))):
     noz = objs[f"Nozzle_{side}"]; piv = noz.location.copy()
     yaw = bpy.data.objects.new(f"TVC_Yaw_{side}", None); yaw.location = piv; yaw.parent = root
-    scene.collection.objects.link(yaw); noz.parent = yaw; noz.location = Vector()
+    EXPORT.objects.link(yaw); noz.parent = yaw; noz.location = Vector()
     exit_dcs = [piv.x - 1.3, piv.z, -piv.y]                    # Blender->DCS for the reference point
     piv_dcs = [piv.x, piv.z, -piv.y]
     sp = signed(exit_dcs, piv_dcs, (0, 0, 1), (0, -1, 0)); sy = signed(exit_dcs, piv_dcs, (0, 1, 0), (0, 0, -1))
     key_arg(noz, ap, d2b((0, 0, 1)), lambda a, s=sp: s * math.radians(15) * a, desc="TVC pitch")
     key_arg(yaw, ay, d2b((0, 1, 0)), lambda a, s=sy: s * math.radians(15) * a, desc="TVC yaw")
 
-def prim(name, kind, size, loc, rot=None, parent=None, mat=None):
+def prim(name, kind, size, loc, rot=None, parent=None, mat=None, coll=None):
     """Context-free primitive: kind 'cube' (size = x,y,z) or 'cyl' (size = radius, depth), Blender frame."""
     me = bpy.data.meshes.new(name); bm = bmesh.new()
     bm.loops.layers.uv.new("UVMap")                       # the exporter needs a UV map on every textured mesh
@@ -201,26 +216,39 @@ def prim(name, kind, size, loc, rot=None, parent=None, mat=None):
         bmesh.ops.create_cube(bm, size=1.0, calc_uvs=True)
         bmesh.ops.scale(bm, vec=Vector(size), verts=bm.verts)
     else:
-        bmesh.ops.create_cone(bm, cap_ends=True, segments=16, radius1=size[0], radius2=size[0], depth=size[1], calc_uvs=True)
+        bmesh.ops.create_cone(bm, cap_ends=True, segments=24, radius1=size[0], radius2=size[0], depth=size[1], calc_uvs=True)
     bm.to_mesh(me); bm.free()
     if mat: me.materials.append(mat)
     ob = bpy.data.objects.new(name, me); ob.location = loc
     if rot: ob.rotation_euler = rot
-    ob.parent = parent; scene.collection.objects.link(ob)
+    ob.parent = parent; (coll or EXPORT).objects.link(ob)
     return ob
 
 # ---------------------------------------------------------------- placeholder landing gear (args 0 / 3 / 5)
-def gear(name, arg, pos_dcs, length, wheel_r, fold_dir):
-    piv = bpy.data.objects.new(f"Gear_{name}", None); piv.location = d2b(pos_dcs); piv.parent = root
-    scene.collection.objects.link(piv)
-    prim(f"Gear_{name}_Strut", "cyl", (0.06, length), (0, 0, -length / 2), parent=piv, mat=MATS["SU57_Nozzle"])
-    prim(f"Gear_{name}_Wheel", "cyl", (wheel_r, wheel_r * 0.6), (0, 0, -length), (math.pi / 2, 0, 0), piv, MATS["SU57_Nozzle"])
-    # DCS gear arg: 1 = down & locked, 0 = retracted. Fold 90 deg about the lateral axis.
-    key_arg(piv, arg, Vector((0, 1, 0)), lambda a: fold_dir * math.radians(90) * (1 - max(a, 0)), (100, 200), "gear")
-gear("Nose", 0, (6.20, -1.05, 0.0), 0.40, 0.33, -1)
-gear("Left", 5, (-1.10, -0.90, -2.05), 0.45, 0.515, 1)
-gear("Right", 3, (-1.10, -0.90, 2.05), 0.45, 0.515, 1)
-TODO.append("Landing gear and bay doors are placeholders: model real struts/doors (args 0-6, 26, 27, 101-103).")
+def gear(name, arg, pivot_dcs, wheel_dcs, wheel_r, wheel_w, steer_arg=None):
+    """Strut from a hinge inside the hull down to the wheel; retracts forward 90 deg (DCS gear arg:
+    1 = down & locked, 0 = up) so the folded wheel ends up inside the nacelle / nose."""
+    piv = bpy.data.objects.new(f"Gear_{name}", None); piv.location = d2b(pivot_dcs); piv.parent = root
+    EXPORT.objects.link(piv)
+    L = pivot_dcs[1] - wheel_dcs[1]; dz = wheel_dcs[2] - pivot_dcs[2]
+    prim(f"Gear_{name}_Strut", "cyl", (0.07, L - wheel_r * 0.4), (0, -dz, -(L - wheel_r * 0.4) / 2), parent=piv, mat=MATS["SU57_Strut"])
+    prim(f"Gear_{name}_Oleo", "cyl", (0.045, 0.45), (0, -dz, -L + wheel_r * 0.4 + 0.1), parent=piv, mat=MATS["SU57_Hub"])
+    hub = piv
+    if steer_arg is not None:   # steering fork about the strut axis, +arg = wheel front to the right
+        hub = bpy.data.objects.new(f"Gear_{name}_Steer", None); hub.parent = piv; hub.location = (0, -dz, -L)
+        EXPORT.objects.link(hub)
+        key_arg(hub, steer_arg, Vector((0, 0, 1)), lambda a: -math.radians(60) * a, desc="steer")
+        off = Vector((0, 0, 0))
+    else:
+        off = Vector((0, -dz, -L))
+    prim(f"Gear_{name}_Tire", "cyl", (wheel_r, wheel_w), off, (math.pi / 2, 0, 0), hub, MATS["SU57_Tire"])
+    prim(f"Gear_{name}_Hub", "cyl", (wheel_r * 0.55, wheel_w * 1.05), off, (math.pi / 2, 0, 0), hub, MATS["SU57_Hub"])
+    key_arg(piv, arg, Vector((0, 1, 0)), lambda a: -math.radians(90) * (1 - max(a, 0)), (100, 200), "gear")
+GROUND_Y = -2.10   # DCS model y of the ground with the gear on the FM's static compression
+gear("Nose",  0, (5.60, -0.10, 0.0),   (5.60, GROUND_Y + 0.33, 0.0),   0.33, 0.20, steer_arg=2)
+gear("Left",  5, (-1.20, -0.45, -1.85), (-1.20, GROUND_Y + 0.45, -1.85), 0.45, 0.27)
+gear("Right", 3, (-1.20, -0.45, 1.85),  (-1.20, GROUND_Y + 0.45, 1.85),  0.45, 0.27)
+TODO.append("Gear folds into the hull without bay doors yet (doors: args 26/27 bays, gear doors to add).")
 
 # ---------------------------------------------------------------- connectors
 CONN = {f"Pylon{n}": xyz for n, xyz in enumerate([
@@ -235,25 +263,48 @@ CONN.update({
 })
 for name, xyz in CONN.items():
     e = bpy.data.objects.new(name, None); e.empty_display_type = "ARROWS"; e.empty_display_size = 0.3
-    e.location = d2b(xyz); e.parent = root; scene.collection.objects.link(e)
+    e.location = d2b(xyz); e.parent = root; EXPORT.objects.link(e)
     edm_type(e, "CONNECTOR")
 TODO.append("Cockpit: PNT_HUD_*/PNT_MFI_* belong in the separate cockpit .edm, with PNT_100..PNT_161 on the switches.")
 
 # ---------------------------------------------------------------- collision shells (damage zones + wheels)
+# Names are DCS damage cells (Scripts/Aircrafts/_Common/Damage.lua); SU57.lua's Damage table uses exactly
+# these cells (index in the comment). Keep both lists in sync, or DCS reports "Corrupt damage model".
 SHELLS = {   # name: (centre DCS, size x/y/z)
-    "NOSE_CENTER": ((8.3, 0.0, 0.0), (3.4, 1.0, 1.4)), "COCKPIT": ((5.6, 0.6, 0.0), (3.0, 0.9, 1.6)),
-    "ENGINE_L": ((-3.5, -0.2, -1.4), (9.0, 1.3, 1.4)), "ENGINE_R": ((-3.5, -0.2, 1.4), (9.0, 1.3, 1.4)),
-    "WING_L_IN": ((-2.6, 0.0, -3.4), (6.5, 0.3, 2.2)), "WING_R_IN": ((-2.6, 0.0, 3.4), (6.5, 0.3, 2.2)),
-    "WING_L_OUT": ((-5.0, 0.0, -5.9), (3.0, 0.2, 2.3)), "WING_R_OUT": ((-5.0, 0.0, 5.9), (3.0, 0.2, 2.3)),
-    "FIN_L_TOP": ((-8.3, 1.6, -2.1), (2.8, 2.2, 0.3)), "FIN_R_TOP": ((-8.3, 1.6, 2.1), (2.8, 2.2, 0.3)),
-    "ELEVATOR_L_IN": ((-8.8, -0.05, -3.1), (2.6, 0.2, 2.3)), "ELEVATOR_R_IN": ((-8.8, -0.05, 3.1), (2.6, 0.2, 2.3)),
-    "WHEEL_F": ((6.20, -1.45, 0.0), (0.66, 0.66, 0.2)), "WHEEL_L": ((-1.10, -1.35, -2.05), (1.03, 1.03, 0.35)),
-    "WHEEL_R": ((-1.10, -1.35, 2.05), (1.03, 1.03, 0.35)),
+    "NOSE_CENTER":         (( 8.40,  0.00,  0.00), (3.2, 0.9, 1.2)),   # 0
+    "NOSE_BOTTOM":         (( 6.80, -0.55,  0.00), (2.0, 0.4, 1.4)),   # 59
+    "COCKPIT":             (( 5.60,  0.65,  0.00), (3.0, 0.8, 1.2)),   # 3
+    "FUSELAGE_LEFT_SIDE":  (( 2.00,  0.00, -1.10), (5.0, 1.0, 1.0)),   # 9
+    "FUSELAGE_RIGHT_SIDE": (( 2.00,  0.00,  1.10), (5.0, 1.0, 1.0)),   # 10
+    "FUSELAGE_BOTTOM":     (( 0.00, -0.60,  0.00), (6.0, 0.4, 1.2)),   # 82
+    "ENGINE_L":            ((-1.00, -0.20, -1.45), (4.0, 1.2, 1.3)),   # 11
+    "ENGINE_R":            ((-1.00, -0.20,  1.45), (4.0, 1.2, 1.3)),   # 12
+    "ENGINE_L_OUT":        ((-5.70, -0.15, -1.55), (5.4, 1.2, 1.2)),   # 17
+    "ENGINE_R_OUT":        ((-5.70, -0.15,  1.55), (5.4, 1.2, 1.2)),   # 18
+    "WING_L_IN":           ((-1.80,  0.05, -3.40), (6.0, 0.3, 2.2)),   # 35
+    "WING_R_IN":           ((-1.80,  0.05,  3.40), (6.0, 0.3, 2.2)),   # 36
+    "WING_L_OUT":          ((-4.00,  0.10, -5.80), (3.0, 0.2, 2.5)),   # 23
+    "WING_R_OUT":          ((-4.00,  0.10,  5.80), (3.0, 0.2, 2.5)),   # 24
+    "FLAP_L_IN":           ((-5.10,  0.00, -3.60), (0.8, 0.2, 2.6)),   # 37
+    "FLAP_R_IN":           ((-5.10,  0.00,  3.60), (0.8, 0.2, 2.6)),   # 38
+    "FIN_L_TOP":           ((-7.60,  1.60, -2.10), (2.8, 2.2, 0.3)),   # 39
+    "FIN_R_TOP":           ((-7.60,  1.60,  2.10), (2.8, 2.2, 0.3)),   # 40
+    "ELEVATOR_L_IN":       ((-8.80, -0.05, -3.10), (2.4, 0.2, 2.3)),   # 51
+    "ELEVATOR_R_IN":       ((-8.80, -0.05,  3.10), (2.4, 0.2, 2.3)),   # 52
+    "TAIL":                ((-8.30,  0.10,  0.00), (2.6, 0.6, 1.4)),   # 55
+    "WHEEL_F":             (( 5.60, GROUND_Y + 0.33,  0.00), (0.66, 0.66, 0.20)),   # 83
+    "WHEEL_L":             ((-1.20, GROUND_Y + 0.45, -2.20), (0.90, 0.90, 0.30)),   # 84
+    "WHEEL_R":             ((-1.20, GROUND_Y + 0.45,  2.20), (0.90, 0.90, 0.30)),   # 85
 }
 for name, (c, s) in SHELLS.items():
-    b = prim(name, "cube", (s[0], s[2], s[1]), d2b(c), parent=root)
+    b = prim(name, "cube", (s[0], s[2], s[1]), d2b(c), coll=COLL)   # no parent across layers (exporter 'Walker' error)
     b.display_type = "WIRE"; b.hide_render = True
     edm_type(b, "COLLISION_SHELL")
+
+# Bounding box (covers the model incl. animation) and user box (just the model), Empty cubes in the root layer.
+for nm, kind, half in (("Bounding_Box", "BOUNDING_BOX", (10.6, 7.4, 3.0)), ("User_Box", "USER_BOX", (10.1, 7.1, 2.4))):
+    bx = bpy.data.objects.new(nm, None); bx.empty_display_type = "CUBE"; bx.scale = half
+    bx.location = (0.0, 0.0, 0.2); EXPORT.objects.link(bx); edm_type(bx, kind)
 
 # Safety net: let the add-on convert any legacy group nodes, then report what each material uses.
 try:
@@ -271,3 +322,11 @@ print("\n=== Su-57 EDM scene saved:", out)
 print("Export: File > Export > EDM  ->  SU57/Shapes/Su-57.edm")
 print("Remaining manual steps (%d):" % len(TODO))
 for t in dict.fromkeys(TODO): print("  -", t)
+
+# Headless export: blender --background --python tools/art/blender_setup_edm.py -- SU57/Shapes/Su-57.edm
+import sys
+_argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+if _argv:
+    edm = os.path.abspath(_argv[0])
+    scene.edm_export_path = edm
+    print("=== EDM export:", edm, bpy.ops.edm.export(filepath=edm))

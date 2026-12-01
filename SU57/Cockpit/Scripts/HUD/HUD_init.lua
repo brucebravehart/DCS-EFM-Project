@@ -5,3 +5,4 @@ page_subsets   = { [1] = LockOn_Options.script_path .. "HUD/HUD_page.lua" }
 pages          = { { 1 } }
 init_pageID    = 1
 use_parser     = false
+collimator_default_distance_factor = { 0.15, 0, 0 }   -- as in the Community A-4E-C HUD

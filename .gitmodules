@@ -1,0 +1,4 @@
+[submodule "reference/community-a4e-c"]
+	path = reference/community-a4e-c
+	url = https://github.com/Community-A-4E/community-a4e-c.git
+	shallow = true

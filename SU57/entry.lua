@@ -19,6 +19,8 @@ declare_plugin(self_ID, {
 mount_vfs_model_path   (current_mod_path .. "/Shapes")
 mount_vfs_liveries_path(current_mod_path .. "/Liveries")
 mount_vfs_texture_path (current_mod_path .. "/Liveries/Su-57/default")
+mount_vfs_model_path   (current_mod_path .. "/Cockpit/Shape")
+mount_vfs_texture_path (current_mod_path .. "/Cockpit/Textures")
 
 -- Custom weapons (Weapons/SU57_Weapons.lua) are NOT loaded: they use DCS missile schemes without the
 -- scheme sub-tables (seeker, autopilot, ...), which made DCS's db_scan fail at startup
@@ -26,7 +28,6 @@ mount_vfs_texture_path (current_mod_path .. "/Liveries/Su-57/default")
 -- the custom declarations are rewritten.
 dofile(current_mod_path .. '/Views.lua')
 dofile(current_mod_path .. '/SU57.lua')
-make_view_settings('Su-57', ViewSettings, SnapViews)
 
 -- External flight model
 local cfg_path = current_mod_path .. "/FM/config.lua"
@@ -37,5 +38,7 @@ FM.config_path = cfg_path
 
 -- No comm.lua: DCS falls back to the default radio menu (HumanRadio in SU57.lua).
 make_flyable('Su-57', current_mod_path .. '/Cockpit/Scripts/', FM)
+-- after the aircraft is declared, like the Community A-4E-C entry.lua
+make_view_settings('Su-57', ViewSettings, SnapViews)
 
 plugin_done()

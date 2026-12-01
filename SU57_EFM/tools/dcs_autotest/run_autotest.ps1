@@ -17,7 +17,7 @@ param(
     # launcher spawns it. So the launcher must be switched off (Options > Misc, options.lua "launcher" = false)
     # and DCS.exe started without arguments.
     [string]$DcsArgs = "",
-    [string]$Python = "python",
+    [string]$Python = (Join-Path $PSScriptRoot "..\.venv\Scripts\python.exe"),
     [string]$Template = ""
 )
 $ErrorActionPreference = "Stop"
@@ -47,7 +47,7 @@ New-Item -ItemType Directory -Force $work, $hooks | Out-Null
 Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $work "result.txt"), (Join-Path $work "hook.log"), (Join-Path $work "telemetry.csv")
 
 if (-not $NoSync) {
-    robocopy (Join-Path $repo "SU57") (Join-Path $sg "Mods\aircraft\SU57") /MIR /NFL /NDL /NJH /NJS /NP | Out-Null
+    robocopy (Join-Path $repo "SU57") (Join-Path $sg "Mods\aircraft\SU57") /MIR /XD Source /NFL /NDL /NJH /NJS /NP | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "robocopy failed ($LASTEXITCODE)" }
     Write-Host "mod synced to $sg\Mods\aircraft\SU57"
 }

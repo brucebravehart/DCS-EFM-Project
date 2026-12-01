@@ -1,8 +1,15 @@
 -- Su-57 bindings shared by the keyboard and joystick profiles.
 -- Numeric commands go straight to the EFM (IDs match SU57_EFM/src/Inputs.h).
 -- Device commands go to the cockpit Lua devices (Cockpit/Scripts/command_defs.lua).
--- KEYS = true adds default keyboard combos.
-local cockpit = SU57_INPUT_FOLDER .. "../../../Cockpit/Scripts/"
+--
+-- DCS runs a dofile'd input file in its own environment: globals of the calling default.lua are NOT
+-- visible here. So this file returns a builder function and everything comes in through its argument:
+--   P.folder (the caller's `folder`), P.keys (true = default keyboard combos), P.common (DCS common
+--   profile path), P.external_profile, P.tr (the translation function `_`).
+return function(P)
+local KEYS = P.keys
+local _ = P.tr or _ or function(s) return s end
+local cockpit = P.folder .. "../../../Cockpit/Scripts/"
 dofile(cockpit .. "devices.lua")
 dofile(cockpit .. "command_defs.lua")
 
@@ -13,7 +20,7 @@ end
 local D, C = devices, device_commands
 local FC, SYS, ENG, WPN, FCS, DSP = _("Flight Control"), _("Systems"), _("Engines"), _("Weapons"), _("FCS"), _("Displays")
 
-SU57_KEYS = {
+local SU57_KEYS = {
 	-- Flight controls (EFM)
 	{ combos = k("Up"),    down = 195, up = 196, name = _("Aircraft Pitch Up"),    category = FC },
 	{ combos = k("Down"),  down = 193, up = 194, name = _("Aircraft Pitch Down"),  category = FC },
@@ -106,7 +113,7 @@ SU57_KEYS = {
 	{ down = C.MasterCaution, up = C.MasterCaution, value_down = 1, value_up = 0, cockpit_device_id = D.WARNING, name = _("Master Caution Reset"), category = DSP },
 }
 
-SU57_AXES = {
+local SU57_AXES = {
 	{ action = 2001, name = _("Pitch") },
 	{ action = 2002, name = _("Roll") },
 	{ action = 2003, name = _("Rudder") },
@@ -117,13 +124,13 @@ SU57_AXES = {
 	{ action = 2113, name = _("Wheel Brake Right") },
 }
 
--- Loads DCS's common profile (views, comms, game controls) and adds the Su-57 bindings.
-function su57_profile(common_path)
-	local ok, res = pcall(external_profile, common_path)
-	if not ok or type(res) ~= "table" then res = { keyCommands = {}, axisCommands = {} } end
-	res.keyCommands  = res.keyCommands or {}
-	res.axisCommands = res.axisCommands or {}
-	for _, c in ipairs(SU57_KEYS) do table.insert(res.keyCommands, c) end
-	for _, a in ipairs(SU57_AXES) do table.insert(res.axisCommands, a) end
-	return res
+-- DCS's common profile (views F1-F12, comms, game controls) plus the Su-57 bindings.
+local ok, res = false, nil
+if P.common and P.external_profile then ok, res = pcall(P.external_profile, P.common) end
+if not ok or type(res) ~= "table" then res = { keyCommands = {}, axisCommands = {} } end
+res.keyCommands  = res.keyCommands or {}
+res.axisCommands = res.axisCommands or {}
+for _, c in ipairs(SU57_KEYS) do table.insert(res.keyCommands, c) end
+for _, a in ipairs(SU57_AXES) do table.insert(res.axisCommands, a) end
+return res
 end

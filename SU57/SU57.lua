@@ -1,10 +1,9 @@
 -- Su-57 aircraft definition. Numbers match SU57_EFM/src/Data.h (open sources + estimates).
 -- The EFM (SU57_EFM.dll) flies the human aircraft; SFM_Data below is only used by AI.
 
--- External model. No Su-57.edm exists yet (see SU57_REPORT.md, section 8), so a stock shape is used
--- as a stand-in so the aircraft can be spawned and the FM tested. When Shapes/Su-57.edm is exported,
--- set SHAPE = "Su-57". Draw args of the stand-in do not match the table in the report.
-local SHAPE = "su-27"
+-- External model: Shapes/Su-57.edm, exported from Shapes/Source/su57_base.obj with ED's Blender exporter
+-- (tools/art/blender_setup_edm.py). Draw args follow the table in SU57_REPORT.md.
+local SHAPE = "Su-57"   -- Shapes/Su-57.edm, built by tools/art/blender_setup_edm.py
 
 local function wing_store(clsids)
 	local t = {}
@@ -232,55 +231,34 @@ SU57 = {
 		},
 	},
 
-	-- Damage cells must match the cells of the 3D model, or DCS reports "Corrupt damage model". This is
-	-- the Flanker cell layout of the stand-in su-27 shape (same as the stock J-11A). Cells used by the EFM
-	-- (ed_fm_on_damage): wings 23/29/35 L, 24/30/36 R, tail 53-55, engines 13/17 L, 14/18 R. Cells 56 / 103 /
-	-- 104 do not exist on this shape (TAIL_LEFT_SIDE, ENGINE_1, ENGINE_2); their integrity stays 1 in the EFM.
+	-- Damage cells must match the collision shells of Shapes/Su-57.edm exactly (SHELLS in
+	-- tools/art/blender_setup_edm.py), or DCS reports "Corrupt damage model" / "No property record for cell".
+	-- Cells used by the EFM (ed_fm_on_damage): wings 23/35 L, 24/36 R, tail 55, engines 17 L, 18 R.
 	Damage = {
-		[0]  = { critical_damage = 5, args = { 146 } },  -- nose
-		[1]  = { critical_damage = 3, args = { 296 } },
-		[2]  = { critical_damage = 3, args = { 297 } },
-		[3]  = { critical_damage = 8, args = { 65 } },   -- cockpit
-		[4]  = { critical_damage = 2, args = { 298 } },
-		[5]  = { critical_damage = 2, args = { 301 } },
-		[7]  = { critical_damage = 2, args = { 249 } },
-		[8]  = { critical_damage = 2, args = { 265 } },
-		[9]  = { critical_damage = 3, args = { 154 } },
-		[10] = { critical_damage = 3, args = { 153 } },
-		[11] = { critical_damage = 1, args = { 167 } },
-		[12] = { critical_damage = 1, args = { 161 } },
-		[13] = { critical_damage = 2, args = { 169 } },  -- engine L
-		[14] = { critical_damage = 2, args = { 163 } },  -- engine R
-		[15] = { critical_damage = 2, args = { 267 } },
-		[16] = { critical_damage = 2, args = { 266 } },
-		[17] = { critical_damage = 2, args = { 168 } },  -- engine L
-		[18] = { critical_damage = 2, args = { 162 } },  -- engine R
-		[20] = { critical_damage = 1, args = { 183 } },
-		[23] = { critical_damage = 5, args = { 223 } },  -- wing L
-		[24] = { critical_damage = 5, args = { 213 } },  -- wing R
-		[27] = { critical_damage = 3, args = { 231 } },
-		[28] = { critical_damage = 3, args = { 221 } },
-		[29] = { critical_damage = 6, args = { 224 }, deps_cells = { 23 } },
-		[30] = { critical_damage = 6, args = { 214 }, deps_cells = { 24 } },
-		[35] = { critical_damage = 6, args = { 225 }, deps_cells = { 23, 29, 27, 37 } },
-		[36] = { critical_damage = 6, args = { 215 }, deps_cells = { 24, 30, 28, 38 } },
-		[37] = { critical_damage = 2, args = { 228 } },
-		[38] = { critical_damage = 2, args = { 218 } },
-		[39] = { critical_damage = 2, args = { 244 } },
-		[40] = { critical_damage = 2, args = { 241 } },
-		[43] = { critical_damage = 2, args = { 243 }, deps_cells = { 39, 53 } },
-		[44] = { critical_damage = 2, args = { 242 }, deps_cells = { 40, 54 } },
-		[51] = { critical_damage = 2, args = { 240 } },
-		[52] = { critical_damage = 2, args = { 238 } },
-		[53] = { critical_damage = 2, args = { 248 } },  -- tail
-		[54] = { critical_damage = 2, args = { 247 } },  -- tail
-		[55] = { critical_damage = 2, args = { 159 } },  -- tail
-		[58] = { critical_damage = 2, args = { 156 } },
-		[59] = { critical_damage = 2, args = { 148 } },
-		[82] = { critical_damage = 2, args = { 152 } },
-		[83] = { critical_damage = 3, args = { 134 } },  -- nose wheel
-		[84] = { critical_damage = 3, args = { 136 } },  -- left wheel
-		[85] = { critical_damage = 3, args = { 135 } },  -- right wheel
+		[0]  = { critical_damage = 5, args = { 146 } },  -- NOSE_CENTER
+		[3]  = { critical_damage = 8, args = { 65 } },   -- COCKPIT
+		[9]  = { critical_damage = 3, args = { 154 } },  -- FUSELAGE_LEFT_SIDE
+		[10] = { critical_damage = 3, args = { 153 } },  -- FUSELAGE_RIGHT_SIDE
+		[11] = { critical_damage = 1, args = { 167 } },  -- ENGINE_L (intake)
+		[12] = { critical_damage = 1, args = { 161 } },  -- ENGINE_R (intake)
+		[17] = { critical_damage = 2, args = { 168 } },  -- ENGINE_L_OUT
+		[18] = { critical_damage = 2, args = { 162 } },  -- ENGINE_R_OUT
+		[23] = { critical_damage = 5, args = { 223 } },  -- WING_L_OUT
+		[24] = { critical_damage = 5, args = { 213 } },  -- WING_R_OUT
+		[35] = { critical_damage = 6, args = { 225 }, deps_cells = { 23, 37 } },  -- WING_L_IN
+		[36] = { critical_damage = 6, args = { 215 }, deps_cells = { 24, 38 } },  -- WING_R_IN
+		[37] = { critical_damage = 2, args = { 228 } },  -- FLAP_L_IN
+		[38] = { critical_damage = 2, args = { 218 } },  -- FLAP_R_IN
+		[39] = { critical_damage = 2, args = { 244 } },  -- FIN_L_TOP
+		[40] = { critical_damage = 2, args = { 241 } },  -- FIN_R_TOP
+		[51] = { critical_damage = 2, args = { 240 } },  -- ELEVATOR_L_IN
+		[52] = { critical_damage = 2, args = { 238 } },  -- ELEVATOR_R_IN
+		[55] = { critical_damage = 2, args = { 159 } },  -- TAIL
+		[59] = { critical_damage = 2, args = { 148 } },  -- NOSE_BOTTOM
+		[82] = { critical_damage = 2, args = { 152 } },  -- FUSELAGE_BOTTOM
+		[83] = { critical_damage = 3, args = { 134 } },  -- WHEEL_F
+		[84] = { critical_damage = 3, args = { 136 } },  -- WHEEL_L
+		[85] = { critical_damage = 3, args = { 135 } },  -- WHEEL_R
 	},
 	DamageParts = {},
 

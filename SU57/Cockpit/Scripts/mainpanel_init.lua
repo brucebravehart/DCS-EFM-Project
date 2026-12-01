@@ -1,7 +1,7 @@
 -- Main panel: cockpit model, lighting, and gauges/annunciators (args 200-234).
--- Stand-in cockpit until a Su-57 cockpit .edm exists. Its own args do not match 200-234, so some
--- stand-in parts may move oddly; set COCKPIT_SHAPE = "Cockpit_Su-57" once the real cockpit is exported.
-local COCKPIT_SHAPE = "Cockpit_Su-25T"
+-- Basic Su-57 cockpit: Cockpit/Shape/Cockpit_Su-57.edm, built by tools/art/build_cockpit.py
+-- (stick 231/232, throttle 233, switches 100-161 with connectors PNT_100..161, PNT_HUD_* / PNT_MFI_*).
+local COCKPIT_SHAPE = "Cockpit_Su-57"
 
 shape_name        = COCKPIT_SHAPE
 is_EDM            = true
