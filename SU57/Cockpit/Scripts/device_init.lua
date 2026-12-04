@@ -19,6 +19,11 @@ creators[devices.HUD]             = { "avLuaDevice",            S .. "hud.lua" }
 creators[devices.MFI_L]           = { "avLuaDevice",            S .. "mfi_left.lua" }
 creators[devices.MFI_R]           = { "avLuaDevice",            S .. "mfi_right.lua" }
 creators[devices.WARNING]         = { "avLuaDevice",            S .. "warning_system.lua" }
+-- Radio and helmet (structure as in the Community A-4E-C, without its EFM data-bus hooks)
+local R = LockOn_Options.script_path
+creators[devices.INTERCOM]        = { "avIntercom",           R .. "Radio/intercom.lua",  { devices.UHF_RADIO } }
+creators[devices.UHF_RADIO]       = { "avUHF_ARC_164",        R .. "Radio/uhf_radio.lua", { devices.INTERCOM, devices.ELECTRIC_SYSTEM } }
+creators[devices.NVG]             = { "avNightVisionGoggles", R .. "HELMET/NVG.lua",      {} }
 
 indicators = {}
 if ENABLE_DISPLAYS then

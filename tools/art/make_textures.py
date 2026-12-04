@@ -26,16 +26,13 @@ def px(x, z, bottom=False):                          # world (x, z) -> atlas pix
 def fin_px(x, h, side):
     return ((0.02 + (FIN["root_x_le"] - x) * 0.055) * N, ((0.01 if side > 0 else 0.38) + h * 0.045) * N)
 
-def panel_poly(p, side, bottom, eta=(0, 1), xi=(0, 1)):
-    pts = []
-    for ee, cc in ((eta[0], xi[0]), (eta[1], xi[0]), (eta[1], xi[1]), (eta[0], xi[1])):
-        z = p["root_z"] + ee * (p["tip_z"] - p["root_z"])
-        le = p["root_le"] + ee * (p["tip_le"] - p["root_le"]); te = p["root_te"] + ee * (p["tip_te"] - p["root_te"])
-        pts.append(px(le - cc * (le - te), side * z, bottom))
-    return pts
-
+def panel_poly(P, side, bottom, eta=(0, 1), xi=(0, 1)):
+    return [px(x, side * z, bottom) for x, z in P.outline(eta, xi)]
+def boom_poly(side, bottom):
+    xs = np.linspace(BOOM_X[0], BOOM_X[1], 40)
+    return [px(x, side * f(BOOM_INNER, x), bottom) for x in xs] + [px(x, side * f(BOOM_OUTER, x), bottom) for x in xs[::-1]]
 def fuse_poly(bottom):
-    xs = np.linspace(X_NOSE, FUSE[-1, 0], 80)
+    xs = np.linspace(X_NOSE, -10.1, 300)
     return [px(x, fuselage_halfwidth(x), bottom) for x in xs] + [px(x, -fuselage_halfwidth(x), bottom) for x in xs[::-1]]
 
 def fin_poly(side):
@@ -52,18 +49,22 @@ def outline(poly, depth, w): hd.line(poly + [poly[0]], fill=depth, width=w)
 for bottom in (False, True):
     md.polygon(fuse_poly(bottom), fill=255)
     for side in (1, -1):
-        for p in (WING, LEVCON, STAB):
-            poly = panel_poly(p, side, bottom); md.polygon(poly, fill=255); outline(poly, -1.0, w_gap)
-        outline(panel_poly(WING, side, bottom, (0.25, 1), (1 - FLAPERON_FRAC, 1)), -1.0, w_gap)    # flaperon
-        for f in (0.15, 0.45):                                                                    # spars
-            outline(panel_poly(WING, side, bottom, (0, 1), (f, f)), -0.5, w_line)
+        md.polygon(boom_poly(side, bottom), fill=255); outline(boom_poly(side, bottom), -0.6, w_line)
+        for P in (WING, LEVCON, STAB):
+            poly = panel_poly(P, side, bottom); md.polygon(poly, fill=255); outline(poly, -1.0, w_gap)
+        for z0, z1 in ((FLAP_HINGE[0, 0], FLAP_SPLIT_Z), (FLAP_SPLIT_Z, FLAP_HINGE[-1, 0])):       # flaperon / aileron
+            outline(panel_poly(WING, side, bottom, (wing_eta(z0), wing_eta(z1)), (wing_xi_hinge, 1.0)), -1.0, w_gap)
+        lef = [px(x, side * z, bottom) for z, x in LEF_HINGE]                                     # leading-edge flap
+        hd.line(lef, fill=-1.0, width=w_gap)
+        for fr in (0.18, 0.48):                                                                   # spars
+            outline(panel_poly(WING, side, bottom, (0.03, 0.97), (fr, fr)), -0.5, w_line)
         for ee in np.linspace(0.12, 0.92, 7):                                                     # ribs
-            outline(panel_poly(WING, side, bottom, (ee, ee), (0.05, 1 - FLAPERON_FRAC)), -0.5, w_line)
+            outline(panel_poly(WING, side, bottom, (ee, ee), (0.06, 0.8)), -0.5, w_line)
     # fuselage frames and longerons
     for x in np.arange(8.6, -8.6, -0.95):
         hw = fuselage_halfwidth(x) * 0.97
         hd.line([px(x, -hw, bottom), px(x, hw, bottom)], fill=-0.5, width=w_line)
-    for zz in (0.55, 1.35):
+    for zz in (0.62, 1.40, 2.10):
         xs = [x for x in np.linspace(8.0, -8.4, 60) if fuselage_halfwidth(x) > zz + 0.1]
         for sgn in (1, -1): hd.line([px(x, sgn * zz, bottom) for x in xs], fill=-0.5, width=w_line)
 
@@ -76,10 +77,10 @@ def sawtooth_rect(x0, x1, z0, z1, bottom, teeth=8):
         z = z1 - (z1 - z0) * k / (teeth * 2); pts.append(px(x1 + (0.18 if k % 2 else 0), z, bottom))
     outline(pts, -1.0, w_gap)
 
-for x0, x1, zc in ((1.7, -3.9, 0.0),):                 # main tandem bay (bottom)
-    for sgn in (1, -1): sawtooth_rect(x0, x1, 0.02 * sgn, 0.95 * sgn, True)
+for x0, x1, zc in ((1.2, -3.6, 0.0),):                 # main tandem bays between the nacelles (bottom)
+    for sgn in (1, -1): sawtooth_rect(x0, x1, 0.02 * sgn, 0.60 * sgn, True)
 for sgn in (1, -1):
-    sawtooth_rect(3.1, 1.5, 1.6 * sgn, 2.2 * sgn, True, 4)     # side bays under LEVCON roots
+    sawtooth_rect(1.4, -0.2, 2.15 * sgn, 2.75 * sgn, True, 4)  # small side bays in the glove
     sawtooth_rect(-0.4, -2.1, 1.3 * sgn, 2.0 * sgn, True, 4)   # main gear doors
     sawtooth_rect(2.0, 0.8, 0.6 * sgn, 1.2 * sgn, False, 4)    # top access panels
     sawtooth_rect(-3.0, -4.6, 0.7 * sgn, 1.6 * sgn, False, 5)

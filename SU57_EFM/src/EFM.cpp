@@ -30,7 +30,10 @@ struct Plane {
     double nz = 1, ny = 0;
     // pilot inputs
     double stick_p = 0, stick_r = 0, pedal = 0, trim_p = 0, trim_r = 0, trim_y = 0, thr[2] = {0, 0};
-    int disc_p = 0, disc_r = 0, disc_y = 0; bool disc_mode_p = false, disc_mode_r = false, disc_mode_y = false;
+    // stick = axis + keyboard: DCS keeps sending joystick axis values, so the keyboard must not be a
+    // separate mode that an axis message switches off again (arrow keys did nothing with a stick plugged in).
+    int disc_p = 0, disc_r = 0, disc_y = 0;
+    double axis_p = 0, axis_r = 0, axis_y = 0, kbd_p = 0, kbd_r = 0, kbd_y = 0;
     double brake = 0, brakeL = 0, brakeR = 0;
     // systems
     bool gear_handle = true, flap_switch = false, airbrake_sw = false, canopy_open = false, wow = false;
@@ -61,9 +64,9 @@ double casFromMach(double M, double p) {
     return 340.29 * std::sqrt(5 * (std::pow(qc / 101325 + 1, 2.0 / 7.0) - 1));
 }
 
-void discrete(double& v, int dir, bool active, double dt) {
-    if (!active) return;
-    if (dir) v = clamp(v + dir * 1.5 * dt, -1, 1); else v = rateLimit(v, 0, 3.0, dt);
+// Keyboard deflection: ramps while a key is held, re-centres when released.
+void keyboard(double& k, int dir, double dt) {
+    if (dir) k = clamp(k + dir * 1.5 * dt, -1, 1); else k = rateLimit(k, 0, 3.0, dt);
 }
 
 void exportParams() {
@@ -89,9 +92,10 @@ void exportParams() {
 // ------------------------------------------------------------------ simulation
 EFM_API void ed_fm_simulate(double dt) {
     Plane& s = P;
-    discrete(s.stick_p, s.disc_p, s.disc_mode_p, dt);
-    discrete(s.stick_r, s.disc_r, s.disc_mode_r, dt);
-    discrete(s.pedal, s.disc_y, s.disc_mode_y, dt);
+    keyboard(s.kbd_p, s.disc_p, dt); keyboard(s.kbd_r, s.disc_r, dt); keyboard(s.kbd_y, s.disc_y, dt);
+    s.stick_p = clamp(s.axis_p + s.kbd_p, -1, 1);
+    s.stick_r = clamp(s.axis_r + s.kbd_r, -1, 1);
+    s.pedal   = clamp(s.axis_y + s.kbd_y, -1, 1);
 
     // Air data
     Vec3 air = dcs2std(s.vel_body_dcs - s.wind_body_dcs);
@@ -218,14 +222,14 @@ EFM_API void ed_fm_suspension_feedback(int idx, const ed_fm_suspension_info* inf
 EFM_API void ed_fm_set_command(int cmd, float value) {
     Plane& s = P;
     switch (cmd) {
-    case JoystickPitch: s.stick_p = clamp(value, -1, 1); s.disc_mode_p = false; break;   // + = pull (as in the template)
-    case JoystickRoll:  s.stick_r = clamp(value, -1, 1); s.disc_mode_r = false; break;
-    case PedalYaw:      s.pedal = clamp(value, -1, 1); s.disc_mode_y = false; break;
-    case PitchUp: s.disc_p = 1; s.disc_mode_p = true; break;   case PitchDown: s.disc_p = -1; s.disc_mode_p = true; break;
+    case JoystickPitch: s.axis_p = clamp(value, -1, 1); break;   // + = pull (as in the template)
+    case JoystickRoll:  s.axis_r = clamp(value, -1, 1); break;
+    case PedalYaw:      s.axis_y = clamp(value, -1, 1); break;
+    case PitchUp: s.disc_p = 1; break;   case PitchDown: s.disc_p = -1; break;
     case PitchUpStop: case PitchDownStop: s.disc_p = 0; break;
-    case RollRight: s.disc_r = 1; s.disc_mode_r = true; break; case RollLeft: s.disc_r = -1; s.disc_mode_r = true; break;
+    case RollRight: s.disc_r = 1; break; case RollLeft: s.disc_r = -1; break;
     case RollLeftStop: case RollRightStop: s.disc_r = 0; break;
-    case RudderRight: s.disc_y = 1; s.disc_mode_y = true; break; case RudderLeft: s.disc_y = -1; s.disc_mode_y = true; break;
+    case RudderRight: s.disc_y = 1; break; case RudderLeft: s.disc_y = -1; break;
     case RudderLeftStop: case RudderRightStop: s.disc_y = 0; break;
     case TrimUp: s.trim_p = clamp(s.trim_p + 0.01, -0.5, 0.5); break;
     case TrimDown: s.trim_p = clamp(s.trim_p - 0.01, -0.5, 0.5); break;
@@ -320,7 +324,9 @@ EFM_API double ed_fm_get_param(unsigned idx) {
         default: return 0;
         }
     }
-    double steer = s.pedal * (s.V < 15 ? rad(45) : rad(8));
+    // DCS nose-wheel yaw is positive to the LEFT (rotation about DCS +y = up; ED template returns its
+    // left-positive yaw input here), while pedal is positive right -> negate.
+    double steer = -s.pedal * (s.V < 15 ? rad(45) : rad(8));
     double bk = std::max(s.brake, 0.0);
     switch (idx) {
     case ED_FM_SUSPENSION_0_WHEEL_YAW: return s.gear > 0.9 ? steer : 0;
@@ -349,7 +355,7 @@ EFM_API double ed_fm_get_param(unsigned idx) {
 
 // ------------------------------------------------------------------ lifecycle
 static void resetCommon() {
-    P.aero.reset(); P.fcs.reset(); P.stick_p = P.stick_r = P.pedal = 0; P.trim_p = P.trim_r = P.trim_y = 0;
+    P.aero.reset(); P.fcs.reset(); P.stick_p = P.stick_r = P.pedal = 0; P.axis_p = P.axis_r = P.axis_y = P.kbd_p = P.kbd_r = P.kbd_y = 0; P.disc_p = P.disc_r = P.disc_y = 0; P.trim_p = P.trim_r = P.trim_y = 0;
     P.autostart = false; P.apu_on = false; P.apu_rpm = 0;
 }
 EFM_API void ed_fm_cold_start() {

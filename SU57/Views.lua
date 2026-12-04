@@ -2,7 +2,7 @@
 ViewSettings = {
 	Cockpit = {
 		[1] = {
-			CockpitLocalPoint      = { 6.60, 1.20, 0.00 },
+			CockpitLocalPoint      = { 5.35, 0.88, 0.00 },   -- = cockpit_local_point (mainpanel_init.lua)
 			CameraViewAngleLimits  = { 20.0, 140.0 },
 			CameraAngleRestriction = { false, 90.0, 0.5 },
 			CameraAngleLimits      = { 200, -90.0, 90.0 },

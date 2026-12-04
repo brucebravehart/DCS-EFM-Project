@@ -1,5 +1,6 @@
 -- Su-57 MFI pages (shared by left and right display; SIDE is "L" or "R").
 -- Page 0: engines / fuel   Page 1: flight / FCS   Page 2: stores
+UNIT = 0.095                                        -- MFI half-height in metres (15" display)
 dofile(LockOn_Options.script_path .. "display_elements.lua")
 
 local F, FA, FR = "SU57_MFI_FONT", "SU57_AMBER_FONT", "SU57_RED_FONT"

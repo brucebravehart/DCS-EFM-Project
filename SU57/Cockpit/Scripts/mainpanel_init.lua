@@ -1,6 +1,7 @@
 -- Main panel: cockpit model, lighting, and gauges/annunciators (args 200-234).
--- Basic Su-57 cockpit: Cockpit/Shape/Cockpit_Su-57.edm, built by tools/art/build_cockpit.py
--- (stick 231/232, throttle 233, switches 100-161 with connectors PNT_100..161, PNT_HUD_* / PNT_MFI_*).
+-- Su-57 cockpit: Cockpit/Shape/Cockpit_Su-57.edm, built by tools/art/build_cockpit.py (layout: tools/art/cockpit_layout.py)
+-- (stick 231/232, throttle 233, switches 100-161 with connectors PNT_100..161, PNT_HUD_* / PNT_MFI_*;
+-- gauge needles 200/202/204/212, annunciators 217-230 and 234, gear lever 120).
 local COCKPIT_SHAPE = "Cockpit_Su-57"
 
 shape_name        = COCKPIT_SHAPE
@@ -15,7 +16,7 @@ dusk_border                  = 0.4
 draw_pilot                   = false
 external_model_canopy_arg    = 38
 use_external_views           = false
-cockpit_local_point          = { 6.60, 1.20, 0.00 }
+cockpit_local_point          = { 5.35, 0.88, 0.00 }   -- = COCKPIT_ORIGIN in tools/art/geometry.py
 day_texture_set_value        = 0.0
 night_texture_set_value      = 0.1
 

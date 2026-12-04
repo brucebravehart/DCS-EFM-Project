@@ -1,4 +1,4 @@
-# Su-57 automated DCS test.
+﻿# Su-57 automated DCS test.
 #  1. syncs the repo's SU57 folder into Saved Games\DCS\Mods\aircraft\SU57 (optional: -NoSync)
 #  2. installs the autotest hook and builds the test mission
 #  3. starts DCS, which loads the mission, flies a scripted input sequence and exits by itself
@@ -59,6 +59,10 @@ if ($LASTEXITCODE -ne 0) { throw "mission build failed" }
 
 $dur = if ($MenuOnly) { 0 } else { $Duration }
 $editor = [int](-not $MenuOnly)
+# Everything from here on runs in try/finally: the trigger file and the hook are always removed again,
+# even if the run is interrupted (Ctrl+C, error). A left-over request.txt makes the hook fly the
+# scripted test inputs in normal play.
+try {
 "duration = $dur`nmenu_only = $([int][bool]$MenuOnly)`neditor = $editor" | Set-Content -Encoding ascii (Join-Path $work "request.txt")
 $miz = Join-Path $work "SU57_autotest.miz"
 
@@ -169,6 +173,9 @@ for ($attempt = 1; $attempt -le $MaxAttempts; $attempt++) {
     Start-Sleep -Seconds 10
 }
 $t0 = $tRun
-Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $work "request.txt")   # hook goes inert again
+} finally {
+    Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $work "request.txt"), (Join-Path $hooks "SU57_autotest_hook.lua")
+    Write-Host "autotest hook and trigger removed"
+}
 Write-Host ("status: $status after {0:N0} s" -f ((Get-Date) - $t0).TotalSeconds)
 & $Python -I (Join-Path $here "analyze.py") $work $log

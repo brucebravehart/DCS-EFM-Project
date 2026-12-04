@@ -84,7 +84,7 @@ SU57 = {
 	nose_gear_amortizer_reversal_stroke  = -0.25,
 	nose_gear_amortizer_normal_weight_stroke = -0.12,
 	nose_gear_wheel_diameter   = 0.66,
-	main_gear_pos              = { -1.20, -1.65, 2.20 },
+	main_gear_pos              = { -1.20, -1.65, 1.65 },
 	main_gear_amortizer_direct_stroke    = 0,
 	main_gear_amortizer_reversal_stroke  = -0.25,
 	main_gear_amortizer_normal_weight_stroke = -0.12,
@@ -118,12 +118,12 @@ SU57 = {
 	is_tanker  = false,
 	tanker_type = 2,           -- probe
 	air_refuel_receptacle_pos = { 7.6, 1.1, -0.6 },
-	wing_tip_pos = { -3.6, 0.15, 7.05 },
+	wing_tip_pos = { -5.10, -0.05, 7.15 },
 
 	engines_count   = 2,
 	engines_nozzles = {
-		[1] = { pos = { -8.60, -0.15, -1.55 }, elevation = 0, diameter = 1.10, exhaust_length_ab = 7.0, exhaust_length_ab_K = 0.76, smokiness_level = 0.05 },
-		[2] = { pos = { -8.60, -0.15,  1.55 }, elevation = 0, diameter = 1.10, exhaust_length_ab = 7.0, exhaust_length_ab_K = 0.76, smokiness_level = 0.05 },
+		[1] = { pos = { -8.75, 0.00, -1.44 }, elevation = 0, diameter = 0.72, exhaust_length_ab = 7.0, exhaust_length_ab_K = 0.76, smokiness_level = 0.05 },
+		[2] = { pos = { -8.75, 0.00,  1.44 }, elevation = 0, diameter = 0.72, exhaust_length_ab = 7.0, exhaust_length_ab_K = 0.76, smokiness_level = 0.05 },
 	},
 
 	crew_members = {
@@ -162,7 +162,7 @@ SU57 = {
 	Guns = {
 		gun_mount("GSh_30_1", { count = 150 }, {
 			muzzle_pos_connector = "Gun_point",
-			muzzle_pos = { 5.10, 0.55, -0.95 },
+			muzzle_pos = { 3.90, 0.10, 0.96 },
 			ejector_pos_connector = "Gun_point",
 			supply_position = { 3.5, 0.3, -0.7 },
 		}),
@@ -262,8 +262,34 @@ SU57 = {
 	},
 	DamageParts = {},
 
-	-- Lights are driven from the cockpit lights device (draw args 190-195, 200, 208).
-	lights_data = { typename = "collection", lights = {} },
+	-- External lights. The player's lights are driven by the cockpit lights device (Systems/lights.lua);
+	-- lights_data lets DCS drive the same model args for AI and other players' aircraft. Slot order as in
+	-- the stock aircraft / Community A-4E-C: 1 strobes, 2 taxi+landing, 3 nav, 4 formation, 5 tips,
+	-- 6 refuel, 7 anti-collision. The args match the fake lights in Shapes/Su-57.edm.
+	lights_data = {
+		typename = "collection",
+		lights = {
+			[1] = { typename = "collection", lights = {
+				{ typename = "argnatostrobelight", argument = 193, period = 1.2, phase_shift = 0.0 },
+				{ typename = "argnatostrobelight", argument = 194, period = 1.2, phase_shift = 0.5 },
+			} },
+			[2] = { typename = "collection", lights = {
+				{ typename = "argumentlight", argument = 200 },   -- taxi
+				{ typename = "argumentlight", argument = 208 },   -- landing
+			} },
+			[3] = { typename = "collection", lights = {
+				{ typename = "argumentlight", argument = 190 },   -- left red
+				{ typename = "argumentlight", argument = 191 },   -- right green
+				{ typename = "argumentlight", argument = 192 },   -- tail white
+			} },
+			[4] = { typename = "collection", lights = {
+				{ typename = "argumentlight", argument = 195 },   -- formation strips
+			} },
+			[5] = {},
+			[6] = {},
+			[7] = {},
+		},
+	},
 }
 
 add_aircraft(SU57)

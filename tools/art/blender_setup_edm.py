@@ -103,6 +103,50 @@ MATS = {
     "SU57_Nozzle":   material("SU57_Nozzle", "su57_nozzle_diff", "su57_nozzle_nrm", "su57_nozzle_RoughMet"),
     "SU57_Glass":    material("SU57_Glass", None, glass=True),
 }
+
+def glass_dirt_texture(d, name="su57_glass_dirt", rgb=(0.72, 0.70, 0.62), alpha=0.03):
+    """Nearly transparent dirt layer for EDM glass, as an RGBA PNG. The glass exporter writes the dirt
+    layer's transparency ONLY from the alpha channel of a linked dirt texture (ED's Learning_Demo/Glass.blend
+    does this); a plain 'Diffuse Color (Dirt)' colour is exported as an opaque ColorBaseBlock and the
+    'Diffuse Alpha*' value is ignored, which is what made the canopy solid grey in DCS."""
+    os.makedirs(d, exist_ok=True)
+    img = bpy.data.images.get(name) or bpy.data.images.new(name, 16, 16, alpha=True)
+    img.alpha_mode = "STRAIGHT"; img.pixels[:] = [*rgb, alpha] * 256
+    img.filepath_raw = os.path.join(d, name + ".png"); img.file_format = "PNG"; img.save()
+    return img
+
+def setup_glass(m, dirt_dir=None):
+    """Canopy glass. The node defaults (50% grey colour filter, 'Instrumental' glass type meant for gauge
+    glass) made the canopy look dark in DCS. Glass Colour is the filter the scene is seen through, so keep
+    it near white with a light gold tint. The dirt layer comes from a linked RGBA texture whose alpha
+    (3%) is what makes the glass see-through: see glass_dirt_texture()."""
+    g = next((n for n in m.node_tree.nodes if n.bl_idname == "EdmGlassShaderNodeType"), None)
+    if g is None:
+        TODO.append("Glass: EDM glass node missing, canopy will not be transparent."); return
+    def put(sock, val):
+        if sock in g.inputs: g.inputs[sock].default_value = val
+        else: TODO.append(f"Glass: input '{sock}' not found on the glass node")
+    put("Glass Color (Color Filter)", (0.95, 0.92, 0.80, 1.0))
+    put("Opacity Value", 1.0)
+    nt = m.node_tree
+    t = nt.nodes.new("ShaderNodeTexImage")
+    t.image = glass_dirt_texture(dirt_dir or os.path.join(ROOT, "SU57", "Textures"))
+    for out_sock, in_sock in (("Color", "Diffuse Color (Dirt)"), ("Alpha", "Diffuse Alpha*")):
+        if in_sock in g.inputs: nt.links.new(t.outputs[out_sock], g.inputs[in_sock])
+        else: TODO.append(f"Glass: input '{in_sock}' not found on the glass node")
+    # drop-downs are enum properties on the node itself (names abbreviated by the add-on): set by enum item
+    for want in ("GLASS_COCKPIT", "ALPHA_BLENDING", "SHADOW_CASTER_NO"):   # clear glass must not shade the cockpit
+        for prop in g.bl_rna.properties:
+            if prop.type == "ENUM" and want in [i.identifier for i in prop.enum_items]:
+                setattr(g, prop.identifier, want)
+    try:                                   # report what the exporter will read
+        from materials.material_glass import GlassMaterial
+        gm = GlassMaterial(m, g)
+        print("=== glass:", {k: getattr(v, "value", None) for k, v in gm.values.__dict__.items()},
+              "filter", tuple(gm.textures.glass_filter.default_color), "dirt", tuple(gm.textures.albedo.default_color))
+    except Exception as exc:
+        print("=== glass check failed:", exc)
+setup_glass(MATS["SU57_Glass"])
 def solid(name, rgb):
     """Material with a 16x16 solid-colour PNG in SU57/Textures (the exporter writes base colour only as a texture)."""
     d = os.path.join(ROOT, "SU57", "Textures"); os.makedirs(d, exist_ok=True)
@@ -115,7 +159,6 @@ def solid(name, rgb):
 MATS["SU57_Tire"] = solid("su57_tire", (0.05, 0.05, 0.05))
 MATS["SU57_Strut"] = solid("su57_strut", (0.62, 0.64, 0.66))
 MATS["SU57_Hub"] = solid("su57_hub", (0.35, 0.37, 0.40))
-TODO.append("Glass: set tint/opacity on the EDM_Glass_Material node of SU57_Glass if you want it darker than default.")
 
 # ---------------------------------------------------------------- OBJ import (own parser keeps pivot/arg comments)
 parts, V, VT = [], [], []
@@ -146,10 +189,30 @@ def make_mesh(p):
     for poly, f in zip(me.polygons, p["f"]):
         for li, (_, ti) in zip(poly.loop_indices, f): uv.data[li].uv = VT[ti]
     me.materials.append(MATS[p["mat"]]); me.update()
+    orient_outward(me, p["name"])
     for poly in me.polygons: poly.use_smooth = True
     ob = bpy.data.objects.new(p["name"], me); ob.location = origin; ob.parent = root
     EXPORT.objects.link(ob)
+    if p["mat"] == "SU57_Glass" or p["name"].startswith(("Intake", "Cockpit_Well")):
+        ob.EDMProps.TWO_SIDED = True
     return ob
+
+def orient_outward(me, name):
+    """DCS culls back faces, so every face must point outwards. The OBJ generator's winding is not
+    consistent (most surfaces came out inward), so weld coincident vertices (closes the wing LE/TE seams
+    and the nose point) and let Blender orient each connected surface outwards. Flat intake faces have
+    no inside/outside: they must face forward (+X)."""
+    bm = bmesh.new(); bm.from_mesh(me)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if name.startswith("Intake"):
+        flip = [f for f in bm.faces if f.normal.x < 0]
+        if flip: bmesh.ops.reverse_faces(bm, faces=flip)
+    if name.startswith("Cockpit_Well"):                     # open box seen from inside: face the centre
+        c = sum((v.co for v in bm.verts), Vector()) / len(bm.verts)
+        flip = [f for f in bm.faces if f.normal.dot(f.calc_center_median() - c) > 0]
+        if flip: bmesh.ops.reverse_faces(bm, faces=flip)
+    bm.to_mesh(me); bm.free(); me.update()
 
 # ---------------------------------------------------------------- argument animation
 def key_arg(ob, arg, axis_b, angle_at, frames=(0, 100, 200), desc=""):
@@ -246,19 +309,19 @@ def gear(name, arg, pivot_dcs, wheel_dcs, wheel_r, wheel_w, steer_arg=None):
     key_arg(piv, arg, Vector((0, 1, 0)), lambda a: -math.radians(90) * (1 - max(a, 0)), (100, 200), "gear")
 GROUND_Y = -2.10   # DCS model y of the ground with the gear on the FM's static compression
 gear("Nose",  0, (5.60, -0.10, 0.0),   (5.60, GROUND_Y + 0.33, 0.0),   0.33, 0.20, steer_arg=2)
-gear("Left",  5, (-1.20, -0.45, -1.85), (-1.20, GROUND_Y + 0.45, -1.85), 0.45, 0.27)
-gear("Right", 3, (-1.20, -0.45, 1.85),  (-1.20, GROUND_Y + 0.45, 1.85),  0.45, 0.27)
+gear("Left",  5, (-1.20, -0.45, -1.65), (-1.20, GROUND_Y + 0.45, -1.65), 0.45, 0.27)
+gear("Right", 3, (-1.20, -0.45, 1.65),  (-1.20, GROUND_Y + 0.45, 1.65),  0.45, 0.27)
 TODO.append("Gear folds into the hull without bay doors yet (doors: args 26/27 bays, gear doors to add).")
 
 # ---------------------------------------------------------------- connectors
 CONN = {f"Pylon{n}": xyz for n, xyz in enumerate([
-    (-2.40, -0.10, -5.60), (-1.50, -0.25, -4.20), (-0.80, -0.35, -3.10), (2.30, -0.25, -1.90),
-    (1.10, -0.85, -0.45), (1.10, -0.85, 0.45), (-3.00, -0.85, -0.45), (-3.00, -0.85, 0.45),
-    (2.30, -0.25, 1.90), (-0.80, -0.35, 3.10), (-1.50, -0.25, 4.20), (-2.40, -0.10, 5.60)], 1)}
+    (-3.20, -0.15, -5.60), (-2.00, -0.20, -4.20), (-1.00, -0.25, -3.10), (0.80, -0.20, -2.30),
+    (1.10, -0.62, -0.45), (1.10, -0.62, 0.45), (-3.00, -0.62, -0.45), (-3.00, -0.62, 0.45),
+    (0.80, -0.20, 2.30), (-1.00, -0.25, 3.10), (-2.00, -0.20, 4.20), (-3.20, -0.15, 5.60)], 1)}
 CONN.update({
-    "Gun_point": (4.10, 0.25, 1.30),          # GSh-30-1 under the right LEVCON root
-    "BANO_L": (-5.95, 0.00, -7.05), "BANO_R": (-5.95, 0.00, 7.05), "BANO_T": (-9.95, 2.70, -2.70),
-    "BANO_1": (-1.00, 0.70, 0.00), "MAIN_SPOT_PTR": (6.10, -1.20, 0.0),
+    "Gun_point": (3.90, 0.10, 0.96),          # GSh-30-1 at the right LEVCON root
+    "BANO_L": (-4.90, -0.05, -7.16), "BANO_R": (-4.90, -0.05, 7.16), "BANO_T": (-10.08, 0.06, 0.00),
+    "BANO_1": (-1.00, 0.52, 0.00), "MAIN_SPOT_PTR": (6.10, -1.20, 0.0),
     "PNT_HUD_CENTER": (6.35, 1.05, 0.0), "PNT_MFI_L_CENTER": (6.05, 0.75, -0.22), "PNT_MFI_R_CENTER": (6.05, 0.75, 0.22),
 })
 for name, xyz in CONN.items():
@@ -287,14 +350,14 @@ SHELLS = {   # name: (centre DCS, size x/y/z)
     "WING_R_OUT":          ((-4.00,  0.10,  5.80), (3.0, 0.2, 2.5)),   # 24
     "FLAP_L_IN":           ((-5.10,  0.00, -3.60), (0.8, 0.2, 2.6)),   # 37
     "FLAP_R_IN":           ((-5.10,  0.00,  3.60), (0.8, 0.2, 2.6)),   # 38
-    "FIN_L_TOP":           ((-7.60,  1.60, -2.10), (2.8, 2.2, 0.3)),   # 39
-    "FIN_R_TOP":           ((-7.60,  1.60,  2.10), (2.8, 2.2, 0.3)),   # 40
-    "ELEVATOR_L_IN":       ((-8.80, -0.05, -3.10), (2.4, 0.2, 2.3)),   # 51
-    "ELEVATOR_R_IN":       ((-8.80, -0.05,  3.10), (2.4, 0.2, 2.3)),   # 52
+    "FIN_L_TOP":           ((-6.40,  1.35, -2.95), (2.8, 2.0, 0.8)),   # 39
+    "FIN_R_TOP":           ((-6.40,  1.35,  2.95), (2.8, 2.0, 0.8)),   # 40
+    "ELEVATOR_L_IN":       ((-7.60, -0.05, -3.80), (3.0, 0.2, 2.6)),   # 51
+    "ELEVATOR_R_IN":       ((-7.60, -0.05,  3.80), (3.0, 0.2, 2.6)),   # 52
     "TAIL":                ((-8.30,  0.10,  0.00), (2.6, 0.6, 1.4)),   # 55
     "WHEEL_F":             (( 5.60, GROUND_Y + 0.33,  0.00), (0.66, 0.66, 0.20)),   # 83
-    "WHEEL_L":             ((-1.20, GROUND_Y + 0.45, -2.20), (0.90, 0.90, 0.30)),   # 84
-    "WHEEL_R":             ((-1.20, GROUND_Y + 0.45,  2.20), (0.90, 0.90, 0.30)),   # 85
+    "WHEEL_L":             ((-1.20, GROUND_Y + 0.45, -1.65), (0.90, 0.90, 0.30)),   # 84
+    "WHEEL_R":             ((-1.20, GROUND_Y + 0.45,  1.65), (0.90, 0.90, 0.30)),   # 85
 }
 for name, (c, s) in SHELLS.items():
     b = prim(name, "cube", (s[0], s[2], s[1]), d2b(c), coll=COLL)   # no parent across layers (exporter 'Walker' error)
@@ -305,6 +368,65 @@ for name, (c, s) in SHELLS.items():
 for nm, kind, half in (("Bounding_Box", "BOUNDING_BOX", (10.6, 7.4, 3.0)), ("User_Box", "USER_BOX", (10.1, 7.1, 2.4))):
     bx = bpy.data.objects.new(nm, None); bx.empty_display_type = "CUBE"; bx.scale = half
     bx.location = (0.0, 0.0, 0.2); EXPORT.objects.link(bx); edm_type(bx, kind)
+
+# ---------------------------------------------------------------- external lights (fake lights)
+# Each light is a vertices-only mesh of type FAKE_LIGHT (every vertex is a light point) with an EDM fake-omni
+# material and a brightness action on its draw argument: arg 0 = off, 1 = on. The args are the ones the
+# cockpit lights device (Cockpit/Scripts/Systems/lights.lua) and SU57.lua's lights_data drive.
+from materials.materials import build_material_descriptions
+_FAKE = build_material_descriptions()["EDM_Fake_Omni_Material"]
+
+def glow_material(name, rgb, luminance):
+    """Fake-omni material with a generated radial glow texture (PNG in SU57/Textures)."""
+    d = os.path.join(ROOT, "SU57", "Textures"); os.makedirs(d, exist_ok=True)
+    n = 64; img = bpy.data.images.new(name, n, n, alpha=True); px = []
+    for j in range(n):
+        for i in range(n):
+            r = math.hypot((i + 0.5) / n - 0.5, (j + 0.5) / n - 0.5) * 2
+            a = max(0.0, 1 - r) ** 2
+            core = max(0.0, 1 - r * 3)
+            px += [min(1, rgb[0] + core), min(1, rgb[1] + core), min(1, rgb[2] + core), a]
+    img.pixels[:] = px; img.filepath_raw = os.path.join(d, name + ".png"); img.file_format = "PNG"; img.save()
+    m = bpy.data.materials.new(name); nt = m.node_tree
+    for nd in list(nt.nodes):
+        if nd.type != "OUTPUT_MATERIAL": nt.nodes.remove(nd)
+    g = nt.nodes.new("EdmFakeOmniShaderNodeType"); g.post_init(_FAKE); g.inputs["Luminance"].default_value = luminance
+    nt.links.new(g.outputs[0], next(nd for nd in nt.nodes if nd.type == "OUTPUT_MATERIAL").inputs[0])
+    t = nt.nodes.new("ShaderNodeTexImage"); t.image = img; nt.links.new(t.outputs["Color"], g.inputs["Emissive"])
+    return m
+
+GLOW = {
+    "red":    glow_material("su57_light_red",   (1.0, 0.08, 0.05), 40.0),
+    "green":  glow_material("su57_light_green", (0.10, 1.0, 0.25), 40.0),
+    "white":  glow_material("su57_light_white", (1.0, 1.0, 0.95), 40.0),
+    "strobe": glow_material("su57_light_strobe", (1.0, 0.15, 0.10), 120.0),
+    "form":   glow_material("su57_light_form",  (0.55, 1.0, 0.35), 15.0),
+    "land":   glow_material("su57_light_land",  (1.0, 0.97, 0.85), 200.0),
+}
+
+def fake_light(name, arg, points_dcs, colour, size, parent=None, pivot_dcs=None):
+    """points in the DCS frame; with a parent, relative to pivot_dcs (the parent's hinge, unrotated)."""
+    base = Vector(pivot_dcs) if pivot_dcs else Vector()
+    me = bpy.data.meshes.new(name)
+    me.from_pydata([d2b(Vector(p) - base) for p in points_dcs], [], []); me.materials.append(GLOW[colour])
+    ob = bpy.data.objects.new(name, me); EXPORT.objects.link(ob); ob.parent = parent or root
+    edm_type(ob, "FAKE_LIGHT"); ob.EDMProps.SIZE = size
+    ob.animation_data_create(); ob.animation_data.action = bpy.data.actions.new(f"{arg}_{name}")
+    for fr, v in ((100, 0.0), (200, 1.0)):
+        ob.EDMProps.ANIMATED_BRIGHTNESS = v; ob.keyframe_insert("EDMProps.ANIMATED_BRIGHTNESS", frame=fr)
+    ob.EDMProps.ANIMATED_BRIGHTNESS = 0.0
+    return ob
+
+fake_light("Light_Nav_L",    190, [(-4.90, -0.05, -7.17)], "red",    0.35)
+fake_light("Light_Nav_R",    191, [(-4.90, -0.05,  7.17)], "green",  0.35)
+fake_light("Light_Tail",     192, [(-10.12, 0.06,  0.00)], "white",  0.30)
+fake_light("Light_Strobe_T", 193, [(-1.50,  0.52,  0.00)], "strobe", 0.60)
+fake_light("Light_Strobe_B", 194, [(-1.50, -0.68,  0.00)], "strobe", 0.60)
+fake_light("Light_Formation", 195, [(6.30, -0.05, -0.86), (6.30, -0.05, 0.86), (-5.30, -0.05, -7.16), (-5.30, -0.05, 7.16),
+                                    (-6.80, 1.34, -2.97), (-6.80, 1.34, 2.97)], "form", 0.25)
+_nose = bpy.data.objects["Gear_Nose"]; _np = (5.60, -0.10, 0.0)      # lights ride on the nose gear strut
+fake_light("Light_Taxi",    200, [(5.78, -1.25, -0.06)], "land", 0.50, _nose, _np)
+fake_light("Light_Landing", 208, [(5.78, -1.25,  0.06)], "land", 0.90, _nose, _np)
 
 # Safety net: let the add-on convert any legacy group nodes, then report what each material uses.
 try:

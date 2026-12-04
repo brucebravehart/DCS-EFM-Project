@@ -46,7 +46,7 @@ FM = {
 		},
 		{ -- Left main gear
 			mass = 250,
-			pos  = { -1.20, -1.65, -2.20 },
+			pos  = { -1.20, -1.65, -1.65 },
 			damage_element = 3,
 			self_attitude  = false,
 			wheel_axle_offset = 0.25,
@@ -83,7 +83,7 @@ FM = {
 		},
 		{ -- Right main gear
 			mass = 250,
-			pos  = { -1.20, -1.65, 2.20 },
+			pos  = { -1.20, -1.65, 1.65 },
 			damage_element = 5,
 			self_attitude  = false,
 			wheel_axle_offset = 0.25,

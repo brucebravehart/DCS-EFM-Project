@@ -1,5 +1,7 @@
 -- Su-57 HUD: speed, altitude, Mach, G, AoA, vertical speed, heading, horizon line,
 -- ANGLE / LIMIT / DIRECT warnings.
+SetScale(MILLYRADIANS)                           -- collimator HUD: units are angles, as in Community A-4E-C
+UNIT = 130                                       -- +-1 = +-130 mrad (about +-7.5 deg, the combiner size)
 dofile(LockOn_Options.script_path .. "display_elements.lua")
 
 local F, M = "SU57_HUD_FONT", "SU57_HUD"
@@ -28,7 +30,7 @@ lines("hud_hdg_mark", root, { {0.0, 0.70}, {0.0, 0.66} }, M)
 lines("hud_wl", root, { {-0.10, 0.0}, {-0.04, 0.0}, {-0.02, -0.03}, {0.0, 0.0}, {0.02, -0.03}, {0.04, 0.0}, {0.10, 0.0} }, M)
 local hz = lines("hud_horizon", root, { {-0.55, 0.0}, {-0.12, 0.0} }, M)
 hz.element_params = { "FM_ROLL", "FM_PITCH" }
-hz.controllers = { { "rotate_using_parameter", 0, -math.rad(1) }, { "move_up_down_using_parameter", 1, -0.025 } }
+hz.controllers = { { "rotate_using_parameter", 0, -math.rad(1) }, { "move_up_down_using_parameter", 1, -math.rad(1) * 1000 } }   -- conformal: 17.45 mrad per degree of pitch
 local hz2 = lines("hud_horizon_r", root, { {0.12, 0.0}, {0.55, 0.0} }, M)
 hz2.element_params = hz.element_params
 hz2.controllers = hz.controllers

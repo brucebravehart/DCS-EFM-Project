@@ -6,6 +6,7 @@
 #include "../../src/FCS.h"
 #include "../../src/Params.h"
 #include <cstdio>
+#include <cstdlib>
 #include <functional>
 #include <string>
 #include <vector>
@@ -176,6 +177,22 @@ double rollRate(double Vkmh, double h, const char* name) {
     return pk;
 }
 
+// Sign check: +1 on an axis command for 3 s, returns change of heading / bank / pitch (deg, NED: + = right / right wing down / nose up).
+void signCheck(int command, double& dpsi, double& dphi, double& dth) {
+    Sim s; s.init(3000, 600 / 3.6, rad(3)); setFcs(0); throttle(0.75);
+    double phi0, th0, psi0; euler(s.q, phi0, th0, psi0);
+    double wx_pk = 0, wy_pk = 0;
+    while (s.t < 3) {
+        cmd(2001, command == 2001 ? 0.3f : 0.0f); cmd(2002, command == 2002 ? 0.3f : 0.0f); cmd(2003, command == 2003 ? 1.0f : 0.0f); s.step();
+        if (s.t < 1.0) { if (std::fabs(s.w.x) > std::fabs(wx_pk)) wx_pk = s.w.x; if (std::fabs(s.w.z) > std::fabs(wy_pk)) wy_pk = s.w.z; }
+    }
+    // std body rates (x fwd, y right, z down): w.x > 0 = right roll, w.z > 0 = nose right
+    printf("  first second, DCS body rates: roll w.x %+.1f deg/s (%s), yaw w.y %+.1f deg/s (%s)\n",
+           deg(wx_pk), wx_pk > 0 ? "right" : "left", deg(wy_pk), wy_pk > 0 ? "nose right" : "nose left");
+    double phi, th, psi; euler(s.q, phi, th, psi);
+    dpsi = deg(psi - psi0); dphi = deg(phi - phi0); dth = deg(th - th0);
+}
+
 // Pitch step: full aft stick for 4 s at given speed; returns peak nz and peak alpha.
 void pitchPull(double Vkmh, double h, int mode, const char* name, double& nzpk, double& apk) {
     Sim s; s.init(h, Vkmh / 3.6, rad(3)); setFcs(mode); throttle(0.9);
@@ -208,6 +225,10 @@ int main() {
     std::system("mkdir -p out");
     FILE* sum = fopen("out/summary.txt", "w");
     auto P = [&](const char* fmt, auto... v) { printf(fmt, v...); fprintf(sum, fmt, v...); };
+    if (std::getenv("SIGNS")) {
+        for (int c : {2001, 2002, 2003}) { double a, b, d; signCheck(c, a, b, d); printf("cmd %d +: dHeading %+.1f  dBank %+.1f  dPitch %+.1f\n", c, a, b, d); }
+        return 0;
+    }
     hysteresis("cl_hysteresis");
 
     P("== Stall / minimum speed vs load factor (decelerating level turn at idle, 25 t) ==\n");

@@ -22,8 +22,8 @@ local FC, SYS, ENG, WPN, FCS, DSP = _("Flight Control"), _("Systems"), _("Engine
 
 local SU57_KEYS = {
 	-- Flight controls (EFM)
-	{ combos = k("Up"),    down = 195, up = 196, name = _("Aircraft Pitch Up"),    category = FC },
-	{ combos = k("Down"),  down = 193, up = 194, name = _("Aircraft Pitch Down"),  category = FC },
+	{ combos = k("Down"),  down = 195, up = 196, name = _("Aircraft Pitch Up"),    category = FC },   -- DCS convention: Down arrow = pull
+	{ combos = k("Up"),    down = 193, up = 194, name = _("Aircraft Pitch Down"),  category = FC },   -- Up arrow = push (nose down)
 	{ combos = k("Left"),  down = 197, up = 198, name = _("Aircraft Bank Left"),   category = FC },
 	{ combos = k("Right"), down = 199, up = 200, name = _("Aircraft Bank Right"),  category = FC },
 	{ combos = k("Z"),     down = 201, up = 202, name = _("Aircraft Rudder Left"), category = FC },
@@ -130,7 +130,16 @@ if P.common and P.external_profile then ok, res = pcall(P.external_profile, P.co
 if not ok or type(res) ~= "table" then res = { keyCommands = {}, axisCommands = {} } end
 res.keyCommands  = res.keyCommands or {}
 res.axisCommands = res.axisCommands or {}
-for _, c in ipairs(SU57_KEYS) do table.insert(res.keyCommands, c) end
-for _, a in ipairs(SU57_AXES) do table.insert(res.axisCommands, a) end
+-- Skip Su-57 entries that the common profile already has (same command and value): the arrow keys,
+-- trims, gear etc. would otherwise show up twice and conflict in the controls menu.
+local function sig(c)
+	return table.concat({ tostring(c.down), tostring(c.up), tostring(c.pressed), tostring(c.value_down),
+	                      tostring(c.cockpit_device_id), tostring(c.action) }, "|")
+end
+local have = {}
+for _, c in ipairs(res.keyCommands) do have[sig(c)] = true end
+for _, c in ipairs(res.axisCommands) do have[sig(c)] = true end
+for _, c in ipairs(SU57_KEYS) do if not have[sig(c)] then table.insert(res.keyCommands, c) end end
+for _, a in ipairs(SU57_AXES) do if not have[sig(a)] then table.insert(res.axisCommands, a) end end
 return res
 end

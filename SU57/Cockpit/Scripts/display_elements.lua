@@ -1,6 +1,10 @@
 -- Small helpers for building HUD / MFI pages (ceStringPoly text, ceMeshPoly lines, grouping).
--- Coordinates: display centre = 0,0; the edges are about +-1 (scaled by the PNT_* connectors).
--- Text and positions need tuning in DCS once the cockpit model with connectors exists.
+-- Coordinates: pages are written with the display centre = 0,0 and the edges at about +-1.
+-- DCS draws indicator elements in real units (metres for MFIs, milliradians for a collimator HUD
+-- after SetScale(MILLYRADIANS)), so every position, size and line width is multiplied by UNIT.
+-- Set UNIT in the page file before dofile'ing this one (MFI: half-height in metres).
+UNIT = UNIT or 1
+local function u(v) return v * UNIT end
 
 function group(name, param, lo, hi, parent)
 	local g = CreateElement "ceSimple"
@@ -19,9 +23,9 @@ function text(name, parent, x, y, fmt, param, align, size, font)
 	e.name = name
 	e.parent_element = parent
 	e.material = font
-	e.init_pos = { x, y, 0 }
+	e.init_pos = { u(x), u(y), 0 }
 	e.alignment = align or "CenterCenter"
-	e.stringdefs = { size, size * 0.75, 0, 0 }
+	e.stringdefs = { u(size), u(size) * 0.75, 0, 0 }
 	e.formats = { fmt }
 	e.element_params = { param }
 	e.controllers = { { "text_using_parameter", 0, 0 } }
@@ -35,9 +39,9 @@ function label(name, parent, x, y, value, align, size, font, param, lo, hi)
 	e.name = name
 	e.parent_element = parent
 	e.material = font
-	e.init_pos = { x, y, 0 }
+	e.init_pos = { u(x), u(y), 0 }
 	e.alignment = align or "CenterCenter"
-	e.stringdefs = { size, size * 0.75, 0, 0 }
+	e.stringdefs = { u(size), u(size) * 0.75, 0, 0 }
 	e.value = value
 	if param then
 		e.element_params = { param }
@@ -54,11 +58,13 @@ function lines(name, parent, verts, material, width)
 	e.parent_element = parent
 	e.primitivetype = "lines"
 	e.material = material
-	e.vertices = verts
+	local sv = {}
+	for i, v in ipairs(verts) do sv[i] = { u(v[1]), u(v[2]) } end
+	e.vertices = sv
 	local idx = {}
 	for i = 0, #verts - 2 do idx[#idx + 1] = i; idx[#idx + 1] = i + 1 end
 	e.indices = idx
-	e.width = width or 0.004
+	e.width = u(width or 0.004)
 	e.use_mipfilter = true
 	Add(e)
 	return e

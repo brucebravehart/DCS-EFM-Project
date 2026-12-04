@@ -12,15 +12,22 @@ declare_plugin(self_ID, {
 	state         = "installed",
 	info          = _("Su-57 (T-50) with a custom external flight model: Goman-Khrabrov stall model, NDI fly-by-wire, 3D TVC, internal bays."),
 	binaries      = { 'SU57_EFM.dll' },
+	-- Module tile / main menu art (Skins/1/icon*.png, Skins/1/ME/*.png; built by tools/art/make_menu_art.py)
+	Skins         = { { name = _("Su-57"), dir = "Skins/1" } },
+	-- Instant Action missions (Missions/QuickStart/*.miz; built by tools/missions/make_quickstart.py)
+	Missions      = { { name = _("Su-57"), dir = "Missions" } },
 	InputProfiles = { ["Su-57"] = current_mod_path .. '/Input/Su-57' },
 	LogBook      = { { name = _("Su-57"), type = "Su-57" } },
+	encyclopedia_path = current_mod_path .. '/Encyclopedia',
 })
 
+mount_vfs_texture_path (current_mod_path .. "/Skins/1/ME")            -- loading window / main menu background
 mount_vfs_model_path   (current_mod_path .. "/Shapes")
 mount_vfs_liveries_path(current_mod_path .. "/Liveries")
 mount_vfs_texture_path (current_mod_path .. "/Liveries/Su-57/default")
 mount_vfs_model_path   (current_mod_path .. "/Cockpit/Shape")
 mount_vfs_texture_path (current_mod_path .. "/Cockpit/Textures")
+mount_vfs_texture_path (current_mod_path .. "/Textures")              -- gear and light textures (tools/art)
 
 -- Custom weapons (Weapons/SU57_Weapons.lua) are NOT loaded: they use DCS missile schemes without the
 -- scheme sub-tables (seeker, autopilot, ...), which made DCS's db_scan fail at startup

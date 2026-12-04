@@ -4,7 +4,14 @@
 -- scripted input sequence through Export.LoSetCommand, logs telemetry to telemetry.csv, then exits DCS.
 local lfs = require('lfs')
 local W = lfs.writedir() .. 'SU57_autotest/'
-if not lfs.attributes(W .. 'request.txt') then return end
+local req = lfs.attributes(W .. 'request.txt')
+if not req then return end
+-- Ignore a stale trigger (e.g. left behind by an interrupted run): run_autotest.ps1 writes it seconds
+-- before starting DCS, so anything older than 30 minutes is not a test run.
+if os.time() - (req.modification or 0) > 1800 then
+	log.write('SU57_AUTOTEST', log.WARNING, 'stale request.txt ignored (delete Saved Games/DCS/SU57_autotest/request.txt)')
+	return
+end
 
 local UpdateManager = require('UpdateManager')
 local hooklog = io.open(W .. 'hook.log', 'w')
