@@ -2,8 +2,8 @@
 -- The EFM (SU57_EFM.dll) flies the human aircraft; SFM_Data below is only used by AI.
 
 -- External model: Shapes/Su-57.edm, exported from Shapes/Source/su57_base.obj with ED's Blender exporter
--- (tools/art/blender_setup_edm.py). Draw args follow the table in SU57_REPORT.md.
-local SHAPE = "Su-57"   -- Shapes/Su-57.edm, built by tools/art/blender_setup_edm.py
+-- (tools/exterior/build_exterior.py). Draw args follow the table in README.md.
+local SHAPE = "Su-57"   -- Shapes/Su-57.edm, built by tools/exterior/build_exterior.py
 
 local function wing_store(clsids)
 	local t = {}
@@ -232,7 +232,7 @@ SU57 = {
 	},
 
 	-- Damage cells must match the collision shells of Shapes/Su-57.edm exactly (SHELLS in
-	-- tools/art/blender_setup_edm.py), or DCS reports "Corrupt damage model" / "No property record for cell".
+	-- tools/exterior/build_exterior.py), or DCS reports "Corrupt damage model" / "No property record for cell".
 	-- Cells used by the EFM (ed_fm_on_damage): wings 23/35 L, 24/36 R, tail 55, engines 17 L, 18 R.
 	Damage = {
 		[0]  = { critical_damage = 5, args = { 146 } },  -- NOSE_CENTER

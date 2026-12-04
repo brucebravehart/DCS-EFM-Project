@@ -1,5 +1,5 @@
 -- Su-57 EFM configuration read by DCS (gear, mass properties, shake).
--- Gear sized for 25 t: main struts ~105 kN static each, nose ~32 kN (SU57_REPORT.md section 4).
+-- Gear sized for 25 t: main struts ~105 kN static each, nose ~32 kN (docs/DESIGN_REPORT.md section 4).
 -- Positions in the DCS model frame (x fwd, y up, z right), metres. Must match SU57.lua gear positions.
 
 FM = {

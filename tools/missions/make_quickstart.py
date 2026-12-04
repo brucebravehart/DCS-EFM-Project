@@ -4,12 +4,14 @@ Every mission is written from scratch here (no template .miz): Caucasus map, Rus
 (airdrome 15). Map facts used below (airdrome ids, Krymsk parking spot 51 and runway 04 line) come from
 DCS's own terrain data (Mods/terrains/Caucasus/Beacons.lua) and the ME's parking numbering.
 
-usage: python make_quickstart.py            (needs no extra packages)
+usage: python tools/missions/make_quickstart.py            (needs no extra packages)
 """
-import math, os, zipfile
+import math, os, sys, zipfile
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # tools/
+from common import paths
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-OUT = os.path.join(ROOT, "SU57", "Missions", "QuickStart")
+ROOT = paths.ROOT
+OUT = paths.QUICKSTART
 
 # ---------------------------------------------------------------- Lua serializer
 def lua(v, ind=""):

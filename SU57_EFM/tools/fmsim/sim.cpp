@@ -1,6 +1,6 @@
 // Offline 6-DOF harness: flies the SU57 EFM through its real DCS entry points (ed_fm_*),
 // with ISA atmosphere, flat earth, rigid body. Writes CSV time histories + a summary.
-// Build: see tools/fmsim/build.sh
+// Build: see build.sh in this folder
 #include "../../src/Aero.h"
 #include "../../src/Data.h"
 #include "../../src/FCS.h"

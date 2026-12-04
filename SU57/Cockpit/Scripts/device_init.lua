@@ -2,7 +2,7 @@ dofile(LockOn_Options.script_path .. "devices.lua")
 dofile(LockOn_Options.common_script_path .. "tools.lua")
 dofile(LockOn_Options.script_path .. "materials.lua")
 
--- Displays are drawn on the connectors PNT_HUD_* and PNT_MFI_* of the cockpit model (tools/art/build_cockpit.py).
+-- Displays are drawn on the connectors PNT_HUD_* and PNT_MFI_* of the cockpit model (tools/cockpit/build_cockpit.py).
 local ENABLE_DISPLAYS = true   -- Cockpit_Su-57.edm has PNT_HUD_* / PNT_MFI_L_* / PNT_MFI_R_*
 
 MainPanel = { "ccMainPanel", LockOn_Options.script_path .. "mainpanel_init.lua" }

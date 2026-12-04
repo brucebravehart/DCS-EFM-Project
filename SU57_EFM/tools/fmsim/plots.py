@@ -1,10 +1,12 @@
-"""Plots for the offline FM verification. Run after ./build.sh:  python3 plots.py"""
+"""Plots for the offline FM verification. Run after build.sh:  python SU57_EFM/tools/fmsim/plots.py
+Reads out/*.csv, writes plots/*.png (both next to this file)."""
 import csv, os
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 C = ["#2a78d6", "#eb6834", "#1baf7a", "#6250d6"]
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
 os.makedirs("plots", exist_ok=True)
 plt.rcParams.update({"axes.spines.top": False, "axes.spines.right": False, "axes.grid": True,
                      "grid.color": "#e6e5e0", "lines.linewidth": 2, "font.size": 10})

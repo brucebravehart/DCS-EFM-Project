@@ -1,9 +1,12 @@
 """Generate SU57/Weapons/SU57_Weapons.lua from flyout results (weapons.json) + static AG data.
-Run: python3 flyout.py && python3 gen_lua.py"""
-import json, math
+Run: python tools/weapons/flyout.py && python tools/weapons/gen_lua.py
+NOTE: the generated file is currently NOT loaded by entry.lua (see the README, open items)."""
+import json, math, os, sys
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # tools/
+from common import paths
 
 G = 9.80665
-J = json.load(open("weapons.json"))
+J = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "weapons.json")))
 
 def km(name, case): return J[name]["results"][case]["R"]
 
@@ -109,5 +112,5 @@ for k, d in DEF.items():
     parts.append(missile_block(k, d)); parts.append(loadout(k, d, J[k]["m"]))
 for k, d in STATIC.items():
     parts.append(static_block(k, d)); parts.append(loadout(k, d, d["mass"]))
-open("../../SU57/Weapons/SU57_Weapons.lua", "w").write("\n".join(parts) + "\n")
+open(os.path.join(paths.WEAPONS, "SU57_Weapons.lua"), "w").write("\n".join(parts) + "\n")
 print("wrote SU57/Weapons/SU57_Weapons.lua")

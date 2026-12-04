@@ -1,0 +1,9 @@
+# Python packages for the tool scripts (Python 3.11+). Blender scripts use Blender's own Python instead.
+#   python -m venv .venv
+#   .venv\Scripts\python -m pip install -r tools/requirements.txt
+numpy>=2.0          # geometry, textures, menu art
+scipy>=1.12         # exterior/make_textures.py (distance fields)
+pillow>=10.0        # all texture / image writers (DDS output needs Pillow's DDS plugin)
+matplotlib>=3.8     # exterior/preview_uv.py, SU57_EFM/tools/fmsim/plots.py
+svgpathtools>=1.6   # exterior/trace_3view.py
+lupa>=2.0           # Lua syntax checks of the mod scripts (optional)

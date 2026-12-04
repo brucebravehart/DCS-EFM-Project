@@ -15,7 +15,7 @@ struct Param {
 }
 #else
 #include <windows.h>
-#include "../../Basic_EFM_Template/include/Cockpit/ccParametersAPI.h"
+#include "../ed_api/Cockpit/ccParametersAPI.h"
 namespace su57 {
 struct Param {
     static cockpit_param_api& api() { static cockpit_param_api a = ed_get_cockpit_param_api(); return a; }

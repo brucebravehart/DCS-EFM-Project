@@ -5,7 +5,8 @@ from the lift needed to manoeuvre, boost + sustain (or dual-pulse) motor with ma
 proportional navigation (N=4) with a loft bias for long shots, g-limit from fins (CL max).
 Prints max head-on ranges and writes weapons.json consumed by gen_lua.py.
 """
-import json, math
+import json, math, os
+HERE = os.path.dirname(os.path.abspath(__file__))
 
 G = 9.80665
 
@@ -102,4 +103,4 @@ if __name__ == "__main__":
             print(f"{name:9} {lab:28} {R/1000:8.1f} {r['t']:6.1f} {r['v']:6.0f}")
         s = w["stages"]
         out[name] = dict(w, results=res, total_burn=sum(st[1] for st in s), impulse=sum(st[0] * st[2] * G for st in s))
-    json.dump(out, open("weapons.json", "w"), indent=1)
+    json.dump(out, open(os.path.join(HERE, "weapons.json"), "w"), indent=1)

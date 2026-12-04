@@ -17,7 +17,7 @@ param(
     # launcher spawns it. So the launcher must be switched off (Options > Misc, options.lua "launcher" = false)
     # and DCS.exe started without arguments.
     [string]$DcsArgs = "",
-    [string]$Python = (Join-Path $PSScriptRoot "..\.venv\Scripts\python.exe"),
+    [string]$Python = (Join-Path $PSScriptRoot "..\..\..\.venv\Scripts\python.exe"),
     [string]$Template = ""
 )
 $ErrorActionPreference = "Stop"

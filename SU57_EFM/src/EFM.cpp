@@ -6,7 +6,7 @@
 #include "Fuel.h"
 #include "Params.h"
 #include "Inputs.h"
-#include "../../Basic_EFM_Template/include/FM/wHumanCustomPhysicsAPI.h"
+#include "../ed_api/FM/wHumanCustomPhysicsAPI.h"
 
 #ifdef _WIN32
 #define EFM_API extern "C" __declspec(dllexport)
