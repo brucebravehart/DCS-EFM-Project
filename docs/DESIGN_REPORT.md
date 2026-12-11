@@ -220,6 +220,12 @@ Reference: the Community A-4E-C is a git submodule at `reference/community-a4e-c
    - Module tile and menu art: `tools/menu_art/render_menu_art.py` (Blender) renders the model; `tools/menu_art/make_menu_art.py` composes `SU57/Skins/1/icon*.png` and `SU57/Skins/1/ME/` (main menu background, loading screen, logo). They are registered in `entry.lua` (`Skins`, plus `mount_vfs_texture_path` for `Skins/1/ME`).
 10. **Still missing compared with A-4E-C:** sound (stock sounders sit in packed archives, so there was nothing to reference), RWR and countermeasure dispensers as cockpit devices, kneeboard pages, special options, liveries beyond the default.
 
+## 10a. EW suite and doors (local changes, not yet built or tested in DCS)
+
+- **RWR.** `Cockpit/Scripts/Systems/rwr.lua` runs DCS's `avSimpleRWR` (device 14), with four 120° antennas in the nose and tail sting. It turns the `RWR_CONTACT_*` parameters into threat symbols on a new MFI page 3 "EW": a ring with E/A/S/N letters, an amber diamond for a lock, and a blinking red diamond with "M" for a launch. The HUD shows LOCK and a blinking LAUNCH. The azimuth sign follows the A-4E-C scope drawing *(verify)*. Real L402 "Himalayas" performance and symbology are not public, so this is a functional stand-in.
+- **Countermeasures.** `weapon_system.lua` now runs programs. MAN runs 2 salvos of 1 chaff and 2 flares when you press dispense. AUTO does the same and also runs 4 chaff-heavy salvos by itself on an RWR launch warning, repeating every 2 s. Hot starts begin in MAN. Chaff and flare counts appear on the EW page. The program contents are estimates.
+- **Doors.** `build_exterior.py` adds main-bay doors (four, on arg 26), side-bay doors (on arg 27), and nose and main gear doors. The gear doors open during the first 15% of the gear argument. Behind them are dark liners. The doors follow the lower skin (`geometry.section_surfaces`) 12 mm below it and match the painted serrated outlines. `Su-57.edm` must be rebuilt (README pipeline step 4).
+
 ## 11. Build and install
 
 1. Open `SU57.sln` and build **SU57_EFM, Release | x64**. The DLL is written to `SU57/bin/SU57_EFM.dll`. Alternatively, use the 64-bit MinGW-w64 `g++` (for example via MSYS2) and run `SU57_EFM/build_mingw.bat`. It links the runtime statically, so the DLL needs no extra GCC runtime DLLs.

@@ -16,9 +16,9 @@ TEX = paths.COCKPIT_TEX
 rng = np.random.default_rng(57)
 
 # Su-57 cockpit colours: blue-turquoise panels, black display bezels, light grey-blue frames, white legends
-PANEL = (68, 112, 120)
-PANEL_DK = (52, 88, 96)
-CONSOLE = (58, 96, 104)
+PANEL = (92, 130, 140)       # lighter blue-grey, closer to the Dubai 2025 photo
+PANEL_DK = (70, 104, 114)
+CONSOLE = (82, 118, 128)
 LEGEND = (236, 240, 236)
 
 def font(px, bold=True):
@@ -118,25 +118,34 @@ def paint_surface(key):
             x, y = px(s_, 0.04); r = 0.014 * PPM
             d.ellipse((x - r, y - r, x + r, y + r), outline=(20, 30, 32), width=3)
             centred(d, (x, y + r + 4), txt, fl, LEGEND)
-        x0, y0 = px(L.RC_DISPLAY["s"] - L.RC_DISPLAY["w"] / 2 - 0.004, L.RC_DISPLAY["t"] + L.RC_DISPLAY["h"] / 2 + 0.004)
-        x1, y1 = px(L.RC_DISPLAY["s"] + L.RC_DISPLAY["w"] / 2 + 0.004, L.RC_DISPLAY["t"] - L.RC_DISPLAY["h"] / 2 - 0.004)
+        x0, y0 = px(L.RC_DISPLAY["s"] - L.RC_DISPLAY["w"] / 2 - 0.018, L.RC_DISPLAY["t"] + L.RC_DISPLAY["h"] / 2 + 0.018)
+        x1, y1 = px(L.RC_DISPLAY["s"] + L.RC_DISPLAY["w"] / 2 + 0.018, L.RC_DISPLAY["t"] - L.RC_DISPLAY["h"] / 2 - 0.018)
         d.rectangle((x0, y0, x1, y1), fill=(12, 12, 14))
     if key == "panel":
         for side, m in L.MFD.items():   # dark surround behind the bezels
             cs, ct = m["u"] + L.PANEL_HALF_U, m["v"] - L.PANEL_V[0]
-            h = L.MFD_BEZEL / 2 + 0.006
-            (x0, y1), (x1, y0) = px(cs - h, ct - h), px(cs + h, ct + h)
+            hw, hh = L.MFD_BEZEL[0] / 2 + 0.006, L.MFD_BEZEL[1] / 2 + 0.006
+            (x0, y1), (x1, y0) = px(cs - hw, ct - hh), px(cs + hw, ct + hh)
             d.rectangle((x0, y0, x1, y1), fill=(18, 20, 22))
     if key == "lwing":
-        x, y = px(0.07, 0.06); r = 0.034 * PPM   # gear lever gate
+        _, _, gs, gt, _ = L.SWITCHES[120]
+        x, y = px(gs, gt); r = 0.030 * PPM        # gear lever gate
         d.rectangle((x - r * 0.45, y - r * 1.25, x + r * 0.45, y + r * 1.25), fill=(15, 15, 15), outline=(200, 40, 40), width=6)
         fg = font(0.0055 * PPM)
         d.text((x + r * 0.6, y - r * 1.2), "УБР", font=fg, fill=LEGEND)
         d.text((x + r * 0.6, y + r * 0.9), "ВЫП", font=fg, fill=LEGEND)
-    if key == "ufcp":
-        (x0, y1), (x1, y0) = px(0.035, 0.008), px(0.165, 0.047)
-        d.rectangle((x0, y0, x1, y1), fill=(10, 10, 12), outline=(90, 100, 100), width=3)
-        centred(d, (W * 0.5, 2), "ПУИ", font(0.006 * PPM), LEGEND)
+    if key == "ufcp":            # up-front panel display (photo): black frame, green menu text
+        (x0, y1), (x1, y0) = px(0.050, 0.008), px(0.210, 0.088)
+        d.rectangle((x0 - 14, y0 - 14, x1 + 14, y1 + 14), fill=(18, 19, 21), outline=(70, 74, 76), width=4)
+        d.rectangle((x0, y0, x1, y1), fill=(4, 10, 6))
+        # no painted text: the live page is drawn by the UFCP indicator (Cockpit/Scripts/UFCP/UFCP_page.lua)
+        for s_ in (0.024, 0.236):  # knob scales either side
+            for t_ in (0.025, 0.062):
+                x, y = px(s_, t_); r = 0.016 * PPM
+                for k in range(7):
+                    a = math.radians(-135 + k * 45)
+                    d.line((x + r * math.sin(a), y - r * math.cos(a), x + r * 1.3 * math.sin(a), y - r * 1.3 * math.cos(a)),
+                           fill=LEGEND, width=3)
     img = grain(img, 5)
     save(img, S["tex"], (pot(W), pot(H)))
 
@@ -236,21 +245,37 @@ def lamps():
         save(img, "su57_cpt_lamps_on" if lit else "su57_cpt_lamps_off")
 
 def mfd_bezel():
-    N = 1024; img = Image.new("RGB", (N, N), (22, 23, 25)); d = ImageDraw.Draw(img)
-    k = L.MFD_SCREEN / L.MFD_BEZEL
-    m0, m1 = N * (1 - k) / 2, N * (1 + k) / 2
-    d.rectangle((m0 - 6, m0 - 6, m1 + 6, m1 + 6), fill=(5, 5, 5), outline=(70, 72, 74), width=4)
-    f = font(22)
-    marks = ["РЕЖ", "НАВ", "ЦЕЛ", "ОРУЖ", "СИСТ"]
-    for i in range(5):
-        p = m0 + (m1 - m0) * (i + 0.5) / 5
-        o = 0.012 / L.MFD_BEZEL * N               # key centres 12 mm outside the screen edge (build_cockpit.py)
-        for (x, y) in ((p, m0 - o), (p, m1 + o), (m0 - o, p), (m1 + o, p)):
-            d.rectangle((x - 30, y - 30, x + 30, y + 30), outline=(80, 82, 84), width=3)
-        centred(d, (p, 2), marks[i], font(18), (210, 210, 210))
-    d.rectangle((0, 0, N - 1, N - 1), outline=(60, 62, 64), width=8)
-    for (x, y) in ((24, 24), (N - 24, 24), (24, N - 24), (N - 24, N - 24)): screw(d, x, y, 10)
-    save(grain(img, 4), "su57_cpt_mfd_bezel", (512, 512))
+    """Black display frame (MFD_BEZEL, w x h) with the screen opening and outlined square keys (MFD_KEYS), as in the
+    Su-57 photo; key centres match build_cockpit.mfd_keys."""
+    (sw, sh), (bw, bh) = L.MFD_SCREEN, L.MFD_BEZEL
+    NX = 1024; NY = int(NX * bh / bw); k = NX / bw                 # pixels per metre
+    img = Image.new("RGB", (NX, NY), (22, 23, 25)); d = ImageDraw.Draw(img)
+    cx, cy = NX / 2, NY / 2
+    d.rectangle((cx - sw / 2 * k - 5, cy - sh / 2 * k - 5, cx + sw / 2 * k + 5, cy + sh / 2 * k + 5), fill=(5, 5, 5),
+                outline=(70, 72, 74), width=4)
+    nx, ny = L.MFD_KEYS; o = L.MFD_KEY_OUT * k; h = 0.0068 * k
+    for i in range(nx):
+        x = cx - sw / 2 * k + sw * k * (i + 0.5) / nx
+        for y in (cy - sh / 2 * k - o, cy + sh / 2 * k + o):
+            d.rectangle((x - h, y - h, x + h, y + h), outline=(84, 86, 88), width=3)
+    for i in range(ny):
+        y = cy - sh / 2 * k + sh * k * (i + 0.5) / ny
+        for x in (cx - sw / 2 * k - o, cx + sw / 2 * k + o):
+            d.rectangle((x - h, y - h, x + h, y + h), outline=(84, 86, 88), width=3)
+    d.rectangle((0, 0, NX - 1, NY - 1), outline=(60, 62, 64), width=6)
+    for (x, y) in ((14, 14), (NX - 14, 14), (14, NY - 14), (NX - 14, NY - 14)): screw(d, x, y, 7)
+    save(grain(img, 4), "su57_cpt_mfd_bezel", (1024, 1024))
+
+def glow_map(name):
+    """Backlighting map for a panel texture: the painted legends (near-white text and lines) glow warm white,
+    everything else black (no emission). Russian panels are edge-lit, so only the markings light up."""
+    import numpy as np
+    a = np.asarray(Image.open(os.path.join(TEX, name + ".png")).convert("RGB"), np.int16)
+    lum = a.mean(-1); spread = a.max(-1) - a.min(-1)
+    mask = (lum > 185) & (spread < 40)
+    out = np.zeros_like(a, np.uint8); out[mask] = (255, 232, 190)
+    Image.fromarray(out).save(os.path.join(TEX, name + "_glow.png"))
+
 
 def main():
     os.makedirs(TEX, exist_ok=True)
@@ -258,6 +283,7 @@ def main():
     wall_tile(); floor_tile(); hood_tile(); seat_tile(); strap_tile(); eject_tile()
     for g in L.GAUGES: gauge(g[5], g[6])
     lamps(); mfd_bezel()
+    for S in L.SURFACES.values(): glow_map(S["tex"])
     print("cockpit textures written to", TEX)
 
 if __name__ == "__main__":

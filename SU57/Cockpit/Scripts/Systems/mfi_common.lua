@@ -1,5 +1,6 @@
 -- Shared logic for the two 15" MFIs. SIDE ("L" or "R") is set by mfi_left.lua / mfi_right.lua.
--- Pages: 0 = engines/fuel, 1 = flight/FCS, 2 = stores. Page shown is written to MFI_<SIDE>_PAGE.
+-- Pages: 0 = engines/fuel, 1 = flight/FCS, 2 = stores, 3 = EW (RWR threats, countermeasures), 4 = NAV.
+-- Page shown is written to MFI_<SIDE>_PAGE.
 dofile(LockOn_Options.script_path .. "Systems/common.lua")
 
 local dev = GetSelf()
@@ -14,7 +15,7 @@ dev:listen_command(cmd)
 function SetCommand(command, value)
 	if command == cmd then
 		set_arg(arg, on(value) and 1 or 0)
-		if on(value) then page = (page + 1) % 3 end
+		if on(value) then page = (page + 1) % 5 end
 	end
 end
 

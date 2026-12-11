@@ -1,0 +1,143 @@
+# Su-57 test checklist
+
+This is the list of things to check in DCS. The roadmap item IDs (in brackets) point to
+[FEATURE_ROADMAP.md](FEATURE_ROADMAP.md). The test missions are in **Instant Action → Su-57**; their names start
+with "Test". Tick a line when it works; when it doesn't, note what you saw.
+
+## How to report a problem
+
+For each failed line, send:
+- the line's ID (for example **1a-4**)
+- what you saw, and a screenshot if it's visual
+- `dcs.log` from `%USERPROFILE%\Saved Games\DCS\Logs\dcs.log`
+
+DCS overwrites `dcs.log` on the next start, so copy it before you start DCS again. For flight or weapon problems, a
+Tacview file helps too.
+
+---
+
+## Round 1a: load and look (one DCS start, about 20 minutes)
+
+**Before you start (optional, for the device research):** open
+`Saved Games\DCS\Mods\aircraft\SU57\Cockpit\Scripts\dev_flags.lua`. Set `SU57_DEV_DUMP = true` and
+`SU57_DEV_LOG = true`. If DCS then crashes when the mission starts, one of the listed classes is to blame. Remove
+the last class from `SU57_DEV_DUMP_CLASSES` and try again. Set both back to `false` afterwards.
+
+| ID | Mission | Do this | Expected | Send back |
+|---|---|---|---|---|
+| 1a-1 | – | Start DCS and look at the module list and the loading screen [EX-4] | Su-57 tile and loading picture, not a stock jet | screenshot if wrong |
+| 1a-2 | Test – Options Preset | Look at the up-front display (the screen under the HUD) [ME-2] | `КАН 05` and `255.500` | screenshot |
+| 1a-3 | Test – Options Preset | Look at the panels (it is dusk) [ME-2] | Panel legends glow without touching the lighting knob | – |
+| 1a-4 | Test – Options Preset | Open the MFI EW page [ME-2, EW-2] | Countermeasures program shows **AUTO** | screenshot |
+| 1a-5 | Test – Options Preset | RCtrl+H twice, then RShift+H once [IN-2] | Channel 06, 07, then 06; the КАН knob turns with it | – |
+| 1a-6 | Test – Options Preset | RCtrl+Enter, then move the stick and throttle [IN-4] | The controls indicator follows | – |
+| 1a-7 | Test – Options Preset | Lean the head towards the canopy and the side panels [CP-3] | The canopy glass and frame are not cut away close to the eye | screenshot if wrong |
+| 1a-8 | Runway Takeoff | Take off, raise the gear (G), F2 external view, lower the gear again [EX-2] | Gear doors open and close with the gear | – |
+| 1a-9 | Runway Takeoff | F2 view, zoom out slowly with the mouse wheel to a few km [EX-3] | The model switches detail without holes or pop-in | – |
+| 1a-10 | Runway Takeoff | Look at the HUD in flight [HUD-1] | Speed, altitude, Mach, G, AoA, heading and horizon line read sensibly | – |
+| 1a-11 | – | After quitting: if you turned the dev flags on, send `dcs.log` [AV-11, ME-2, IN-9] | Lines starting `SU57_DUMP` and `SU57_DEV` | `dcs.log` |
+
+**Optional: automatic run.** In PowerShell, run
+`powershell -File SU57_EFM\tools\dcs_autotest\run_autotest.ps1`. It starts DCS, flies a scripted test, closes
+DCS and prints a summary. That summary includes the `SU57_DUMP` / `SU57_DEV` lines when the dev flags are on.
+Send the printed summary.
+
+## Round 1b: scenarios (about 40 minutes)
+
+| ID | Mission | Do this | Expected | Send back |
+|---|---|---|---|---|
+| 1b-1 | Test – SAM Lane | Fly north towards the SAMs; open the MFI EW page [EW-1, IN-9] | Threat symbols appear ahead; turning left moves them to the right | screenshot of the EW page |
+| 1b-2 | Test – SAM Lane | Keep flying until they launch [EW-2] | Countermeasures dispense by themselves (AUTO is preset) | Tacview if no chaff |
+| 1b-3 | Test – Bay Release | Select an R-77, lock the drone, fire; watch in F2 [W-1, EX-2] | Bay door opens, missile drops and flies, door closes | screenshot or Tacview |
+| 1b-4 | Test – Tanker | Radio menu (`\`), ask the tanker for fuel, move forward into contact [FM-9a, CM-1] | Tanker accepts contact; `ТОПЛ` (fuel) on the up-front display rises | what the tanker said, `dcs.log` |
+| 1b-5 | Test – Tanker | Try the radio menu items: wingman (none here), ATC, tanker [CM-1] | Menu opens; tanker replies | screenshot of the menu |
+| 1b-6 | Test – AI vs AI | Watch with F2 / F6 / F10 [IN-9, ME-4] | The AI Su-57 finds the F-15, fires (bays open), and DCS stays stable | `dcs.log`, Tacview |
+
+## Round 1c: optional (only with the hardware)
+
+| ID | Needs | Do this | Expected |
+|---|---|---|---|
+| 1c-1 | VR headset | Reach for the stick and throttle [IN-3] | The VR hands grip them |
+| 1c-2 | Toe-brake pedals | Bind the pedals' brake axes; taxi and press each [IN-7] | Each pedal brakes its own wheel |
+| 1c-3 | Second PC or a server | Fly together; watch the other jet [ME-7] | Its gear, doors, nozzles, canopy and lights move |
+
+---
+
+## Round 2: switches, HUD, weapons, tones, navigation (one session, about 45 minutes)
+
+| ID | Mission | Do this | Expected | Send back |
+|---|---|---|---|---|
+| 2-1 | Cold Start | Battery, APU, pumps and masters ON, start both engines [EN-3] | Engines start as before | – |
+| 2-2 | Cold Start | With both running, set Fuel Pump L OFF, then ON and restart L [EN-3] | Left engine winds down; right keeps running | – |
+| 2-3 | Cold Start (fresh) | RShift+Home, wait; then RShift+End [EN-8] | Battery, pumps and masters flip ON and both engines stay lit; after RShift+End pumps and masters go OFF | screenshot if a switch stays OFF |
+| 2-4 | Ready on the Ramp | APU switch ON, then OFF [EN-8] | APU spools down when switched off (it used to stay on) | – |
+| 2-5 | Free Flight | MFI FLT page; TVC switch OFF; pull hard at 400 km/h [FM-3] | "TVC OFF" on the page; nozzles stay straight in the F2 view | – |
+| 2-6 | Free Flight | RCtrl+Enter; press Z / X and trim keys; look at the pedals [FM-4] | Rudder bar moves; pedals move; FLT page TRIM values change | – |
+| 2-7 | Free Flight | Climb and dive; roll [HUD-2] | Pitch rungs every 5°, dashed below the horizon, they line up with the real horizon; numbers read correctly | screenshot |
+| 2-8 | Landing | Look at the flight-path marker on final [HUD-2] | Circle with wings sits on the runway aim point; at high AoA it stops at the edge with an X | screenshot |
+| 2-9 | BFM vs F-15C | Master arm ON (LShift+A), AA mode (1) [HUD-3, W-7, HUD-9a] | HUD lower right: "R-73 2 ARM"; seeker growl in the headset; circle on the HUD | – |
+| 2-10 | BFM vs F-15C | Point the nose at the F-15 [W-7, HUD-9a] | Tone rises to the lock tone; small circle appears; the circle sits on the F-15 (if it is mirrored left/right, tell me) | screenshot |
+| 2-11 | BFM vs F-15C | GUN mode (C), track the F-15 and fire [HUD-4] | A ring with a dot moves with your turn (DCS pipper). If it sits fixed below the nose, DCS gave no pipper (fallback) | screenshot |
+| 2-12 | Test – SAM Lane | Fly towards the SAMs [EW-4] | Two pings per new emitter; pulsed tone when locked; fast warble on launch | – |
+| 2-13 | Free Flight | MFI page key until NAV; turn the ТЧК knob (left knob under the HUD) [AV-4] | Steerpoint, bearing, range, time and turn change; the tick under the HUD heading points the way; the up-front display shows НАВ ТЧК and range | screenshot |
+| 2-14 | any | Look for new bindings in Options → Controls → Su-57: fuel pumps, gear lever, parking brake, lights, TVC, HUD brightness, warning test, steerpoint [IN-6] | Each listed | – |
+
+## Results 2026-12-11 (first pass)
+
+Passed: round 1a and 1b except the two lines below; 2-1 to 2-3, 2-5, 2-6. Not run: round 1c, 2-8 to 2-14.
+
+| ID | Report | Finding | Status |
+|---|---|---|---|
+| 1a-6 | Controls indicator bound twice | DCS's common keyboard file binds RCtrl+Enter to its own "Show controls indicator"; the Su-57 binds the same key to its indicator | Fixed: the stock entry is dropped from the Su-57 keyboard profile (`Input/Su-57/common_bindings.lua`) |
+| 2-4 | APU shows 1 % | The ENG page printed the FM's 0..1 value as a whole number, so full RPM read "1" | Fixed: page shows `APU_PCT` (0-100) |
+| – | Radio line over the MFI page labels (screenshot) | Leftover from before the up-front display showed the radio | Fixed: removed from the MFIs |
+| 1b-3, 2-7 | Jet rolls / turns by itself after an air start | Track: no input, AoA 0 → 18°, sideslip −4°, roll left up to 50°/s, crash at 41 s, on the 10th spawn of a DCS session. Trace on a fresh DCS start (2-R): level for 20 s. Cause: the DLL stays loaded between missions, DCS does not call `ed_fm_repair` on a respawn, and our `ed_fm_release` only reset the controls, so damage from earlier flights (wings, fins, engines), the last FCS surface positions and the strut compressions carried over. Wing damage alone reproduces the left roll offline. | Fixed: full reset on release (as the A-4E-C) and a damage / state reset at every spawn; fmsim gate checks a respawn after damage |
+| 2-R trace | DCS mass 18.6 t with 5.2 t of fuel | DCS does not count the internal fuel; the FM only reported fuel burnt, so the jet flew ~5 t light | Fixed: the fuel loaded is reported to DCS as a mass change (as the A-4E-C) |
+
+### 2-R2: re-check (5 minutes)
+
+1. In one DCS session, fly **BFM vs F-15C** until the jet is hit or crashes.
+2. Then start **Su-57 Caucasus Free Flight** and keep hands off for 20 seconds: it must stay level.
+3. Tell me when done: I read `Saved Games\DCS\Logs\su57_fm_trace.csv` (mass should now be about 23.8 t) and the track.
+4. Then continue round 2 from 2-7.
+
+Result: the jet no longer turns by itself. The trace showed 23.3 t (fuel now counted). The slow right roll after 15 s in that flight was battle damage: `debrief.log` has an AIM-9M hit at 14.6 s, and the FCS trims the damaged wing from that moment.
+
+## Results 2026-12-11 (second pass)
+
+| ID | Report | Finding | Status |
+|---|---|---|---|
+| 2-7, 2-8, 2-11, 1b-3 | Ladder off the horizon and jumping; no FPM; no gun pipper; seeker circle vanishes on lock | One cause for all four. The HUD draws in milliradians, but DCS's move controllers work in base units (radians). So the ladder moved 17 rad per degree of pitch, and every symbol moved by a non-zero value (FPM, pipper, locked seeker circle) was thrown off the glass. Symbols at 0 (seeker before lock) looked fine. | Fixed: moves use radians (`display_elements.lua` moving_group, `HUD_page.lua`) |
+| 2-7 | Ladder "steps" | Rungs popped in and out at ±7° from the current pitch | Fixed: the ladder is clipped to the glass with a stencil mask (as the F/A-18C / A-4E-C), so rungs slide off the edge smoothly |
+| 2-11 | Space does not fire the gun | Weapon release did nothing in GUN mode | Fixed: Space in GUN mode with master arm ON pulls DCS's gun trigger (commands 84/85, as the A-4E-C); LAlt+Space still works in any mode |
+| 2-5 | Nozzles never move with TVC ON | The FCS gave the nozzles only what the tail surfaces could not do, so in normal flight they stayed at 0° (trace: 0.0° the whole flight), and on the ground they were held below 50 m/s | Fixed: nozzles fly 30 % of the pitch / yaw demand and follow stick and pedals on the ground; fmsim gate still passes |
+| 1b-3 | Bay missiles outside the doors / too big | The model is real size (20.1 m), but the main bays were 2.4 m long (an R-77 is 3.6 m), flat panels on the skin with no cavity, and the stations sat at the skin | Fixed: two tandem main bays 3.9 m long with real cavities, side bays in wing-root fairings (3.1 m), stations recessed inside; doors closed = nothing shows (checked in a Blender render with missile-sized proxies) |
+
+### 2-R3: re-check (10 minutes)
+
+1. **Free Flight**: climb, dive and roll. The ladder should move smoothly, stay on the glass and line up with the real horizon. **If it tilts the wrong way when you roll, tell me** (one sign to flip). FPM below the waterline by the AoA.
+2. **Landing**: FPM on the aim point.
+3. **BFM vs F-15C**: R-73 lock (circle stays and sits on the F-15); GUN mode (C), master arm ON, Space fires, pipper visible.
+4. F2 view: nozzles move with the stick, TVC ON, on the ground and in flight; bay doors open with the missiles inside. **If a missile pokes through a closed door, tell me which station.**
+
+## Offline checks (run on the PC, no DCS)
+
+These run before each round, so a typo never wastes a DCS start.
+
+```powershell
+.venv\Scripts\python.exe tools\check\lua_check.py
+```
+
+```powershell
+.venv\Scripts\python.exe SU57_EFM\tools\fmsim\check.py
+```
+
+```powershell
+.venv\Scripts\python.exe tools\check\args.py
+```
+
+```powershell
+.venv\Scripts\python.exe tools\check\nav_test.py
+```
+
+All must print `PASS`.

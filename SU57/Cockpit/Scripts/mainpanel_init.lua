@@ -2,6 +2,7 @@
 -- Su-57 cockpit: Cockpit/Shape/Cockpit_Su-57.edm, built by tools/cockpit/build_cockpit.py (layout: tools/cockpit/layout.py)
 -- (stick 231/232, throttle 233, switches 100-161 with connectors PNT_100..161, PNT_HUD_* / PNT_MFI_*;
 -- gauge needles 200/202/204/212, annunciators 217-230 and 234, gear lever 120).
+dofile(LockOn_Options.script_path .. "VR_config.lua")   -- VR hand grips on stick / throttle (Community A-4E-C does the same)
 local COCKPIT_SHAPE = "Cockpit_Su-57"
 
 shape_name        = COCKPIT_SHAPE
@@ -71,5 +72,16 @@ gauge(231, "FM_STICK_PITCH", { -1, 1 }, { -1, 1 })
 gauge(232, "FM_STICK_ROLL",  { -1, 1 }, { -1, 1 })
 gauge(233, "FM_THROTTLE",    { 0, 1 })
 gauge(234, "LAMP_CANOPY",    { 0, 1 })
+gauge(235, "FM_PEDAL",       { -1, 1 }, { -1, 1 })   -- rudder pedals (tools/cockpit/build_cockpit.py build_pedals)
 
 need_to_be_closed = true
+
+-- Depth range of the cockpit render (m from the eye), as in the Community A-4E-C: the near plane at 5 cm keeps
+-- the HUD glass and panel close to the eye from being clipped.
+Z_test = {
+	near = 0.05,
+	far  = 4.0,
+}
+
+-- Cockpit livery: Liveries/Cockpit_Su-57/default (as in the Community A-4E-C)
+livery = "default"

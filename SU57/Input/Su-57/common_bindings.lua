@@ -57,6 +57,10 @@ local SU57_KEYS = {
 	{ down = C.EngMasterL, value_down = 0, cockpit_device_id = D.ENGINE_APU, name = _("Engine Master L OFF"), category = ENG },
 	{ down = C.EngMasterR, value_down = 1, cockpit_device_id = D.ENGINE_APU, name = _("Engine Master R ON"),  category = ENG },
 	{ down = C.EngMasterR, value_down = 0, cockpit_device_id = D.ENGINE_APU, name = _("Engine Master R OFF"), category = ENG },
+	{ down = C.FuelPumpL, value_down = 1, cockpit_device_id = D.ENGINE_APU, name = _("Fuel Pump L ON"), category = ENG },
+	{ down = C.FuelPumpL, value_down = 0, cockpit_device_id = D.ENGINE_APU, name = _("Fuel Pump L OFF"), category = ENG },
+	{ down = C.FuelPumpR, value_down = 1, cockpit_device_id = D.ENGINE_APU, name = _("Fuel Pump R ON"), category = ENG },
+	{ down = C.FuelPumpR, value_down = 0, cockpit_device_id = D.ENGINE_APU, name = _("Fuel Pump R OFF"), category = ENG },
 
 	-- Systems (EFM)
 	{ combos = k("G"),  down = 68,  name = _("Landing Gear Up/Down"), category = SYS },
@@ -78,8 +82,24 @@ local SU57_KEYS = {
 	{ down = C.GenR, value_down = 0, cockpit_device_id = D.ELECTRIC_SYSTEM, name = _("Generator R OFF"), category = SYS },
 	{ combos = k("L", "RShift"), down = C.NavLights, value_down = 1, cockpit_device_id = D.LIGHTS, name = _("Navigation Lights ON"),  category = SYS },
 	{ down = C.NavLights, value_down = 0, cockpit_device_id = D.LIGHTS, name = _("Navigation Lights OFF"), category = SYS },
-	{ combos = k("L", "RAlt"), down = C.LandTaxi, value_down = 1, cockpit_device_id = D.LIGHTS, name = _("Landing Light ON"), category = SYS },
+	{ combos = k("L", "LAlt"), down = C.LandTaxi, value_down = 1, cockpit_device_id = D.LIGHTS, name = _("Landing Light ON"), category = SYS },
 	{ down = C.LandTaxi, value_down = 0, cockpit_device_id = D.LIGHTS, name = _("Landing/Taxi Light OFF"), category = SYS },
+	{ down = C.GearLever, value_down = 1, cockpit_device_id = D.GEAR, name = _("Gear Lever DOWN"), category = SYS },
+	{ down = C.GearLever, value_down = 0, cockpit_device_id = D.GEAR, name = _("Gear Lever UP"), category = SYS },
+	{ down = C.ParkingBrake, value_down = 1, cockpit_device_id = D.GEAR, name = _("Parking Brake ON"), category = SYS },
+	{ down = C.ParkingBrake, value_down = 0, cockpit_device_id = D.GEAR, name = _("Parking Brake OFF"), category = SYS },
+	{ down = C.CanopySw, value_down = 1, cockpit_device_id = D.GEAR, name = _("Canopy Switch OPEN"), category = SYS },
+	{ down = C.CanopySw, value_down = 0, cockpit_device_id = D.GEAR, name = _("Canopy Switch CLOSE"), category = SYS },
+	{ down = C.EmergGear, value_down = 1, cockpit_device_id = D.GEAR, name = _("Emergency Gear Extension PULL"), category = SYS },
+	{ down = C.EmergGear, value_down = 0, cockpit_device_id = D.GEAR, name = _("Emergency Gear Extension RESET"), category = SYS },
+	{ down = C.AntiColl, value_down = 1, cockpit_device_id = D.LIGHTS, name = _("Anti-Collision Lights ON"), category = SYS },
+	{ down = C.AntiColl, value_down = 0, cockpit_device_id = D.LIGHTS, name = _("Anti-Collision Lights OFF"), category = SYS },
+	{ down = C.Formation, value_down = 1, cockpit_device_id = D.LIGHTS, name = _("Formation Lights BRIGHT"), category = SYS },
+	{ down = C.Formation, value_down = 0.5, cockpit_device_id = D.LIGHTS, name = _("Formation Lights DIM"), category = SYS },
+	{ down = C.Formation, value_down = 0, cockpit_device_id = D.LIGHTS, name = _("Formation Lights OFF"), category = SYS },
+	{ down = C.PanelLights, value_down = 1, cockpit_device_id = D.LIGHTS, name = _("Panel Lighting BRIGHT"), category = SYS },
+	{ down = C.PanelLights, value_down = 0.5, cockpit_device_id = D.LIGHTS, name = _("Panel Lighting DIM"), category = SYS },
+	{ down = C.PanelLights, value_down = 0, cockpit_device_id = D.LIGHTS, name = _("Panel Lighting OFF"), category = SYS },
 
 	-- FCS
 	{ down = C.FCSMode, value_down = 0,   cockpit_device_id = D.FCS_PANEL, name = _("FCS Mode NORM"),     category = FCS },
@@ -88,6 +108,8 @@ local SU57_KEYS = {
 	{ combos = k("M", "LAlt"), down = C.FCSModeCycle, value_down = 1, cockpit_device_id = D.FCS_PANEL, name = _("FCS Mode Cycle"), category = FCS },
 	{ combos = k("A", "LAlt"), down = C.OverridePaddle, up = C.OverridePaddle, value_down = 1, value_up = 0,
 	  cockpit_device_id = D.FCS_PANEL, name = _("AoA Limiter Override Paddle (hold)"), category = FCS },
+	{ down = C.TVCEnable, value_down = 1, cockpit_device_id = D.FCS_PANEL, name = _("Thrust Vectoring ON"), category = FCS },
+	{ down = C.TVCEnable, value_down = 0, cockpit_device_id = D.FCS_PANEL, name = _("Thrust Vectoring OFF"), category = FCS },
 	{ down = C.FCSReset, up = C.FCSReset, value_down = 1, value_up = 0, cockpit_device_id = D.FCS_PANEL, name = _("FCS Reset"), category = FCS },
 
 	-- Weapons / countermeasures
@@ -103,13 +125,24 @@ local SU57_KEYS = {
 	{ combos = k("W", "LCtrl"), down = C.Jettison, up = C.Jettison, value_down = 1, value_up = 0, cockpit_device_id = D.WEAPON_SYSTEM, name = _("Emergency Jettison (wing stores)"), category = WPN },
 	{ combos = k("Insert"), down = C.ChaffOnce, value_down = 1, cockpit_device_id = D.WEAPON_SYSTEM, name = _("Dispense Chaff"), category = WPN },
 	{ combos = k("Delete"), down = C.FlareOnce, value_down = 1, cockpit_device_id = D.WEAPON_SYSTEM, name = _("Dispense Flare"), category = WPN },
+	{ down = C.CMMode, value_down = 0,   cockpit_device_id = D.WEAPON_SYSTEM, name = _("Countermeasures OFF"), category = WPN },
 	{ down = C.CMMode, value_down = 0.5, cockpit_device_id = D.WEAPON_SYSTEM, name = _("Countermeasures MAN"), category = WPN },
+	{ down = C.CMMode, value_down = 1,   cockpit_device_id = D.WEAPON_SYSTEM, name = _("Countermeasures AUTO"), category = WPN },
 	{ down = C.CMDispense, up = C.CMDispense, value_down = 1, value_up = 0, cockpit_device_id = D.WEAPON_SYSTEM, name = _("Countermeasures Program Dispense"), category = WPN },
 
 	-- Displays / warnings
 	{ down = C.MFILPage, up = C.MFILPage, value_down = 1, value_up = 0, cockpit_device_id = D.MFI_L, name = _("MFI Left: Next Page"),  category = DSP },
 	{ down = C.MFIRPage, up = C.MFIRPage, value_down = 1, value_up = 0, cockpit_device_id = D.MFI_R, name = _("MFI Right: Next Page"), category = DSP },
 	{ combos = k("H", "LShift"), down = C.HUDMode, up = C.HUDMode, value_down = 1, value_up = 0, cockpit_device_id = D.HUD, name = _("HUD Declutter"), category = DSP },
+	{ combos = k("Enter", "RCtrl"), down = C.ShowControls, value_down = 1, cockpit_device_id = D.HUD, name = _("Controls Indicator On/Off"), category = DSP },
+	{ combos = k("H", "RCtrl"),   down = C.RadioChanUp,     value_down = 1, cockpit_device_id = D.RADIO_CTRL, name = _("Radio Channel Up"),   category = SYS },
+	{ combos = k("H", "RShift"), down = C.RadioChanDown, value_down = 1, cockpit_device_id = D.RADIO_CTRL, name = _("Radio Channel Down"), category = SYS },
+	{ down = C.HUDBright, value_down = 1, cockpit_device_id = D.HUD, name = _("HUD Brightness MAX"), category = DSP },
+	{ down = C.HUDBright, value_down = 0.6, cockpit_device_id = D.HUD, name = _("HUD Brightness MEDIUM"), category = DSP },
+	{ down = C.HUDBright, value_down = 0.3, cockpit_device_id = D.HUD, name = _("HUD Brightness LOW"), category = DSP },
+	{ down = C.WarnTest, up = C.WarnTest, value_down = 1, value_up = 0, cockpit_device_id = D.WARNING, name = _("Warning Lamp Test (hold)"), category = DSP },
+	{ down = C.NavNext, value_down = 1, cockpit_device_id = D.NAV, name = _("Steerpoint Next"),     category = SYS },
+	{ down = C.NavPrev, value_down = 1, cockpit_device_id = D.NAV, name = _("Steerpoint Previous"), category = SYS },
 	{ down = C.MasterCaution, up = C.MasterCaution, value_down = 1, value_up = 0, cockpit_device_id = D.WARNING, name = _("Master Caution Reset"), category = DSP },
 }
 
@@ -130,6 +163,13 @@ if P.common and P.external_profile then ok, res = pcall(P.external_profile, P.co
 if not ok or type(res) ~= "table" then res = { keyCommands = {}, axisCommands = {} } end
 res.keyCommands  = res.keyCommands or {}
 res.axisCommands = res.axisCommands or {}
+-- Drop DCS's own "Show controls indicator" (RCtrl+Enter, General): the Su-57 has its own indicator on the same
+-- key ("Controls Indicator On/Off", Displays) and the two conflicted in the controls menu (test 1a-6).
+local stock_name = P.tr and P.tr("Show controls indicator") or "Show controls indicator"
+for i = #res.keyCommands, 1, -1 do
+	local n = res.keyCommands[i].name
+	if n == stock_name or n == "Show controls indicator" then table.remove(res.keyCommands, i) end
+end
 -- Skip Su-57 entries that the common profile already has (same command and value): the arrow keys,
 -- trims, gear etc. would otherwise show up twice and conflict in the controls menu.
 local function sig(c)

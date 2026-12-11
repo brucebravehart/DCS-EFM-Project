@@ -10,7 +10,8 @@ What it builds
   * the airframe parts from the OBJ, each with its origin on its hinge (the OBJ's '# pivot' comments)
   * one action per moving part on its DCS draw argument (the OBJ's '# arg' comments, table SURF below)
   * thrust vectoring: a yaw empty (args 93/94) carries the nozzle, which pitches (args 91/92)
-  * placeholder landing gear (args 0/3/5 retract, 2 nose-wheel steering)
+  * placeholder landing gear (args 0/3/5 retract, 2 nose-wheel steering) with gear doors
+  * weapon bay doors (args 26 main bays, 27 side bays) with dark bay liners behind them
   * connectors (Pylon1-12, Gun_point, BANO_*, ...), collision shells named after SU57.lua's damage table and
     FM/config.lua's wheels, bounding / user box
   * external lights as EDM fake lights on the args the lights device drives
@@ -23,6 +24,7 @@ import sys
 
 import bmesh
 import bpy
+import numpy as np
 from mathutils import Vector, Quaternion
 
 
@@ -44,8 +46,9 @@ def _tools_dir():
 sys.path.insert(0, _tools_dir())
 from common import paths                                        # noqa: E402
 from common.blender_edm import (TODO, d2b, b2d, prepare_scene, edm_type, new_material, link_image,  # noqa: E402
-                                save_png, solid_image, setup_glass, material_descriptions, save_blend,
+                                save_png, solid_image, setup_glass, set_enum, material_descriptions, save_blend,
                                 export_from_argv, print_todo)
+from exterior import geometry as G                              # noqa: E402
 
 OBJ = os.path.join(paths.SHAPES_SRC, "su57_base.obj")
 BLEND = os.path.join(paths.SHAPES_SRC, "su57_edm_setup.blend")
@@ -70,12 +73,50 @@ GEAR = {
     "Left":  (5, (-1.20, -0.45, -1.65), (-1.20, GROUND_Y + 0.45, -1.65), 0.45, 0.27, None),
     "Right": (3, (-1.20, -0.45, 1.65),  (-1.20, GROUND_Y + 0.45, 1.65),  0.45, 0.27, None),
 }
+# Shock absorbers: name: (DCS amortizer arg, stroke in m), the arg_amortizer / amortizer_max_length of each leg in
+# FM/config.lua. DCS writes 0 = fully extended (the modelled wheel position: config pos = wheel centre + stroke)
+# .. 1 = compressed by the whole stroke; the oleo and the wheel move up the strut by arg x stroke.
+SHOCK = {"Nose": (1, 0.45), "Left": (6, 0.40), "Right": (4, 0.40)}
+
+# Doors: panels that follow the lower skin (geometry.section_surfaces) a few mm below it, hinged along x.
+# Outlines match the serrated door outlines painted by make_textures.py. Bays: arg 0 = closed, 1 = open
+# (FM_BAY_* from the FM). Gear doors open during the first 15% of the gear arg and stay open while down.
+# (name, arg, kind, x fwd, x aft, z of the hinge edge, z of the free edge, opening angle deg)
+# Main bays: two tandem bays between the nacelles, 3.9 m long each (an R-77 is 3.6 m), real cavities cut into the
+# fuselage (MAIN_BAYS). Side bays: in the fairings under the wing roots beside the nacelles (SIDE_FAIRING), doors
+# on the fairing bottom ("side": flat at the fairing floor instead of following the skin).
+MAIN_BAYS = [(1.80, -2.10), (-2.30, -6.20)]       # (x fwd, x aft) of each main bay
+BAY_HALF = 0.60                                    # half width of the main bays
+BAY_TOP = 0.20                                     # DCS y of the main bay ceiling
+# Side-bay fairing: flat floor from x_b0 to x_b1 (3.1 m, an R-73 is 2.9 m), tapering into the wing skin at x_f0 /
+# x_f1; inner wall at z_in against the nacelle, floor out to z_floor, chamfer up to the wing at z_out.
+SIDE_FAIRING = dict(x_f0=2.00, x_b0=1.50, x_b1=-1.60, x_f1=-2.10, z_in=2.02, z_floor=2.62, z_out=2.82, y_bot=-0.60)
+DOORS = [
+    ("Door_MainBay_FL", 26, "bay", 1.80, -2.10, -0.60, -0.02, 95),
+    ("Door_MainBay_FR", 26, "bay", 1.80, -2.10,  0.60,  0.02, 95),
+    ("Door_MainBay_RL", 26, "bay", -2.30, -6.20, -0.60, -0.02, 95),
+    ("Door_MainBay_RR", 26, "bay", -2.30, -6.20,  0.60,  0.02, 95),
+    ("Door_SideBay_L", 27, "side", 1.45, -1.55, -2.62, -2.12, 100),    # hinged on the outboard edge
+    ("Door_SideBay_R", 27, "side", 1.45, -1.55,  2.62,  2.12, 100),
+    ("Door_NoseGear_L", 0, "gear", 7.20, 5.60, -0.35, -0.01, 85),
+    ("Door_NoseGear_R", 0, "gear", 7.20, 5.60,  0.35,  0.01, 85),
+    ("Door_MainGear_L", 5, "gear", -0.40, -2.10, -2.00, -1.30, 90),
+    ("Door_MainGear_R", 3, "gear", -0.40, -2.10,  2.00,  1.30, 90),
+]
+DOOR_GAP = 0.012     # door skin below the fuselage skin (m)
+WELL_GAP = 0.003     # dark bay / wheel-well liner, between the skin and the closed door
+WELLS = [            # (name, x fwd, x aft, z0, z1): shown through the open doors
+    ("Well_NoseGear", 7.20, 5.60, -0.35, 0.35),
+    ("Well_MainGear_L", -0.40, -2.10, -2.00, -1.30), ("Well_MainGear_R", -0.40, -2.10, 1.30, 2.00),
+]
 
 # Connectors (DCS frame). Pylon numbers match SU57.lua's Pylons table.
 CONNECTORS = {f"Pylon{n}": xyz for n, xyz in enumerate([
-    (-3.20, -0.15, -5.60), (-2.00, -0.20, -4.20), (-1.00, -0.25, -3.10), (0.80, -0.20, -2.30),
-    (1.10, -0.62, -0.45), (1.10, -0.62, 0.45), (-3.00, -0.62, -0.45), (-3.00, -0.62, 0.45),
-    (0.80, -0.20, 2.30), (-1.00, -0.25, 3.10), (-2.00, -0.20, 4.20), (-3.20, -0.15, 5.60)], 1)}
+    (-3.20, -0.15, -5.60), (-2.00, -0.20, -4.20), (-1.00, -0.25, -3.10), (-0.05, -0.08, -2.37),
+    (-0.15, 0.05, -0.30), (-4.25, 0.05, -0.30), (-4.25, 0.05, 0.30), (-0.15, 0.05, 0.30),
+    (-0.05, -0.08, 2.37), (-1.00, -0.25, 3.10), (-2.00, -0.20, 4.20), (-3.20, -0.15, 5.60)], 1)}
+# Bay stations (4-9) are recessed: the store (launch rail + missile, about 0.3 m below the attach point) hangs
+# inside the cavity / fairing with the doors closed. Raise or lower their y here if a store pokes through.
 CONNECTORS.update({
     "Gun_point": (3.90, 0.10, 0.96),          # GSh-30-1 at the right LEVCON root
     "BANO_L": (-4.90, -0.05, -7.16), "BANO_R": (-4.90, -0.05, 7.16), "BANO_T": (-10.08, 0.06, 0.00),
@@ -224,6 +265,7 @@ def make_materials():
     MATS["SU57_Tire"] = solid_material("su57_tire", (0.05, 0.05, 0.05))
     MATS["SU57_Strut"] = solid_material("su57_strut", (0.62, 0.64, 0.66))
     MATS["SU57_Hub"] = solid_material("su57_hub", (0.35, 0.37, 0.40))
+    MATS["SU57_Well"] = solid_material("su57_well", (0.20, 0.22, 0.24))    # bay / wheel-well interior
 
 
 # ================================================================ OBJ import
@@ -373,11 +415,19 @@ def add_gear(name, arg, pivot_dcs, wheel_dcs, wheel_r, wheel_w, steer_arg=None):
     length = pivot_dcs[1] - wheel_dcs[1]; dz = wheel_dcs[2] - pivot_dcs[2]
     prim(f"Gear_{name}_Strut", "cyl", (0.07, length - wheel_r * 0.4), (0, -dz, -(length - wheel_r * 0.4) / 2),
          parent=piv, mat=MATS["SU57_Strut"])
-    prim(f"Gear_{name}_Oleo", "cyl", (0.045, 0.45), (0, -dz, -length + wheel_r * 0.4 + 0.1), parent=piv,
+    # shock absorber: everything below the strut slides up by arg x stroke (SHOCK)
+    s_arg, stroke = SHOCK[name]
+    shock = bpy.data.objects.new(f"Gear_{name}_Shock", None); shock.parent = piv; EXPORT.objects.link(shock)
+    shock.animation_data_create()
+    shock.animation_data.action = bpy.data.actions.new(f"{s_arg}_{shock.name}")   # leading number = DCS argument
+    for fr, up in ((100, 0.0), (200, stroke)):
+        shock.location = (0, 0, up); shock.keyframe_insert("location", frame=fr)
+    shock.location = (0, 0, 0)
+    prim(f"Gear_{name}_Oleo", "cyl", (0.045, 0.45), (0, -dz, -length + wheel_r * 0.4 + 0.1), parent=shock,
          mat=MATS["SU57_Hub"])
-    hub = piv
+    hub = shock
     if steer_arg is not None:   # steering fork about the strut axis, +arg = wheel front to the right
-        hub = bpy.data.objects.new(f"Gear_{name}_Steer", None); hub.parent = piv; hub.location = (0, -dz, -length)
+        hub = bpy.data.objects.new(f"Gear_{name}_Steer", None); hub.parent = shock; hub.location = (0, -dz, -length)
         EXPORT.objects.link(hub)
         key_arg(hub, steer_arg, Vector((0, 0, 1)), lambda a: -math.radians(60) * a)
         off = Vector((0, 0, 0))
@@ -387,6 +437,179 @@ def add_gear(name, arg, pivot_dcs, wheel_dcs, wheel_r, wheel_w, steer_arg=None):
     prim(f"Gear_{name}_Hub", "cyl", (wheel_r * 0.55, wheel_w * 1.05), off, (math.pi / 2, 0, 0), hub, MATS["SU57_Hub"])
     key_arg(piv, arg, Vector((0, 1, 0)), lambda a: -math.radians(90) * (1 - max(a, 0)), (100, 200))
     return piv
+
+
+def lower_skin_y(x, z):
+    """DCS y of the fuselage / nacelle lower skin at (x, z)."""
+    _, lo = G.section_surfaces(x, np.array([abs(z)]))
+    return float(lo[0])
+
+
+def bottom_atlas_uv(x, z):
+    """Same planform atlas as make_mesh.atlas_uv for a lower surface, so the painted outlines line up."""
+    return ((G.X_NOSE - x) / G.L, 0.25 + z / (4 * G.Z_HALF * 1.02) + 0.5)
+
+
+def skin_panel(name, x0, x1, z0, z1, gap, mat, origin_dcs, nx=16, nz=6):
+    """Mesh following the lower skin `gap` metres below it over x0..x1, z0..z1, faces pointing down.
+    Vertices are relative to origin_dcs (the object origin, e.g. the hinge)."""
+    pts, uvs = [], []
+    for i in range(nx + 1):
+        x = x0 + (x1 - x0) * i / nx
+        for j in range(nz + 1):
+            z = z0 + (z1 - z0) * j / nz
+            pts.append((x, lower_skin_y(x, z) - gap, z))
+            uvs.append(bottom_atlas_uv(x, z))
+    faces = [(i * (nz + 1) + j, (i + 1) * (nz + 1) + j, (i + 1) * (nz + 1) + j + 1, i * (nz + 1) + j + 1)
+             for i in range(nx) for j in range(nz)]
+    o = d2b(origin_dcs)
+    me = bpy.data.meshes.new(name)
+    me.from_pydata([d2b(p) - o for p in pts], [], faces)
+    me.update()
+    for poly in me.polygons:
+        if poly.normal.z > 0: poly.flip()                    # outward = down (Blender -z)
+    me.update()
+    uv = me.uv_layers.new(name="UVMap")
+    for poly in me.polygons:
+        for li in poly.loop_indices: uv.data[li].uv = uvs[me.loops[li].vertex_index]
+    me.materials.append(mat); me.update()
+    ob = bpy.data.objects.new(name, me); ob.location = o; ob.parent = ROOT
+    EXPORT.objects.link(ob)
+    ob.EDMProps.TWO_SIDED = True                             # the inside is seen when open
+    return ob
+
+
+def mesh_object(name, pts, faces, uvs, mat, two_sided=True):
+    """Static mesh from DCS-frame points; uvs per point."""
+    me = bpy.data.meshes.new(name)
+    me.from_pydata([d2b(p) for p in pts], [], faces); me.update()
+    uv = me.uv_layers.new(name="UVMap")
+    for poly in me.polygons:
+        for li in poly.loop_indices: uv.data[li].uv = uvs[me.loops[li].vertex_index]
+    me.materials.append(mat); me.update()
+    ob = bpy.data.objects.new(name, me); ob.parent = ROOT; EXPORT.objects.link(ob)
+    ob.EDMProps.TWO_SIDED = two_sided
+    return ob
+
+
+def cut_main_bays(fus):
+    """Open the fuselage belly over the main bays (faces pointing down inside the bay rectangles)."""
+    bm = bmesh.new(); bm.from_mesh(fus.data); bm.normal_update()
+    org = b2d(fus.location)
+    dead = []
+    for f in bm.faces:
+        c = b2d(f.calc_center_median()); x, z = c[0] + org[0], c[2] + org[2]
+        if f.normal.z < -0.3 and abs(z) < BAY_HALF - 0.01 and any(x1 + 0.01 < x < x0 - 0.01 for x0, x1 in MAIN_BAYS):
+            dead.append(f)
+    bmesh.ops.delete(bm, geom=dead, context="FACES")
+    bm.to_mesh(fus.data); bm.free(); fus.data.update()
+    print("main bays: removed", len(dead), "belly faces")
+
+
+def add_main_bay_wells():
+    """Dark open box per main bay: ceiling at BAY_TOP, walls down to the (cut) belly skin."""
+    for k, (x0, x1) in enumerate(MAIN_BAYS):
+        n = 12
+        xs = [x0 + (x1 - x0) * i / n for i in range(n + 1)]
+        zs = [-BAY_HALF + 2 * BAY_HALF * j / 6 for j in range(7)]
+        pts, faces, uvs = [], [], []
+        def strip(a, b):          # quad strip between two equal-length point lists
+            i0 = len(pts); pts.extend(a); i1 = len(pts); pts.extend(b)
+            for i in range(len(a) - 1): faces.append((i0 + i, i0 + i + 1, i1 + i + 1, i1 + i))
+        top = lambda x, z: (x, BAY_TOP, z)
+        skin = lambda x, z: (x, lower_skin_y(x, z) + 0.01, z)
+        for zz in (-BAY_HALF, BAY_HALF):                        # side walls
+            strip([skin(x, zz) for x in xs], [top(x, zz) for x in xs])
+        for xx in (x0, x1):                                     # front / aft walls
+            strip([skin(xx, z) for z in zs], [top(xx, z) for z in zs])
+        for i in range(n):                                      # ceiling
+            strip([top(xs[i], z) for z in zs], [top(xs[i + 1], z) for z in zs])
+        uvs = [(0.5, 0.5)] * len(pts)
+        mesh_object(f"Well_MainBay_{k + 1}", pts, faces, uvs, MATS["SU57_Well"])
+
+
+def side_floor_y(x):
+    """Fairing floor height: y_bot over the flat part, rising into the wing skin at both ends."""
+    F = SIDE_FAIRING
+    if x > F["x_b0"]: t = (F["x_f0"] - x) / (F["x_f0"] - F["x_b0"])
+    elif x < F["x_b1"]: t = (x - F["x_f1"]) / (F["x_b1"] - F["x_f1"])
+    else: t = 1.0
+    t = max(0.0, min(1.0, t)); t = t * t * (3 - 2 * t)
+    wing = lower_skin_y(x, (F["z_in"] + F["z_out"]) / 2)
+    return wing + (F["y_bot"] - wing) * t
+
+
+def add_side_fairings():
+    """Side-bay fairings: inner wall, floor (open where the doors are) and outer chamfer, from the wing skin down."""
+    F = SIDE_FAIRING
+    xs = sorted({F["x_f0"], F["x_f1"], 1.45, -1.55} | {F["x_f0"] + (F["x_f1"] - F["x_f0"]) * i / 40 for i in range(41)},
+                reverse=True)
+    for sgn, side in ((-1, "L"), (1, "R")):
+        pts, faces, uvs = [], [], []
+        rows = []
+        for x in xs:
+            yb = side_floor_y(x)
+            sec = [(F["z_in"], lower_skin_y(x, 2.15) + 0.02), (F["z_in"], yb), (2.12, yb), (F["z_floor"], yb),
+                   (F["z_out"], lower_skin_y(x, F["z_out"]) + 0.01)]
+            i0 = len(pts)
+            for z, y in sec:
+                pts.append((x, y, sgn * z)); uvs.append(bottom_atlas_uv(x, sgn * z))
+            rows.append(i0)
+        for r in range(len(xs) - 1):
+            a, b = rows[r], rows[r + 1]
+            door_zone = -1.55 <= xs[r + 1] and xs[r] <= 1.45
+            for k in range(4):
+                if k == 2 and door_zone:
+                    continue                                    # the door opening in the floor
+                faces.append((a + k, a + k + 1, b + k + 1, b + k))
+        mesh_object(f"Fairing_SideBay_{side}", pts, faces, uvs, MATS["SU57_Airframe"])
+
+
+def flat_panel(name, x0, x1, z0, z1, y, mat, origin_dcs, nx=12, nz=4):
+    """Flat horizontal door at DCS height y (side-bay doors on the fairing floor), vertices relative to origin."""
+    pts, uvs = [], []
+    for i in range(nx + 1):
+        x = x0 + (x1 - x0) * i / nx
+        for j in range(nz + 1):
+            z = z0 + (z1 - z0) * j / nz
+            pts.append((x, y, z)); uvs.append(bottom_atlas_uv(x, z))
+    faces = [(i * (nz + 1) + j, (i + 1) * (nz + 1) + j, (i + 1) * (nz + 1) + j + 1, i * (nz + 1) + j + 1)
+             for i in range(nx) for j in range(nz)]
+    o = d2b(origin_dcs)
+    me = bpy.data.meshes.new(name)
+    me.from_pydata([d2b(p) - o for p in pts], [], faces); me.update()
+    uv = me.uv_layers.new(name="UVMap")
+    for poly in me.polygons:
+        for li in poly.loop_indices: uv.data[li].uv = uvs[me.loops[li].vertex_index]
+    me.materials.append(mat); me.update()
+    ob = bpy.data.objects.new(name, me); ob.location = o; ob.parent = ROOT; EXPORT.objects.link(ob)
+    ob.EDMProps.TWO_SIDED = True
+    return ob
+
+
+def add_doors():
+    if "Fuselage" in bpy.data.objects:
+        cut_main_bays(bpy.data.objects["Fuselage"])
+    add_main_bay_wells()
+    add_side_fairings()
+    for name, x0, x1, z0, z1 in WELLS:
+        skin_panel(name, x0, x1, z0, z1, WELL_GAP, MATS["SU57_Well"], (0, 0, 0))
+    for name, arg, kind, x0, x1, z_hinge, z_free, deg in DOORS:
+        xm = (x0 + x1) / 2
+        if kind == "side":
+            y = SIDE_FAIRING["y_bot"] - DOOR_GAP
+            hinge = (xm, y, z_hinge)
+            door = flat_panel(name, x0, x1, z_hinge, z_free, y, MATS["SU57_Airframe"], hinge)
+        else:
+            hinge = (xm, lower_skin_y(xm, z_hinge) - DOOR_GAP, z_hinge)
+            door = skin_panel(name, x0, x1, z_hinge, z_free, DOOR_GAP, MATS["SU57_Airframe"], hinge)
+        s = rotation_sign((xm, hinge[1], (z_hinge + z_free) / 2), hinge, (1, 0, 0), (0, -1, 0))   # free edge down
+        ax = d2b((1, 0, 0)).normalized()
+        if kind in ("bay", "side"):
+            key_arg(door, arg, ax, lambda a, s=s, d=deg: s * math.radians(d) * max(a, 0), (100, 200))
+        else:
+            key_arg(door, arg, ax, lambda a, s=s, d=deg: s * math.radians(d) * min(max(a, 0) / 0.15, 1.0),
+                    (100, 115, 200))
 
 
 def add_connectors():
@@ -405,6 +628,83 @@ def add_collision():
     for nm, kind, half in BOXES:
         bx = bpy.data.objects.new(nm, None); bx.empty_display_type = "CUBE"; bx.scale = half
         bx.location = (0.0, 0.0, 0.2); EXPORT.objects.link(bx); edm_type(bx, kind)
+    # Wheel contact lines. The suspension's collision_shell_name (FM/config.lua) names these: a vertical segment
+    # through the wheel centre, +radius to -radius, one per wheel, as in the stock C-101-COLLISION.edm
+    # (SegmentsNode WHEEL_F / WHEEL_L / WHEEL_R). With shells only, DCS found no wheel and the jet sank into the
+    # ground. Static at the gear-down position (not parented to the gear: cross-layer parents break the exporter).
+    # The ".001" suffix is dropped on export (EDM manual), so they share the WHEEL_* shells' names.
+    for gname, shell in (("Nose", "WHEEL_F"), ("Left", "WHEEL_L"), ("Right", "WHEEL_R")):
+        _, _, wc, r, _, _ = GEAR[gname]
+        me = bpy.data.meshes.new(shell + "_line")
+        me.from_pydata([d2b((wc[0], wc[1] + r, wc[2])), d2b((wc[0], wc[1] - r, wc[2]))], [(0, 1)], [])
+        ln = bpy.data.objects.new(shell + ".001", me); COLL.objects.link(ln); ln.display_type = "WIRE"
+        edm_type(ln, "COLLISION_LINE")
+    add_airframe_lines()
+
+
+THIN_PARTS = ("WING_", "FLAP_", "FIN_", "ELEVATOR_")   # outlined by their SHELLS box edges
+
+
+def add_airframe_lines():
+    """Collision lines for the airframe. DCS collides an aircraft's body with the ground and other objects through
+    collision LINES (SegmentsNode), named after the damage cell they belong to; the shells (boxes) only take hits.
+    Stock C-101-COLLISION.edm / A-10-COLLISION.edm outline wings, fuselage bottom and sides, nose, tail, fins and
+    engines this way. Without them only the wheels (WHEEL_* lines) and the missiles (own models) touched anything.
+    Fuselage and nacelles follow the real hull (geometry.section_surfaces): keel, spine, nacelle bottoms and lower-skin
+    cross-sections; the thin flying surfaces use their SHELLS box edges. Each segment takes the name of the box
+    (x / z footprint) its midpoint falls in, nearest box centre otherwise."""
+    cells = {n: v for n, v in SHELLS.items() if not n.startswith("WHEEL_")}
+    body = {n: v for n, v in cells.items() if not n.startswith(THIN_PARTS)}
+
+    def cell_for(p, pool):
+        inside = [n for n, (c, sz) in pool.items()
+                  if abs(p[0] - c[0]) <= sz[0] / 2 and abs(p[2] - c[2]) <= sz[2] / 2]
+        if inside:   # smallest containing box wins (NOSE_BOTTOM over FUSELAGE_*)
+            return min(inside, key=lambda n: pool[n][1][0] * pool[n][1][2])
+        return min(pool, key=lambda n: sum((p[i] - pool[n][0][i]) ** 2 for i in (0, 2)))
+
+    segs = {}
+    def add_poly(pts, pool):
+        for a_, b_ in zip(pts, pts[1:]):
+            mid = [(a_[i] + b_[i]) / 2 for i in range(3)]
+            segs.setdefault(cell_for(mid, pool), []).append((a_, b_))
+
+    def skin(x, z, upper=False):
+        try:
+            up, lo = G.section_surfaces(x, np.array([abs(z)]))
+        except Exception:
+            return None
+        y = float(up[0] if upper else lo[0])
+        return (x, y, z) if np.isfinite(y) else None
+
+    xs = np.arange(-9.4, 10.01, 0.5)
+    for z, upper in ((0.0, False), (0.0, True), (-1.3, False), (1.3, False)):   # keel, spine, nacelle bottoms
+        pts = [q for q in (skin(x, z, upper) for x in xs) if q]
+        add_poly(pts, body)
+    for x in np.arange(-8.5, 9.01, 1.5):                                          # lower-skin cross-sections
+        pts = [q for q in (skin(x, z) for z in np.arange(-2.0, 2.01, 0.25)) if q]
+        add_poly(pts, body)
+
+    for n, (c, sz) in cells.items():                                              # thin parts: box edges
+        if not n.startswith(THIN_PARTS):
+            continue
+        hx, hy, hz = sz[0] / 2, sz[1] / 2, sz[2] / 2
+        corner = lambda i, j, k: (c[0] + i * hx, c[1] + j * hy, c[2] + k * hz)
+        for i, j, k in ((1, 1, 1), (1, 1, -1), (1, -1, 1), (1, -1, -1)):
+            segs.setdefault(n, []).append((corner(-1, j, k), corner(1, j, k)))      # along x
+        for i, j, k in ((1, 1, 1), (-1, 1, 1), (1, 1, -1), (-1, 1, -1)):
+            segs[n].append((corner(i, -1, k), corner(i, 1, k)))                    # along y
+        for i, j, k in ((1, 1, 1), (-1, 1, 1), (1, -1, 1), (-1, -1, 1)):
+            segs[n].append((corner(i, j, -1), corner(i, j, 1)))                    # along z
+
+    for n, lst in segs.items():
+        verts, edges = [], []
+        for a_, b_ in lst:
+            verts += [d2b(a_), d2b(b_)]; edges.append((len(verts) - 2, len(verts) - 1))
+        me = bpy.data.meshes.new(n + "_lines"); me.from_pydata(verts, edges, [])
+        ob = bpy.data.objects.new(n + ".002", me); COLL.objects.link(ob); ob.display_type = "WIRE"
+        edm_type(ob, "COLLISION_LINE")
+    print("  collision lines:", {n: len(v) for n, v in sorted(segs.items())})
 
 
 def add_fake_light(name, arg, points_dcs, colour, size, parent=None, pivot_dcs=None):
@@ -446,7 +746,144 @@ def check_materials():
             TODO.append(f"{m.name} still has a legacy group node.")
 
 
+# ================================================================ afterburner flames
+# Plume behind each nozzle: outer flame, hot core and shock diamonds, additive self-illuminated (black = clear).
+# Driven by the EFM's afterburner args (ed_fm_set_draw_args_v2: 28 = eng[0] left, 29 = eng[1] right): the plume
+# scales from nothing at 0 to full length at 1, and its emissive value follows the same arg. It hangs under the
+# nozzle mesh, so it follows thrust vectoring.
+# OFF: DCS already draws its own afterburner effect from SU57.lua engines_nozzles (exhaust_length_ab); with both
+# the flames doubled up in game. Kept for reference (it follows TVC, the DCS effect does not).
+MESH_FLAMES = False
+AB_ARGS = {"L": 28, "R": 29}
+AB_LEN = 3.4          # outer plume length behind the nozzle exit (m), full afterburner
+NOZ_XEXIT, NOZ_Y, NOZ_Z = G.NOZZLE["x_exit"], G.NOZZLE["y"], G.NOZZLE["z"]
+
+
+def flame_image():
+    """256 (along) x 64 (around) gradient: white-yellow at the exit, orange, then fading through dim red."""
+    n_u, n_v = 64, 256
+    px = []
+    for j in range(n_v):              # Blender images: row 0 = bottom = v 0 = nozzle exit
+        t = j / (n_v - 1)
+        a = (1 - t) ** 1.6
+        r, g, b = 1.0, 0.55 + 0.4 * (1 - t) ** 3, 0.18 + 0.6 * (1 - t) ** 6
+        for i in range(n_u):
+            flick = 0.85 + 0.15 * math.sin(i / n_u * 2 * math.pi * 5 + t * 9)
+            px += [r * a * flick, g * a * flick, b * a * flick, 1.0]
+    return save_png("su57_ab_flame", paths.MOD_TEXTURES, n_u, n_v, px, alpha=False)
+
+
+def flame_material(side, arg):
+    m, g = new_material(f"SU57_AB_{side}")
+    if g is None:
+        return m
+    img = bpy.data.images.get("su57_ab_flame") or flame_image()
+    link_image(m, g, img, "Base Color")
+    link_image(m, g, img, "Emissive")
+    tr = g.inputs.get("Transparency")
+    if tr is not None:
+        try:
+            tr.default_value = "SUM_BLENDING_SI"
+        except Exception as exc:
+            TODO.append(f"{m.name}: transparency not set ({exc})")
+    set_enum(g, ("SUM_BLENDING_SI", "SHADOW_CASTER_NO", "TWO_SIDED_YES"))
+    ev = g.inputs.get("Emissive Value")
+    if ev is not None:
+        nt = m.node_tree
+        nt.animation_data_create(); nt.animation_data.action = bpy.data.actions.new(f"{arg}_{m.name}_glow")
+        for fr, v in ((100, 0.0), (200, 3.0)):
+            ev.default_value = v; ev.keyframe_insert("default_value", frame=fr)
+    else:
+        TODO.append(f"{m.name}: no 'Emissive Value' input")
+    return m
+
+
+def cone_mesh(bm, uv, x0, x1, r0, r1, seg=20, rings=8, v0=0.0, v1=1.0):
+    """Open cone along -x (DCS) from x0 (radius r0) to x1 (radius r1), Blender frame verts, uv v along length."""
+    rows = []
+    for k in range(rings + 1):
+        t = k / rings
+        x = x0 + (x1 - x0) * t; r = r0 + (r1 - r0) * t
+        rows.append([bm.verts.new(d2b((x, r * math.cos(2 * math.pi * i / seg), r * math.sin(2 * math.pi * i / seg))))
+                     for i in range(seg + 1)])
+    for k in range(rings):
+        for i in range(seg):
+            f = bm.faces.new((rows[k][i], rows[k][i + 1], rows[k + 1][i + 1], rows[k + 1][i]))
+            for loop, (a, b) in zip(f.loops, ((i, k), (i + 1, k), (i + 1, k + 1), (i, k + 1))):
+                loop[uv].uv = (a / seg, v0 + (v1 - v0) * b / rings)
+
+
+def add_afterburner(objs):
+    for side, arg in AB_ARGS.items():
+        noz = objs[f"Nozzle_{side}"]
+        piv = b2d(noz.parent.location if noz.parent else noz.location)   # yaw empty sits on the pivot (add_tvc)
+        z = -NOZ_Z if side == "L" else NOZ_Z
+        xe = NOZ_XEXIT - piv[0]                    # exit, relative to the nozzle pivot
+        y, zz = NOZ_Y - piv[1], z - piv[2]
+        me = bpy.data.meshes.new(f"AB_Flame_{side}"); bm = bmesh.new(); uv = bm.loops.layers.uv.new("UVMap")
+        cone_mesh(bm, uv, 0.0, -AB_LEN, 0.30, 0.10)                        # outer plume
+        cone_mesh(bm, uv, 0.0, -AB_LEN * 0.45, 0.24, 0.03, v1=0.6)         # hot core
+        for k in range(5):                                                  # shock diamonds
+            xc = -0.35 - k * 0.52; h = 0.20 - k * 0.025; r = 0.13 - k * 0.012
+            cone_mesh(bm, uv, xc + h, xc, 0.02, r, seg=12, rings=2, v0=0.05 + 0.1 * k, v1=0.1 + 0.1 * k)
+            cone_mesh(bm, uv, xc, xc - h, r, 0.02, seg=12, rings=2, v0=0.1 + 0.1 * k, v1=0.15 + 0.1 * k)
+        bm.to_mesh(me); bm.free()
+        me.materials.append(flame_material(side, arg))
+        ob = bpy.data.objects.new(f"AB_Flame_{side}", me); EXPORT.objects.link(ob)
+        ob.EDMProps.EMISSIVE_ARG = arg            # the material's keyed 'Emissive Value' follows this arg
+        ob.parent = noz; ob.location = d2b((xe, y, zz))
+        ob.animation_data_create(); ob.animation_data.action = bpy.data.actions.new(f"{arg}_{ob.name}")
+        for fr, sc in ((100, (0.02, 0.3, 0.3)), (200, (1.0, 1.0, 1.0))):   # x = along the plume (Blender x = DCS x)
+            ob.scale = sc; ob.keyframe_insert("scale", frame=fr)
+        ob.scale = (0.02, 0.3, 0.3)
+
+
 # ================================================================ main
+LODS = [("Su-57_lod1.edm", 0.30), ("Su-57_lod2.edm", 0.30)]   # file, decimate ratio (cumulative: lod2 ~9%)
+
+
+def export_lods(scene):
+    """Lower-detail copies for distance (Su-57.lods lists them like the stock C-101EB.lods). Collision lines and
+    shells are left out (they live in Su-57-collision.edm); animations, lights and connectors are kept."""
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    if not argv:
+        return
+    folder = os.path.dirname(os.path.abspath(argv[0]))
+    exp, coll = bpy.data.collections["Export"], bpy.data.collections["Collision"]   # reloaded file: fresh data
+    for ob in list(coll.all_objects):
+        bpy.data.objects.remove(ob, do_unlink=True)
+    for fn, ratio in LODS:
+        for ob in exp.all_objects:
+            if ob.type != "MESH" or len(ob.data.polygons) < 40 or ob.name.startswith("AB_Flame"):
+                continue
+            if ob.data.users > 1:
+                ob.data = ob.data.copy()
+            mod = ob.modifiers.new("lod", "DECIMATE"); mod.ratio = ratio; mod.use_collapse_triangulate = True
+            with bpy.context.temp_override(object=ob, active_object=ob, selected_objects=[ob]):
+                bpy.ops.object.modifier_apply(modifier=mod.name)
+        out = os.path.join(folder, fn)
+        scene.edm_export_path = out
+        print("=== EDM LOD export:", out, bpy.ops.edm.export(filepath=out),
+              sum(len(o.data.polygons) for o in exp.all_objects if o.type == "MESH"), "faces")
+
+
+def export_collision(scene):
+    """Second export, after the full model: SU57/Shapes/Su-57-collision.edm with only the collision shells and the
+    bounding / user boxes, next to the main .edm. Stock aircraft ship collision this way (A-10-COLLISION.edm,
+    C-101-COLLISION.edm), named in <shape>.lods as collision_shell (SU57/Shapes/Su-57.lods). Runs only when an
+    output path is given on the command line, like export_from_argv; the saved .blend keeps the full model."""
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    if not argv:
+        return
+    out = os.path.join(os.path.dirname(os.path.abspath(argv[0])), "Su-57-collision.edm")
+    keep = set(COLL.objects) | {bpy.data.objects[nm] for nm, _, _ in BOXES if nm in bpy.data.objects}
+    for ob in list(EXPORT.all_objects):
+        if ob not in keep:
+            bpy.data.objects.remove(ob, do_unlink=True)
+    scene.edm_export_path = out
+    print("=== EDM collision export:", out, bpy.ops.edm.export(filepath=out))
+
+
 def main():
     global EXPORT, COLL, ROOT
     print("build_exterior | repo:", paths.ROOT)
@@ -464,9 +901,11 @@ def main():
         objs[p["name"]] = ob = part_object(p, verts, uvs)
         animate_surface(ob, p, verts)
     add_tvc(objs)
+    if MESH_FLAMES:
+        add_afterburner(objs)
 
     gear = {name: add_gear(name, *spec) for name, spec in GEAR.items()}
-    TODO.append("Gear folds into the hull without bay doors yet (doors: args 26/27 bays, gear doors to add).")
+    add_doors()
     add_connectors()
     TODO.append("Cockpit display connectors (PNT_HUD_*/PNT_MFI_*) also exist in the cockpit .edm.")
     add_collision()
@@ -478,6 +917,9 @@ def main():
     print("Export: File > Export > EDM  ->  SU57/Shapes/Su-57.edm")
     print_todo()
     export_from_argv(scene)
+    export_collision(scene)        # deletes the visual parts
+    bpy.ops.wm.open_mainfile(filepath=BLEND)   # back to the full model
+    export_lods(bpy.context.scene)
 
 
 main()

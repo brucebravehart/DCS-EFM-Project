@@ -105,7 +105,9 @@ inline const Table2<8, 6> lapse_max = {
 constexpr double tsfc_mil = 1.95e-5;  // kg/(N s) (~0.69 kg/kgf/h)
 constexpr double tsfc_ab  = 5.40e-5;  // kg/(N s) (~1.9 kg/kgf/h)
 constexpr double n2_idle = 0.66, n2_start_light = 0.22;
+constexpr double idle_thrust_frac = 0.03;   // ground idle thrust / max dry thrust (~2.6 kN per engine)
 constexpr double tvc_max = rad(15.0), tvc_rate = rad(60.0);
+constexpr double tvc_share = 0.3;     // share of the pitch / yaw moment demand flown by the nozzles (FCS.cpp)
 inline const Vec3 nozzle_L = {-8.60, -0.15, -1.55};
 inline const Vec3 nozzle_R = {-8.60, -0.15,  1.55};
 

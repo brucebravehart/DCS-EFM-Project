@@ -41,10 +41,10 @@ SU57.sln                 Visual Studio solution (SU57_EFM project)
 | `SU57.lua` | Aircraft definition: mass, engines, pylons and loadouts, damage cells, lights, effects |
 | `Views.lua` | Cockpit and external view settings |
 | `FM/config.lua` | Settings DCS passes to the EFM (gear, suspension) |
-| `Cockpit/Scripts/` | Cockpit: `devices.lua` and `device_init.lua` (device list), `clickabledata.lua` (clickable switches), `mainpanel_init.lua` (gauges / animation args), `Systems/*.lua` (electric, engine, gear, lights, FCS panel, warnings, weapons, HUD/MFI logic), `HUD/`, `MFI/` (display pages), `display_elements.lua` |
+| `Cockpit/Scripts/` | Cockpit: `devices.lua` and `device_init.lua` (device list), `clickabledata.lua` (clickable switches), `mainpanel_init.lua` (gauges / animation args), `Systems/*.lua` (electric, engine, gear, lights, FCS panel, warnings, weapons and countermeasures, RWR, HUD/MFI logic), `HUD/`, `MFI/` (display pages: ENG, FLT, STRS, EW), `ControlsIndicator/` (RCtrl+Enter overlay: stick and throttle), `display_elements.lua` |
 | `Cockpit/Shape/` | `Cockpit_Su-57.edm` (generated) |
 | `Cockpit/Textures/` | Cockpit textures (generated) |
-| `Shapes/` | `Su-57.edm` exterior model (generated); `Source/` has the OBJ, the Blender scene and render layers |
+| `Shapes/` | `Su-57.edm` exterior model (generated); `Su-57.lods` (LOD list and collision model: without it DCS loads no collision and the jet sinks through the ground); `Su-57-collision.edm` (collision shells for hits, plus collision lines named after the damage cells: the `WHEEL_F/L/R` lines the gear table's `collision_shell_name` refers to and airframe lines along the real hull, which DCS needs for body-ground contact; written by step 4 next to `Su-57.edm`); `Source/` has the OBJ, the Blender scene and render layers |
 | `Liveries/Su-57/default/` | Exterior textures (generated) plus `description.lua` |
 | `Textures/` | Gear, light glow and glass textures (generated) |
 | `Input/Su-57/` | Keyboard, joystick and mouse bindings |
@@ -79,6 +79,8 @@ SU57.sln                 Visual Studio solution (SU57_EFM project)
 | `cockpit/` | `layout.py` (where every panel, switch, gauge and lamp sits), `make_textures.py` (panel artwork from the layout), `shapes.py` (mesh and animation primitives), `build_cockpit.py` (Blender -> `Cockpit_Su-57.edm`) |
 | `menu_art/` | `render_menu_art.py` (Blender renders of the model), `make_menu_art.py` (module tile, menu background, loading screen) |
 | `missions/` | `make_quickstart.py` (writes the Instant Action `.miz` files from scratch) |
+| `kneeboard/` | `make_kneeboard.py` (kneeboard pages from the mod's own data) |
+| `sounds/` | `make_sounds.py` (synthesised engine and switch sounds, sdefs, sounder) |
 | `weapons/` | `flyout.py` (missile flyout physics -> `weapons.json`), `gen_lua.py` (-> `SU57/Weapons/SU57_Weapons.lua`) |
 
 Which file to open for a typical change:
@@ -148,9 +150,15 @@ Only run the steps whose inputs you changed. Each step lists what it writes.
 | 8 | `python tools/menu_art/make_menu_art.py` | `SU57/Skins/1/**` |
 | 9 | `python tools/missions/make_quickstart.py` | `SU57/Missions/QuickStart/*.miz` |
 | 10 | `SU57_EFM\build_mingw.bat` (UCRT64 g++ on PATH) or build `SU57_EFM` *Release / x64* in `SU57.sln` | `SU57/bin/SU57_EFM.dll` |
+| 11 | `python tools/kneeboard/make_kneeboard.py` | `SU57/Cockpit/KneeboardResources/*.dds`, `Cockpit/Scripts/KNEEBOARD/pages/*.lua` |
+| 12 | `python tools/sounds/make_sounds.py` | `SU57/Sounds/**` (audio, sdefs, sounder Lua) |
 
 Checks that need no DCS:
 
+- **Gates (run before every DCS test):** `python tools/check/lua_check.py` (Lua syntax, 5.1 compatibility, file
+  paths, command / device names), `python tools/check/args.py` (switches <-> clickables <-> key bindings),
+  `python tools/check/nav_test.py` (waypoint maths) and `python SU57_EFM/tools/fmsim/check.py` (rebuilds and runs
+  the offline flight model and compares it with `docs/DESIGN_REPORT.md` section 6). All print `PASS`.
 - **Flight model:** `sh SU57_EFM/tools/fmsim/build.sh` builds and runs the offline harness (stall speeds,
   roll rate, g limits, supercruise; results in `out/summary.txt`). Then
   `python SU57_EFM/tools/fmsim/plots.py` writes the plots.
@@ -180,7 +188,7 @@ linear. Rotations larger than about 180° are keyed in steps (see `cockpit/shape
 
 | Arg | Part | Arg | Part |
 |---|---|---|---|
-| 0, 3, 5 | gear nose / right / left (1 = down) | 26, 27 | main / side weapon bays *(no doors yet)* |
+| 0, 3, 5 | gear nose / right / left (1 = down), with doors | 26, 27 | main / side weapon bay doors (1 = open) |
 | 2 | nose-wheel steering | 28, 29 | afterburner *(no flame model yet)* |
 | 11, 12 | flaperons L / R | 38 | canopy (1 = open) |
 | 13, 14 | LEVCON L / R | 89, 90 | nozzle area |
@@ -201,6 +209,9 @@ positions and args, and the panel texture painter uses it as well. Displays are 
 - Glass is only transparent with a linked RGBA dirt texture.
 - DCS hides back faces, so every face must point towards the viewer.
 - The collision shell names must match the `Damage` table in `SU57.lua`, or DCS reports "Corrupt damage model".
+- DCS reads aircraft collision only through `Shapes/Su-57.lods` (`collision_shell`). The gear's `collision_shell_name`
+  (`FM/config.lua`) must name shells that exist in that collision model.
+- `FM/config.lua` suspension `pos` is the top of the shock absorber (wheel axle + stroke), not the wheel.
 
 **Generated files are committed.** When you change a generator, run it and commit its output together with
 the script, so the mod folder always matches the scripts. Do not hand-edit generated files. The `.blend`
@@ -234,28 +245,79 @@ Tips:
 
 ## What is still open
 
+The full prioritised feature list, with test rounds, is in [docs/FEATURE_ROADMAP.md](docs/FEATURE_ROADMAP.md).
+
 Larger items, roughly in order of impact. Details and background are in `docs/DESIGN_REPORT.md` (section 8).
 
 **3D model and art**
-- [ ] Exterior: gear bay doors, weapon bay doors (args 26/27), afterburner flames (28/29), LODs, damage model
-      geometry. The model is procedural; an artist-made model would be a big step up.
-- [ ] Cockpit: normal maps, night / panel lighting, more detailed side consoles; the cockpit is a procedural
-      placeholder.
-- [ ] More liveries (only the default VKS camo exists).
+- [x] Exterior: weapon bay doors (args 26/27) and gear doors with dark bay liners (`DOORS` / `WELLS` in
+      `build_exterior.py`). *Built into `Su-57.edm`; not yet checked in DCS.*
+- [x] Exterior: two LODs (`Su-57_lod1/2.edm`, listed in `Su-57.lods`). Afterburner flames come from DCS's own effect
+      (`engines_nozzles` in `SU57.lua`); a mesh flame in `build_exterior.py` (`MESH_FLAMES`) is switched off because
+      the two doubled up in game.
+- [ ] Exterior: damage model geometry, open bays as real cavities. The model is procedural; an artist-made model
+      would be a big step up.
+- [x] Cockpit: panel backlighting. The painted legends glow on cockpit arg 300 (panel-lighting knob 129 x DC
+      power, `Systems/lights.lua`); glow maps `*_glow.png` from `tools/cockpit/make_textures.py`. *Confirmed in DCS.*
+- [ ] Cockpit: normal maps, a flood light, more detailed side consoles.
+- [x] Liveries: default VKS splinter, digital grey, dark grey low-visibility, arctic (`make_textures.py`; extra
+      liveries carry only a base-colour texture and share the default's other maps). *Confirmed in DCS.*
 
 **Systems and avionics**
-- [ ] Sound: engine, cockpit and switch sounds (none yet; DCS default sounds are used).
-- [ ] RWR and countermeasure dispensers as cockpit devices.
-- [ ] Radar (N036) and IRST, datalink, EW. AI currently uses stock stand-ins.
-- [ ] Kneeboard pages, special options (mission editor settings).
+- [x] Sound: original synthesised engine sounds (core whine, intake, roar, afterburner, distant) on our own
+      sounder (`sounderName`, `Sounds/Sounders/Aircraft/Planes/SU57.lua`) and switch clicks
+      (`Cockpit/Scripts/sounds_init.lua`), all from `tools/sounds/make_sounds.py`. *Engine and switch sounds confirmed in DCS;
+      procedural audio, so a recorded sound pack would be a clear upgrade.*
+- [x] RWR (DCS simple RWR, `Systems/rwr.lua`) with an MFI **EW** page (threat ring, lock / launch, chaff
+      and flare counts) and HUD LOCK / LAUNCH cues; countermeasure programs MAN / AUTO in
+      `Systems/weapon_system.lua`. *Not yet checked in DCS; programs and symbology are estimates.*
+- [ ] Missile approach warning (the real jet has UV/IR missile warners): DCS's simple RWR only reports
+      radar-guided launches, and cockpit Lua cannot see missiles or aircraft (the A-4E-C's radar only reads terrain
+      height). No mod-accessible device for this was found, so it is not buildable as things stand.
+- [x] RWR audio tones (new emitter, lock, launch) and R-73 seeker growl / lock tone (`tools/sounds/make_sounds.py`,
+      `Systems/rwr.lua`, `Systems/weapon_system.lua`). *Not yet heard in DCS.*
+- [x] HUD pitch ladder, flight-path marker, weapon block, R-73 seeker circle, gun pipper, steering tick
+      (`HUD/HUD_page.lua`). *Not yet checked in DCS* (test round 2 in `docs/TEST_CHECKLIST.md`).
+- [x] Fuel pump / engine master switches and the TVC switch act on the flight model (inverted-sense parameters
+      `ENG_FUEL_CUT_L/R`, `FCS_TVC_OFF`); autostart / autostop move the switches; pedal and trim exports (rudder bar,
+      moving pedals, FLT page trims); bindings for every switch. *Not yet checked in DCS.*
+- [x] Waypoint navigation: steerpoints from the mission route (`Systems/nav.lua`), MFI NAV page, ТЧК knob on the
+      up-front panel, HUD steering tick. *Not yet checked in DCS.*
+- [x] Multiplayer animation sync (`net_animation` in `SU57.lua`). *Needs a second client to check.*
+- [ ] A cockpit EW control panel.
+- [ ] Radar (N036) and IRST, datalink, jamming. AI currently uses stock stand-ins. DCS reportedly lets mods use an
+      `avSimpleRadar` device, but no documented example could be found (the DCS forum blocks automated access),
+      so it has not been attempted blind.
+- [x] Kneeboard (4 pages: start-up, limits, keys, HUD; `tools/kneeboard/make_kneeboard.py`) and mission-editor
+      options (`AddPropAircraft`: countermeasures AUTO at start, panel lighting at start, radio channel at start). *Kneeboard confirmed in DCS; options not yet checked.*
+- [x] Radio presets: `panelRadio` (20 channels, editable in the mission editor's Radio tab), loaded by
+      `Systems/radio_ctrl.lua`; RCtrl+H / RShift+H (as the A-4E-C's preset keys; LCtrl+PgUp/PgDn clash with DCS's
+      object-switching keys) or the КАН knob on the up-front panel (arg 149) change channel,
+      shown live on the up-front panel display (`UFCP/`, connectors `PNT_UFCP_*`) and the MFI footer. No right-Alt keys: on European keyboards it is AltGr (= LCtrl+RAlt) and never matches.
+      *Knob and display confirmed in DCS; the keys not yet checked.*
+- [x] VR hand grips on the stick and throttle (`VR_config.lua`, connector `THROTTLE_HANDLE`).
+- [ ] Compared with the Community A-4E-C, still missing: a special-options page in DCS's Options menu (`Options/`),
+  working cockpit mirrors.
+- [ ] Check in DCS: controls indicator (RCtrl+Enter), sensors (`Sensors` in `SU57.lua`), cockpit near clip (`Z_test`).
 
 **Weapons**
 - [ ] Custom weapons: `SU57/Weapons/SU57_Weapons.lua` (from `tools/weapons`) is **not loaded**. Its missile
-      declarations lack the scheme sub-tables DCS expects, which broke DCS's startup scan. `SU57.lua` uses stock
-      DCS weapons as stand-ins until the declarations are rewritten.
+      declarations lack the scheme sub-tables DCS expects, which broke DCS's startup scan. Stock missile
+      declarations are packed (not readable) and the A-4E-C only declares bombs and tanks, so there is no working
+      pattern to follow yet. `SU57.lua` uses stock DCS weapons as stand-ins.
 
 **Verification**
-- [ ] Check the Instant Action missions and the module tile / menu art in DCS.
+- [x] Instant Action missions work (confirmed). - [ ] Check the module tile / menu art in DCS.
+- [x] Ground handling: the jet stands on its gear (confirmed in DCS). It needed the wheel contact lines in
+  `Su-57-collision.edm` and the EFM reporting the gear down-locks.
+- [x] HUD and cockpit view (confirmed in DCS). The HUD page must load `elements_defs.lua` before
+  `SetScale(MILLYRADIANS)`, and the head is raised by `EYE_UP` (`y_trans` in the snap views) so the eye is level
+  with the combiner. Moving `CockpitLocalPoint` does not help: it moves the cockpit model with the camera.
+- [x] Reworked cockpit (two ~15" displays, up-front panel, no analog gauges) looks right in DCS.
+- [x] Airframe collision (confirmed in DCS).
+- [x] Ground handling (confirmed in DCS): holds still at idle, strut compression, nose-wheel steering, differential
+  braking.
+- [ ] Check the bay and gear doors in DCS (built into `Su-57.edm`, not yet seen in game).
 - [ ] Confirm the DCS conventions marked *(verify)* in `docs/DESIGN_REPORT.md`: toe-brake axis IDs, nose-wheel
       steering units, roll sign, `Head_Type` codes, and the stand-in weapon shape names.
 - [ ] Flight model data are estimates tuned to public figures (no real Su-57 data is public). Comparisons with

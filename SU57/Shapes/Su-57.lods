@@ -1,0 +1,15 @@
+-- Level-of-detail list and collision model for shape "Su-57" (SU57.lua: Shape / shape_table_data file).
+-- DCS loads aircraft collision only through a .lods file named after the shape (stock aircraft:
+-- CoreMods/aircraft/A-10/Shapes/A-10.lods, C-101/Shapes/C-101EB.lods). Without it the jet had no collision at
+-- all: it clipped through the ground, and the gear's collision_shell_name WHEEL_F / WHEEL_L / WHEEL_R
+-- (FM/config.lua) pointed at nothing.
+-- Su-57-collision.edm holds only the collision shells (SHELLS in tools/exterior/build_exterior.py, written by
+-- pipeline step 4 next to Su-57.edm), the same layout as the stock A-10-COLLISION.edm.
+model = {
+	lods = {
+		{ "Su-57.edm",      150.0 };     -- full detail (distances as in the stock C-101EB.lods: shown up to this range)
+		{ "Su-57_lod1.edm", 1500.0 };    -- ~30% of the faces (build_exterior.py LODS)
+		{ "Su-57_lod2.edm", 100000.0 };  -- ~9% of the faces
+	};
+	collision_shell = "Su-57-collision.edm";
+}

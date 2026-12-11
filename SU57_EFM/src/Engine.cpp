@@ -44,7 +44,12 @@ void Engine::update(double dt, double throttle, double mach, double alt_m, doubl
     double lm = lapse_mil(mach, h_km), lx = lapse_max(mach, h_km);
     double run = (state_ == RUNNING || state_ == LIGHTING) ? 1.0 : 0.0;
     double nf = clamp((n2_ - 0.5) / 0.5, 0, 1);
-    double dry = T_mil_sl * lm * (0.04 + 0.96 * std::pow(nf, 2.6)) * run;
+    // Dry thrust from idle (idle_thrust_frac of MIL) to MIL. The old curve, 0.04 + 0.96 * nf^2.6, gave ~9% at
+    // idle (nf = 0.32): ~16 kN for both engines, more than the wheels' rolling friction (0.04 x ~24 t ~ 9.5 kN),
+    // so the jet crept forward with the throttle at idle. Modern turbofans idle at roughly 3% of max dry thrust.
+    double ni = clamp((n2_ - n2_idle) / (1.0 - n2_idle), 0, 1);
+    double dry = T_mil_sl * lm * (n2_ >= n2_idle ? idle_thrust_frac + (1 - idle_thrust_frac) * std::pow(ni, 1.6)
+                                                 : idle_thrust_frac * clamp((n2_ - 0.5) / (n2_idle - 0.5), 0, 1)) * run;
     double wet = (T_max_sl * lx - T_mil_sl * lm) * ab_ * run;
     // Ram drag of a windmilling engine.
     double ram = (1 - run) * 1500.0 * mach * mach * clamp(1 - h_km / 20, 0.1, 1);

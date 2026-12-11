@@ -14,8 +14,8 @@ and 3D parts line up. Mesh / animation primitives are in shapes.py.
 What it builds (each part is driven by the existing cockpit Lua):
   * tub lofted up to the exterior canopy glass, floor, bulkheads, cable looms, oxygen hose
   * glareshield hood, HUD with combiner, up-front control panel, canopy bows with three mirrors
-  * front panel with two MFI displays and bezel keys, side wings with standby gauges (args 200 / 202 / 204 /
-    212), annunciators (args 217-230, 234), gear lever (120); master caution / fire lamps on the hood
+  * front panel with two ~15" MFI displays ringed by keys (no standby gauges: all glass, as the real jet;
+    args 200-212 unused), annunciators (217-230, 234), gear lever (120); master caution / fire lamps on the hood
   * K-36 style seat with harness and ejection handles, pedals, centre stick (231 / 232), throttle (233)
   * switches on args 100..161 with connectors PNT_100..PNT_161 (clickabledata.lua)
   * display connectors PNT_HUD_* / PNT_MFI_L_* / PNT_MFI_R_* (device_init.lua indicators)
@@ -46,10 +46,22 @@ HW_HOOD = 0.40                       # half width of the glareshield crown
 
 
 # ================================================================ materials
-def material(name, rgb=None, image=None, glass=False):
+PANEL_LIGHT_ARG = 300   # cockpit arg: panel backlighting 0..1 (Systems/lights.lua: knob 129 x DC power)
+
+
+def material(name, rgb=None, image=None, glass=False, glow=None):
     """EDM material: plain colour (16x16 PNG 'su57_cpt_col_*'), a painted texture from make_textures.py, or
-    clear canopy / HUD glass."""
+    clear canopy / HUD glass. glow: emissive map (legends only) whose 'Emissive Value' is keyed 0 -> 1 on
+    PANEL_LIGHT_ARG; objects using it get EDMProps.EMISSIVE_ARG in set_glow_args()."""
     m, g = new_material(name, "EDM_Glass_Material" if glass else "EDM_Default_Material")
+    if glow and g is not None and os.path.exists(os.path.join(TEXDIR, glow + ".png")):
+        link_image(m, g, bpy.data.images.load(os.path.join(TEXDIR, glow + ".png")), "Emissive")
+        ev = g.inputs.get("Emissive Value")
+        nt = m.node_tree
+        nt.animation_data_create(); nt.animation_data.action = bpy.data.actions.new(f"{PANEL_LIGHT_ARG}_{name}_glow")
+        for fr, v in ((100, 0.0), (200, 1.2)):
+            ev.default_value = v; ev.keyframe_insert("default_value", frame=fr)
+        m["su57_glow"] = True
     img = None
     if image:
         img = bpy.data.images.load(os.path.join(TEXDIR, image + ".png"))
@@ -66,8 +78,8 @@ def make_materials():
     """Material key -> material. Colours from the Su-57E cockpit photo (Dubai Airshow 2025): blue-turquoise
     panels, black display bezels, light grey-blue canopy frame, khaki seat cushions, red ejection handle."""
     M = {
-        "console": material("su57_cpt_console", (0.22, 0.36, 0.39)),
-        "frame":   material("su57_cpt_frame",   (0.46, 0.55, 0.58)),
+        "console": material("su57_cpt_console", (0.32, 0.46, 0.50)),
+        "frame":   material("su57_cpt_frame",   (0.50, 0.60, 0.64)),
         "bezel":   material("su57_cpt_bezel",   (0.03, 0.03, 0.035)),
         "screen":  material("su57_cpt_screen",  (0.01, 0.03, 0.02)),
         "seatfrm": material("su57_cpt_seatfrm", (0.20, 0.25, 0.27)),
@@ -89,7 +101,7 @@ def make_materials():
         "glass":   material("su57_cpt_glass", glass=True),
     }
     for key_, S in L.SURFACES.items():                 # painted panel plates
-        M["surf_" + key_] = material(S["tex"] + "_m", image=S["tex"])
+        M["surf_" + key_] = material(S["tex"] + "_m", image=S["tex"], glow=S["tex"] + "_glow")
     for g in L.GAUGES:                                 # gauge dials
         M["dial_" + g[5]] = material(f"su57_cpt_gauge_{g[5]}_m", image=f"su57_cpt_gauge_{g[5]}")
     return M
@@ -164,15 +176,21 @@ def build_panels():
     surface_box("Panel_Wing_L", L.SURFACES["lwing"], 0.04, "surf_lwing")
     surface_box("Panel_Wing_R", L.SURFACES["rwing"], 0.04, "surf_rwing")
     surface_box("UFCP_Face", L.SURFACES["ufcp"], 0.062, "surf_ufcp")
+    S = L.SURFACES["ufcp"]   # live UFCP display (Cockpit/Scripts/UFCP/): screen area s 0.05-0.21, t 0.008-0.088
+    for suffix, (s_, t_) in (("CENTER", (0.130, 0.048)), ("DOWN", (0.130, 0.008)), ("RIGHT", (0.170, 0.048))):
+        connector(f"PNT_UFCP_{suffix}", Matrix.Translation(d2b(L.point(S, s_, t_, 0.0015))), half=0.005)
     pb = L.ppos(0, L.PANEL_V[0])        # knee panel below the front panel, down to the footwell
     kz = L.PANEL_HALF_U + 0.12
     loft("Knee_Panel", [[(pb[0], pb[1], -kz), (pb[0], pb[1], kz)],
                         [(pb[0] + 0.12, -0.66, -kz), (pb[0] + 0.12, -0.66, kz)]], "console", face_eye=True)
     rd = L.RC_DISPLAY; S = L.SURFACES[rd["surface"]]       # right console display
     box("RC_Display_Bezel", L.point(S, rd["s"], rd["t"], 0.006), (S["R"], S["U"], S["N"]),
-        (rd["w"] / 2 + 0.008, rd["h"] / 2 + 0.008, 0.006), "bezel")
+        (rd["w"] / 2 + 0.016, rd["h"] / 2 + 0.016, 0.006), "bezel")
     box("RC_Display_Screen", L.point(S, rd["s"], rd["t"], 0.0125), (S["R"], S["U"], S["N"]),
         (rd["w"] / 2, rd["h"] / 2, 0.0005), "screen")
+    for nm, ds, dt in mfd_keys(rd["w"] / 2, rd["h"] / 2, (5, 4), out=0.008):   # keys (photo)
+        box(f"RC_Display_Key_{nm}", L.point(S, rd["s"] + ds, rd["t"] + dt, 0.0135), (S["R"], S["U"], S["N"]),
+            (0.0042, 0.0042, 0.0018), "grip")
 
 
 # ================================================================ glareshield hood, HUD
@@ -202,7 +220,7 @@ def build_hood_and_hud():
     loft("Hood_Lip", [[(L.HOOD_X, y, z) for z, y in hood_profile(L.HOOD_X, lip=True)],
                       [(L.HOOD_X, y, z) for z, y in hood_profile(L.HOOD_X)]], "hood", tile=0.4, face_eye=True)
     zs = [HW_HOOD * k / 10 for k in range(-10, 11)]      # dark underside between the lip and the panel top
-    loft("Hood_Under", [[(L.HOOD_X, L.HOOD_TOP - 0.03, z) for z in zs], [panel_top_at(z) for z in zs]], "bezel",
+    loft("Hood_Under", [[(L.HOOD_X, L.HOOD_TOP - 0.03, z) for z in zs], [panel_top_at(z) for z in zs]], "console",
          face_eye=True)
     dbox("HUD_Housing", (0.73, (L.HOOD_TOP + 0.02) / 2, 0.0), (0.14, 0.02 - L.HOOD_TOP, 0.20), "bezel")
     dbox("HUD_Ledge", (0.632, 0.016, 0.0), (0.056, 0.012, 0.21), "bezel")
@@ -253,28 +271,41 @@ def build_annunciators():
 
 
 # ================================================================ MFI displays with bezel keys
+def mfd_keys(screen_hw, screen_hh, counts, out=L.MFD_KEY_OUT):
+    """Bezel key centres (ds, dt) around a screen: rows of counts[0] along top / bottom, counts[1] down each side.
+    Yields (name, ds, dt)."""
+    nx, ny = counts
+    for i in range(nx):
+        p = -screen_hw + 2 * screen_hw * (i + 0.5) / nx
+        yield f"T{i}", p, screen_hh + out
+        yield f"B{i}", p, -screen_hh - out
+    for i in range(ny):
+        p = -screen_hh + 2 * screen_hh * (i + 0.5) / ny
+        yield f"L{i}", -screen_hw - out, p
+        yield f"R{i}", screen_hw + out, p
+
+
 def build_mfds():
+    """Two ~15" 4:3 displays edge to edge (Su-57 photo), framed by rows of square keys; the middle bottom key is the
+    page key (arg MFD_PAGE_BTN). Connectors keep the 0.10 m DOWN / RIGHT offsets that MFI_pages.lua is scaled to."""
     S = L.SURFACES["panel"]; axes = (S["R"], S["U"], S["N"])
+    (sw, sh), (bw, bh) = L.MFD_SCREEN, L.MFD_BEZEL
+    page_key = f"B{L.MFD_KEYS[0] // 2}"
     for side, m in L.MFD.items():
         s0, t0 = m["u"] + L.PANEL_HALF_U, m["v"] - L.PANEL_V[0]
-        hb, hs = L.MFD_BEZEL / 2, L.MFD_SCREEN / 2
-        box(f"MFD_{side}_Bezel", L.point(S, s0, t0, 0.010), axes, (hb, hb, 0.010), "mfdbez", front_uv=(0, 0, 1, 1))
-        box(f"MFD_{side}_Screen", L.point(S, s0, t0, 0.0205), axes, (hs, hs, 0.0005), "screen")
-        for i in range(5):
-            p = -hs + L.MFD_SCREEN * (i + 0.5) / 5
-            for nm, (ds, dt) in (("T", (p, hs + 0.012)), ("B", (p, -hs - 0.012)), ("L", (-hs - 0.012, p)),
-                                 ("R", (hs + 0.012, p))):
-                if nm == "B" and i == 2: continue          # page key, animated below
-                box(f"MFD_{side}_Key_{nm}{i}", L.point(S, s0 + ds, t0 + dt, 0.0225), axes, (0.0065, 0.0065, 0.0025),
-                    "grip")
+        box(f"MFD_{side}_Bezel", L.point(S, s0, t0, 0.010), axes, (bw / 2, bh / 2, 0.010), "mfdbez", front_uv=(0, 0, 1, 1))
+        box(f"MFD_{side}_Screen", L.point(S, s0, t0, 0.0205), axes, (sw / 2, sh / 2, 0.0005), "screen")
+        for nm, ds, dt in mfd_keys(sw / 2, sh / 2, L.MFD_KEYS):
+            if nm == page_key: continue                   # animated below
+            box(f"MFD_{side}_Key_{nm}", L.point(S, s0 + ds, t0 + dt, 0.0225), axes, (0.0055, 0.0055, 0.0025), "grip")
         for suffix, (ds, dt) in (("CENTER", (0, 0)), ("DOWN", (0, -0.10)), ("RIGHT", (0.10, 0))):
             connector(f"PNT_MFI_{side}_{suffix}", Matrix.Translation(d2b(L.point(S, s0 + ds, t0 + dt, 0.0215))),
                       half=0.01)
         arg = L.MFD_PAGE_BTN[side]
-        mtx = frame_matrix(L.point(S, s0, t0 - hs - 0.012, 0.020), S["U"], S["N"])
+        mtx = frame_matrix(L.point(S, s0, t0 - sh / 2 - L.MFD_KEY_OUT, 0.020), S["U"], S["N"])
         mount = empty(f"SW_{arg}_Mount", matrix=mtx, size=0.02)
         mv = empty(f"SW_{arg}_Anim", parent=mount, size=0.02)
-        mesh(f"SW_{arg}_Cap", "box", (0.013, 0.013, 0.006), (0, 0, 0.003), "white", mv)
+        mesh(f"SW_{arg}_Cap", "box", (0.011, 0.011, 0.006), (0, 0, 0.003), "white", mv)
         key(mv, f"{arg}_BTN", [(100, Vector((0, 0, 0))), (200, Vector((0, 0, -0.003)))], "loc")
         connector(f"PNT_{arg}", mtx @ Matrix.Translation((0, 0, 0.006)), half=0.012)
 
@@ -305,10 +336,13 @@ def build_seat():
         box(f"Seat_Side_{s}", (SX - 0.14, -0.50, s * 0.235), ((1, 0, 0), (0, 1, 0), (0, 0, s)), (0.26, 0.30, 0.02),
             "seatfrm")
         tube(f"Seat_Rail_{s}", [(-0.40, FY + 0.05, s * 0.17), (-0.40, 0.22, s * 0.17)], 0.018, "metal")
-        hx0, hy0, hz0 = SX + 0.20, -0.66, s * 0.17       # ejection handles, front corners of the seat pan
-        tube(f"Eject_Handle_{s}", [(hx0 - 0.03, hy0, hz0), (hx0 + 0.01, hy0 + 0.02, hz0), (hx0 + 0.03, hy0 + 0.07, hz0),
-                                   (hx0 + 0.02, hy0 + 0.11, hz0 - s * 0.01), (hx0 - 0.01, hy0 + 0.12, hz0 - s * 0.02)],
-             0.011, "eject", tile=0.05)
+    # K-36 ejection handle (photo): red pull loop between the knees, standing out of a black pouch on the seat front
+    hx, hy = SX + 0.215, -0.665
+    dbox("Eject_Pouch", (hx - 0.005, hy + 0.025, 0.0), (0.035, 0.07, 0.13), "grip")
+    loop = [(hx, hy + 0.05, -0.055), (hx + 0.03, hy + 0.11, -0.058), (hx + 0.05, hy + 0.15, -0.045),
+            (hx + 0.055, hy + 0.165, -0.015), (hx + 0.055, hy + 0.165, 0.015), (hx + 0.05, hy + 0.15, 0.045),
+            (hx + 0.03, hy + 0.11, 0.058), (hx, hy + 0.05, 0.055)]
+    tube("Eject_Handle", loop, 0.009, "red", seg=12)
     back_c = Vector((-0.33, -0.27, 0.0)); lean = math.radians(14)
     bu = Vector((-math.sin(lean), math.cos(lean), 0)); bn = Vector((math.cos(lean), math.sin(lean), 0))
     box("Seat_Back", tuple(back_c), ((0, 0, 1), tuple(bu), tuple(bn)), (0.20, 0.42, 0.05), "seat",
@@ -332,13 +366,22 @@ def build_seat():
     dbox("Harness_Buckle", (SX + 0.12, -0.585, 0.0), (0.05, 0.012, 0.07), "metal")
 
 
+PEDAL_ARG = 235          # FM_PEDAL -1..1 (mainpanel_init.lua); right pedal forward = +1
+PEDAL_TRAVEL = 0.05      # m fore / aft at full deflection
+
+
 def build_pedals():
     for s in (-1, 1):
         nm = "L" if s < 0 else "R"
-        tube(f"Pedal_{nm}_Arm", [(1.00, -0.60, 0.13 * s), (0.93, -0.70, 0.13 * s)], 0.012, "metal")
-        box(f"Pedal_{nm}", (0.92, -0.75, 0.13 * s),
-            ((0, 0, 1), (math.sin(0.35), math.cos(0.35), 0), (-math.cos(0.35), math.sin(0.35), 0)),
-            (0.045, 0.075, 0.008), "metal")
+        mount = empty(f"Pedal_{nm}_Mount")                       # at the origin: children keep their world place
+        for ob in (tube(f"Pedal_{nm}_Arm", [(1.00, -0.60, 0.13 * s), (0.93, -0.70, 0.13 * s)], 0.012, "metal"),
+                   box(f"Pedal_{nm}", (0.92, -0.75, 0.13 * s),
+                       ((0, 0, 1), (math.sin(0.35), math.cos(0.35), 0), (-math.cos(0.35), math.sin(0.35), 0)),
+                       (0.045, 0.075, 0.008), "metal")):
+            ob.parent = mount
+        d = PEDAL_TRAVEL * s                                     # right rudder: right pedal fwd, left pedal aft
+        key(mount, f"{PEDAL_ARG}_Pedal_{nm}", [(0, d2b((d, 0, 0))), (100, d2b((0, 0, 0))), (200, d2b((-d, 0, 0)))],
+            "loc")
 
 
 # ================================================================ canopy bows and mirrors (follow the glass)
@@ -395,6 +438,8 @@ def build_throttle():
     mesh("Throttle_Btn_B", "cyl", (0.005, 0.01), (0.0, -0.02, 0.236), "metal", thr)
     # 0 = idle (lever aft), 1 = full AB (lever forward 40 deg): top moves +x = rotation about Blender +y
     key(thr, "233_Throttle", [(100, ((0, 1, 0), math.radians(-20))), (200, ((0, 1, 0), math.radians(20)))], "rot")
+    grip = connector("THROTTLE_HANDLE", Matrix.Translation((0.012, 0, 0.19)), half=0.01)   # VR grab point
+    grip.parent = thr                                                                     # (VR_config.lua)
 
 
 # ================================================================ switches (args = clickabledata.lua)
@@ -449,6 +494,16 @@ def add_boxes():
 
 
 # ================================================================ main
+def set_glow_args(export):
+    """Bind the backlit materials' keyed emissive value to PANEL_LIGHT_ARG on every object that uses them (the
+    exporter reads the arg from the object, EDMProps.EMISSIVE_ARG)."""
+    n = 0
+    for ob in export.all_objects:
+        if ob.type == "MESH" and any(m and m.get("su57_glow") for m in ob.data.materials):
+            ob.EDMProps.EMISSIVE_ARG = PANEL_LIGHT_ARG; n += 1
+    print(f"=== panel backlighting: {n} objects on arg {PANEL_LIGHT_ARG}")
+
+
 def main():
     os.makedirs(TEXDIR, exist_ok=True)
     bpy.ops.wm.read_homefile(use_empty=True)
@@ -471,6 +526,7 @@ def main():
     build_throttle()
     build_switches()
     add_boxes()
+    set_glow_args(export)
 
     save_blend(BLEND)
     meshes = [o for o in export.objects if o.type == "MESH"]

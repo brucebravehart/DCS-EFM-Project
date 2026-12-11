@@ -30,3 +30,19 @@ end
 
 function ac_power() return getp("ELEC_AC") > 0.5 end
 function dc_power() return getp("ELEC_DC") > 0.5 end
+
+-- Mission-editor option (SU57.lua AddPropAircraft) or nil when unset / outside a mission.
+-- Developer log line (dev_flags.lua SU57_DEV_LOG): "SU57_DEV <text>" in dcs.log, read by dcs_autotest/analyze.py
+function dev_log(text)
+	if SU57_DEV_LOG == nil then pcall(dofile, LockOn_Options.script_path .. "dev_flags.lua") end
+	if not SU57_DEV_LOG then return end
+	local s = "SU57_DEV " .. tostring(text)
+	if log and log.alert then log.alert(s) else print(s) end
+end
+
+function aircraft_property(id)
+	if get_aircraft_property == nil then return nil end
+	local ok, v = pcall(get_aircraft_property, id)
+	if ok then return v end
+	return nil
+end

@@ -1,6 +1,7 @@
 // Offline 6-DOF harness: flies the SU57 EFM through its real DCS entry points (ed_fm_*),
 // with ISA atmosphere, flat earth, rigid body. Writes CSV time histories + a summary.
 // Build: see build.sh in this folder
+#include <filesystem>
 #include "../../src/Aero.h"
 #include "../../src/Data.h"
 #include "../../src/FCS.h"
@@ -24,6 +25,8 @@ void ed_fm_set_command(int, float);
 void ed_fm_set_internal_fuel(double);
 void ed_fm_hot_start_in_air();
 void ed_fm_unlimited_fuel(bool);
+void ed_fm_on_damage(int, double);
+void ed_fm_release();
 }
 namespace su57 { namespace offline { const AeroOutput& aero(); const FcsOutput& fcs(); double nz(); double thrust(int); } }
 using namespace su57;
@@ -222,7 +225,7 @@ void hysteresis(const char* name) {
 }
 
 int main() {
-    std::system("mkdir -p out");
+    std::filesystem::create_directories("out");   // portable (cmd.exe has no mkdir -p)
     FILE* sum = fopen("out/summary.txt", "w");
     auto P = [&](const char* fmt, auto... v) { printf(fmt, v...); fprintf(sum, fmt, v...); };
     if (std::getenv("SIGNS")) {
@@ -254,5 +257,58 @@ int main() {
     pitchPull(800, 3000, 0, "pull_800_normal", nz, a);  P("Full pull 800 km/h NORMAL : nz %.1f  alpha %.1f\n", nz, a);
     pitchPull(400, 3000, 0, "pull_400_normal", nz, a);  P("Full pull 400 km/h NORMAL : nz %.1f  alpha %.1f\n", nz, a);
     pitchPull(400, 3000, 1, "pull_400_override", nz, a); P("Full pull 400 km/h OVERRIDE: nz %.1f  alpha %.1f\n", nz, a);
+
+    // Cockpit switches (roadmap EN-3 / FM-3). Every case above runs with no cockpit parameters set, which must
+    // mean "fuel on, TVC on". These two set the inverted-sense parameters and must cut exactly what they name.
+    P("\n== Cockpit switches ==\n");
+    {
+        Sim s; s.init(6000, 250, rad(3)); throttle(0.8);
+        Param("ENG_FUEL_CUT_L").set(1);
+        for (int k = 0; s.t < 6; ++k) s.step();
+        P("Fuel cut L, 6 s: thrust L %.0f N  R %.0f N\n", offline::thrust(0), offline::thrust(1));
+        Param("ENG_FUEL_CUT_L").set(0);
+    }
+    {
+        Sim s; s.init(3000, 400 / 3.6, rad(5)); setFcs(1); Param("FCS_TVC_OFF").set(1);
+        double tv = 0, apk = 0;
+        for (int k = 0; s.t < 6; ++k) {
+            cmd(2001, s.t > 0.5 ? 1.0f : 0.0f); cmd(2002, 0); s.step();
+            tv = std::max(tv, std::fabs(deg(offline::fcs().tvc_pL))); apk = std::max(apk, deg(s.alpha()));
+        }
+        P("TVC off, full pull 400 km/h OVERRIDE: max nozzle %.2f deg  alpha %.1f\n", tv, apk);
+        Param("FCS_TVC_OFF").set(0); setFcs(0);
+    }
+
+    // Hands-off air start (test reports 1b-3 / 2-7: "rolls by itself"): no stick, pedal or trim for 60 s.
+    P("\n== Hands-off air start ==\n");
+    // Matches the DCS track of 2026-12-11 (Free Flight: 6000 m, 800 km/h): it rolled -18 deg in the first second.
+    struct Case { const char* name; double h, Vk; int mode; int dist; };
+    for (const Case& c : {Case{"NORMAL, clean   ", 6000, 800, 0, 0}, Case{"NORMAL, 10 deg kick", 6000, 800, 0, 1},
+                          Case{"NORMAL, cg y 3 cm", 6000, 800, 0, 2}, Case{"NORMAL, 500 km/h kick", 3000, 500, 0, 1},
+                          Case{"DIRECT, clean   ", 6000, 800, 2, 0}, Case{"DIRECT, 10 deg kick", 6000, 800, 2, 1},
+                          Case{"OVERRIDE, 10 deg kick", 6000, 800, 1, 1}}) {
+        Sim s; if (c.dist == 2) s.cg_dcs.z = 0.03;
+        s.init(c.h, c.Vk / 3.6, rad(2), c.dist == 1 ? rad(10) : 0); if (c.dist == 1) s.w.x = rad(10);
+        ed_fm_set_internal_fuel(5200); throttle(0.75); setFcs(c.mode);
+        cmd(2001, 0); cmd(2002, 0); cmd(2003, 0);
+        double phipk = 0, p_pk = 0, th, phi, psi, phi1 = 0;
+        for (int k = 0; s.t < 30; ++k) {
+            s.step(); euler(s.q, phi, th, psi);
+            phipk = std::max(phipk, std::fabs(deg(phi))); p_pk = std::max(p_pk, std::fabs(deg(s.w.x)));
+            if (phi1 == 0 && s.t >= 1.0) phi1 = deg(phi);
+        }
+        P("Hands-off %-22s 30 s: bank at 1 s %6.1f  max bank %6.1f  end bank %6.1f deg  max roll rate %6.1f deg/s\n",
+          c.name, phi1, phipk, deg(phi), p_pk);
+    }
+    // Respawn after a damaged flight: the DLL stays loaded, so nothing from the last flight may carry over.
+    {
+        { Sim s; s.init(6000, 800 / 3.6, rad(2)); ed_fm_on_damage(23, 0.0); ed_fm_on_damage(53, 0.0); s.step(); }
+        ed_fm_release();
+        Sim s; s.init(6000, 800 / 3.6, rad(2)); ed_fm_set_internal_fuel(5200); throttle(0.75); setFcs(0);
+        double phipk = 0, th, phi, psi;
+        for (int k = 0; s.t < 30; ++k) { s.step(); euler(s.q, phi, th, psi); phipk = std::max(phipk, std::fabs(deg(phi))); }
+        P("Respawn after wing + fin damage, hands-off 30 s: max bank %.1f deg\n", phipk);
+    }
+    setFcs(0);
     fclose(sum);
 }

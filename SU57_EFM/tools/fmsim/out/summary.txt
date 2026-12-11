@@ -1,0 +1,31 @@
+== Stall / minimum speed vs load factor (decelerating level turn at idle, 25 t) ==
+V_hold = speed where n can no longer be held; V_break = flow breakdown (x_sep<0.5).
+n   | clean NORMAL V_hold    | clean OVERRIDE V_break (sqrt-n law)  | landing NORMAL V_hold  | landing OVERRIDE V_break (sqrt-n) wingdrop
+1.0 |  198 km/h @ a=26.4      |  188 km/h ( 188)                   |  198 km/h @ a=20.2    |  170 km/h ( 170)   19 deg
+1.5 |  246 km/h @ a=26.6      |  226 km/h ( 230)                   |  245 km/h @ a=20.3    |  203 km/h ( 208)   33 deg
+2.0 |  287 km/h @ a=26.7      |  259 km/h ( 266)                   |  284 km/h @ a=20.4    |  231 km/h ( 240)   25 deg
+3.0 |  356 km/h @ a=26.8      |  319 km/h ( 325)                   |   -1 km/h @ a= 0.0    |   -1 km/h ( 294)    0 deg
+4.0 |  415 km/h @ a=26.9      |  371 km/h ( 376)                   |   -1 km/h @ a= 0.0    |   -1 km/h ( 340)    0 deg
+
+== Point performance ==
+Max Mach, MIL,   11 km : 1.31 (supercruise)
+Max Mach, MAX AB 11 km : 2.13
+Max Mach, MAX AB  SL   : 1.25
+Roll rate 600 km/h 3 km: 233 deg/s
+Full pull 800 km/h NORMAL : nz 9.5  alpha 27.4
+Full pull 400 km/h NORMAL : nz 3.6  alpha 26.9
+Full pull 400 km/h OVERRIDE: nz 4.2  alpha 73.0
+
+== Cockpit switches ==
+Fuel cut L, 6 s: thrust L -676 N  R 58327 N
+TVC off, full pull 400 km/h OVERRIDE: max nozzle 0.00 deg  alpha 73.9
+
+== Hands-off air start ==
+Hands-off NORMAL, clean          30 s: bank at 1 s   -0.0  max bank    0.0  end bank    0.0 deg  max roll rate    0.0 deg/s
+Hands-off NORMAL, 10 deg kick    30 s: bank at 1 s   11.7  max bank   13.3  end bank   13.3 deg  max roll rate    9.7 deg/s
+Hands-off NORMAL, cg y 3 cm      30 s: bank at 1 s   -0.0  max bank    1.5  end bank   -1.5 deg  max roll rate    0.1 deg/s
+Hands-off NORMAL, 500 km/h kick  30 s: bank at 1 s   11.8  max bank   14.8  end bank   14.8 deg  max roll rate    9.7 deg/s
+Hands-off DIRECT, clean          30 s: bank at 1 s   -0.0  max bank    0.0  end bank    0.0 deg  max roll rate    0.0 deg/s
+Hands-off DIRECT, 10 deg kick    30 s: bank at 1 s   11.5  max bank   11.6  end bank    5.4 deg  max roll rate    9.7 deg/s
+Hands-off OVERRIDE, 10 deg kick  30 s: bank at 1 s   11.7  max bank   13.3  end bank   13.3 deg  max roll rate    9.7 deg/s
+Respawn after wing + fin damage, hands-off 30 s: max bank 0.0 deg

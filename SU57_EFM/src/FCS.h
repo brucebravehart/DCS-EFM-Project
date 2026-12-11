@@ -16,6 +16,7 @@ struct FcsInput {
     Vec3 inertia{45000, 260000, 290000};   // std: Ixx roll, Iyy pitch, Izz yaw
     Vec3 cg;                               // std frame
     bool wow = false, gear_down = false, flap_switch = false, airbrake = false, hydraulics = true;
+    bool tvc_enabled = true;               // cockpit TVC switch (FCS_TVC_OFF = 1 turns it off)
     FcsMode mode = FcsMode::NORMAL;
     Vec3 M_free;                           // aero+thrust moment with zero control deflection (std)
     ControlPower cp{};

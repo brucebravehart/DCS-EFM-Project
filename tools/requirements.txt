@@ -7,3 +7,4 @@ pillow>=10.0        # all texture / image writers (DDS output needs Pillow's DDS
 matplotlib>=3.8     # exterior/preview_uv.py, SU57_EFM/tools/fmsim/plots.py
 svgpathtools>=1.6   # exterior/trace_3view.py
 lupa>=2.0           # Lua syntax checks of the mod scripts (optional)
+soundfile>=0.12     # sounds/make_sounds.py (OGG Vorbis output)

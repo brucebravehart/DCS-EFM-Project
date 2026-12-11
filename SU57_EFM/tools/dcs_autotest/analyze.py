@@ -25,6 +25,25 @@ if not hits:
 if lines:
     print("last log line:", lines[-1][:300])
 
+print("\n=== developer lines (dev_flags.lua): device dump (AV-11) and ME option read-back (ME-2) ===")
+dumps = {}
+for l in lines:
+    m = re.search(r"SU57_DUMP (\S+) (.*)", l)
+    if m:
+        dumps.setdefault(m.group(1), []).append(m.group(2).strip())
+for cls, items in sorted(dumps.items()):
+    methods = sorted(i.split()[0] for i in items if " function" in i)
+    other = [i for i in items if " function" not in i]
+    print(f"{cls}: {len(methods)} methods: {', '.join(methods) if methods else '-'}")
+    for i in other:
+        if "done" in i or "error" in i:
+            print(f"    {i}")
+devlines = [l[l.index("SU57_DEV "):] for l in lines if "SU57_DEV " in l]
+for l in devlines:
+    print(l[:300])
+if not dumps and not devlines:
+    print("(none - dev_flags.lua switches off?)")
+
 print("\n=== telemetry ===")
 tp = os.path.join(d, "telemetry.csv")
 if not os.path.exists(tp):

@@ -10,9 +10,16 @@ struct MassDelta { double dm; Vec3 pos; };   // DCS frame
 
 class Fuel {
 public:
-    void setTotal(double kg) {                // fill proportionally to capacity
+    // Fill proportionally to capacity. The change is reported to DCS too: DCS does not count the internal fuel
+    // itself (the 2026-12-11 trace showed 18.6 t with 5.2 t of fuel on board, i.e. empty + gun ammo). The Community
+    // A-4E-C does the same (delta = new - previous, previous starting at 0). Also covers refuelling.
+    void setTotal(double kg) {
         double f = clamp(kg / data::fuel_int, 0, 1);
-        for (int i = 0; i < data::n_tanks; ++i) q_[i] = data::tanks[i].cap * f;
+        for (int i = 0; i < data::n_tanks; ++i) {
+            double d = data::tanks[i].cap * f - q_[i];
+            q_[i] += d;
+            if (d != 0) pending_.push_back({d, data::tanks[i].pos});
+        }
     }
     double total() const { double s = 0; for (double v : q_) s += v; return s; }
     double tank(int i) const { return q_[i]; }
@@ -41,7 +48,9 @@ private:
         kg = std::min(kg, q_[i]);
         if (kg <= 0) return;
         q_[i] -= kg;
-        pending_.push_back({kg, data::tanks[i].pos});   // DCS: positive delta_mass = mass removed
+        // DCS adds delta_mass to the aircraft: burnt fuel is NEGATIVE (Community A-4E-C: new - previous quantity).
+        // The ED template returns the consumption as a positive number, which made the jet heavier as it burnt fuel.
+        pending_.push_back({-kg, data::tanks[i].pos});
     }
     double q_[data::n_tanks] = {};
     std::vector<MassDelta> pending_;

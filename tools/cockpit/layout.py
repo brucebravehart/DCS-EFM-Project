@@ -36,9 +36,9 @@ P_C = (0.75, -0.28, 0.0)
 P_V = (math.sin(TILT), math.cos(TILT), 0.0)     # up along the panel
 P_U = (0.0, 0.0, 1.0)                           # right
 P_N = (-math.cos(TILT), math.sin(TILT), 0.0)    # out of the panel, towards the pilot
-PANEL_HALF_U = 0.30
+PANEL_HALF_U = 0.355         # two ~15" displays edge to edge, as in the Su-57 (photo: Dubai 2025)
 PANEL_V = (-0.20, 0.18)
-WING_W, WING_ANG = 0.14, math.radians(25.0)
+WING_W, WING_ANG = 0.095, math.radians(25.0)    # outer edge stays inside the wall (WALL_Z)
 
 def ppos(u, v, off=0.0): return add(P_C, mul(P_U, u), mul(P_V, v), mul(P_N, off))
 
@@ -70,8 +70,9 @@ SURFACES = {
     "panel": _surface("panel", ppos(-PANEL_HALF_U, PANEL_V[0], 0.0005), P_U, P_V, 2 * PANEL_HALF_U, PANEL_H),
     "lwing": _surface("lwing", add(_hinge_l, mul(_wl, WING_W)), mul(_wl, -1), P_V, WING_W, PANEL_H),
     "rwing": _surface("rwing", _hinge_r, _wr, P_V, WING_W, PANEL_H),
-    "ufcp": _surface("ufcp", (0.598, -0.045, -0.10), (0, 0, 1), (math.sin(math.radians(12)), math.cos(math.radians(12)), 0),
-                     0.20, 0.055),
+    # up-front control panel under the HUD: small display with knobs either side (photo)
+    "ufcp": _surface("ufcp", (0.598, -0.085, -0.13), (0, 0, 1), (math.sin(math.radians(12)), math.cos(math.radians(12)), 0),
+                     0.26, 0.095),
 }
 
 # ---------------------------------------------------------------- sub-panels (painted): surface, s0, s1, t0, t1, title
@@ -80,12 +81,14 @@ SUBPANELS = [
     ("lcon", 0.005, 0.070, 0.28, 0.615, "ЗАПУСК"),
     ("lcon", 0.005, 0.185, 0.09, 0.275, "ДВИГАТЕЛИ / ТОПЛИВО"),
     ("lcon", 0.005, 0.185, 0.005, 0.085, "КИСЛОРОД"),
-    ("rcon", 0.005, 0.185, 0.36, 0.555, "ОСВЕЩЕНИЕ"),
+    ("rcon", 0.005, 0.185, 0.36, 0.555, "ПОДСВЕТ"),
     ("rcon", 0.005, 0.185, 0.17, 0.355, "ШАССИ / ФОНАРЬ"),
     ("rcon", 0.005, 0.185, 0.005, 0.165, "СВЯЗЬ"),
-    ("panel", 0.010, 0.590, 0.004, 0.075, "ВООРУЖЕНИЕ"),
-    ("rwing", 0.008, 0.132, 0.228, 0.372, "ТАБЛО"),
-    ("rwing", 0.008, 0.132, 0.095, 0.222, "СДУ"),
+    ("panel", 0.010, 0.700, 0.004, 0.075, "ВООРУЖЕНИЕ"),
+    ("lwing", 0.006, 0.089, 0.205, 0.372, "ФАРЫ"),
+    ("lwing", 0.006, 0.089, 0.010, 0.198, "ШАССИ"),
+    ("rwing", 0.006, 0.089, 0.190, 0.372, "ТАБЛО"),
+    ("rwing", 0.006, 0.089, 0.040, 0.183, "СДУ"),
 ]
 THROTTLE = dict(surface="lcon", s=(0.078, 0.182), t=(0.30, 0.60), pivot_st=(0.13, 0.44))   # quadrant slot
 RC_DISPLAY = dict(surface="rcon", s=0.095, t=0.645, w=0.15, h=0.11)
@@ -103,40 +106,42 @@ SWITCHES = {
     109: ("sw2", "lcon", 0.140, 0.225, "НАСОС П"),
     110: ("sw2", "lcon", 0.050, 0.140, "ДВ Л"),
     111: ("sw2", "lcon", 0.140, 0.140, "ДВ П"),
-    125: ("sw2", "rcon", 0.040, 0.505, "АНО"),
-    126: ("sw2", "rcon", 0.095, 0.505, "МАЯК"),
-    127: ("sw3", "rcon", 0.150, 0.505, "ФАРА"),
+    125: ("sw2", "lwing", 0.027, 0.245, "АНО"),
+    126: ("sw2", "lwing", 0.068, 0.245, "МАЯК"),
+    127: ("sw3", "lwing", 0.047, 0.320, "ФАРА"),
     128: ("knob", "rcon", 0.060, 0.415, "СТРОЙ"),
     129: ("knob", "rcon", 0.130, 0.415, "ПОДСВ"),
     121: ("sw2", "rcon", 0.040, 0.300, "ТОРМ"),
     122: ("sw2", "rcon", 0.095, 0.300, "ФОНАРЬ"),
     123: ("sw2", "rcon", 0.150, 0.300, "АВАР ШАС"),
-    135: ("sw2", "panel", 0.050, 0.030, "ГЛ ВЫКЛ"),
-    136: ("sw3", "panel", 0.150, 0.030, "РЕЖИМ"),
-    137: ("btn", "panel", 0.250, 0.030, "ТОЧКА"),
-    138: ("btn", "panel", 0.350, 0.030, "СБРОС"),
-    139: ("sw3", "panel", 0.450, 0.030, "ЛТЦ"),
-    140: ("btn", "panel", 0.550, 0.030, "ОТСТР"),
-    161: ("btn", "rwing", 0.035, 0.195, "КОНТР"),
-    115: ("sw3", "rwing", 0.105, 0.195, "РЕЖ СДУ"),
-    116: ("btn", "rwing", 0.035, 0.125, "СБРОС"),
-    117: ("sw2", "rwing", 0.105, 0.125, "УВТ"),
-    147: ("knob", "ufcp", 0.018, 0.0275, ""),
-    148: ("btn", "ufcp", 0.182, 0.0275, ""),
-    120: ("gear", "lwing", 0.070, 0.060, "ШАССИ"),
+    135: ("sw2", "panel", 0.060, 0.030, "ГЛ ВЫКЛ"),
+    136: ("sw3", "panel", 0.178, 0.030, "РЕЖИМ"),
+    137: ("btn", "panel", 0.296, 0.030, "ТОЧКА"),
+    138: ("btn", "panel", 0.414, 0.030, "СБРОС"),
+    139: ("sw3", "panel", 0.532, 0.030, "ЛТЦ"),
+    140: ("btn", "panel", 0.650, 0.030, "ОТСТР"),
+    161: ("btn", "rwing", 0.027, 0.150, "КОНТР"),
+    115: ("sw3", "rwing", 0.068, 0.150, "РЕЖ"),
+    116: ("btn", "rwing", 0.027, 0.080, "СБРОС"),
+    117: ("sw2", "rwing", 0.068, 0.080, "УВТ"),
+    147: ("knob", "ufcp", 0.024, 0.062, "ЯРК"),
+    148: ("btn", "ufcp", 0.236, 0.062, "РЕЖ"),
+    149: ("knob", "ufcp", 0.236, 0.025, "КАН"),     # radio channel 1-20 (Systems/radio_ctrl.lua)
+    150: ("knob", "ufcp", 0.024, 0.025, "ТЧК"),     # steerpoint (Systems/nav.lua)
+    120: ("gear", "lwing", 0.047, 0.090, ""),
 }
 GUARDED = {123, 138, 135}                       # red guard / red cap
-MFD = {"L": dict(u=-0.148, v=0.02), "R": dict(u=0.148, v=0.02)}
-MFD_BEZEL, MFD_SCREEN = 0.27, 0.215
+MFD = {"L": dict(u=-0.175, v=0.035), "R": dict(u=0.175, v=0.035)}
+MFD_SCREEN = (0.300, 0.225)     # w, h: ~15" 4:3 displays as in the Su-57 (photo)
+MFD_BEZEL = (0.340, 0.265)      # 20 mm frame carrying the keys
+MFD_KEYS = (9, 6)               # keys per top / bottom row, per side column
+MFD_KEY_OUT = 0.010             # key centres outside the screen edge
 MFD_PAGE_BTN = {"L": 145, "R": 146}             # bottom-centre bezel key on each display
 
 # ---------------------------------------------------------------- gauges: (surface, s, t, radius, arg, dial, label)
-GAUGES = [
-    ("lwing", 0.070, 0.318, 0.034, 200, "ias", "V км/ч"),
-    ("lwing", 0.070, 0.238, 0.034, 202, "alt", "H км"),
-    ("lwing", 0.070, 0.158, 0.034, 204, "aoa", "α°"),
-    ("rwing", 0.070, 0.048, 0.032, 212, "fuel", "ТОПЛ т"),
-]
+# None: the Su-57 cockpit is all glass (photo); the standby data are on the MFI pages. Args 200 / 202 / 204 / 212
+# stay in mainpanel_init.lua without a needle in the model.
+GAUGES = []
 DIAL_SWEEP = 330.0          # degrees of needle travel for arg 0 -> 1, clockwise; arg 0 at DIAL_ZERO
 DIAL_ZERO = -165.0          # degrees from 12 o'clock (negative = anticlockwise)
 
@@ -150,8 +155,8 @@ LAMPS = {
 }
 LAMP_ORDER = [217, 218, 219, 220, 221, 222, 223, 227, 228, 229, 230, 234, 224, 225, 226]   # atlas cell order
 LAMP_ATLAS = (4, 4)                               # columns, rows
-# the 12 panel lamps sit in a 3 x 4 grid on the right wing
-LAMP_GRID = dict(surface="rwing", s0=0.027, ds=0.043, t0=0.335, dt=-0.028, w=0.039, h=0.022, cols=3)
+# the 12 panel lamps sit in a 2 x 6 grid on the right wing
+LAMP_GRID = dict(surface="rwing", s0=0.026, ds=0.043, t0=0.350, dt=-0.028, w=0.039, h=0.022, cols=2)
 # master caution (lamp + push button 160) and fire lamps on top of the hood
 HOOD_LAMPS = {224: (-0.25, 0.060, 0.030), 225: (0.215, 0.050, 0.026), 226: (0.27, 0.050, 0.026)}   # z, w, h
 MASTER_CAUTION_BTN = 160

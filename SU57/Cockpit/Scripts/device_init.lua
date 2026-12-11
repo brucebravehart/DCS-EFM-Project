@@ -24,6 +24,15 @@ local R = LockOn_Options.script_path
 creators[devices.INTERCOM]        = { "avIntercom",           R .. "Radio/intercom.lua",  { devices.UHF_RADIO } }
 creators[devices.UHF_RADIO]       = { "avUHF_ARC_164",        R .. "Radio/uhf_radio.lua", { devices.INTERCOM, devices.ELECTRIC_SYSTEM } }
 creators[devices.NVG]             = { "avNightVisionGoggles", R .. "HELMET/NVG.lua",      {} }
+-- Radar warning receiver (DCS simple RWR, as in the Community A-4E-C); threats shown on the MFI EW page
+creators[devices.RWR]             = { "avSimpleRWR",            S .. "rwr.lua" }
+-- Radio presets from the mission editor (SU57.lua panelRadio), channel keys, tunes the R-862 (UHF_RADIO)
+creators[devices.RADIO_CTRL]      = { "avLuaDevice",            S .. "radio_ctrl.lua" }
+creators[devices.NAV]             = { "avLuaDevice",            S .. "nav.lua" }
+-- Developer probe devices (dev_flags.lua, roadmap AV-11): one per class, each logs its methods to dcs.log
+for id, cls in pairs(SU57_DUMP_NAMES or {}) do
+	creators[id] = { cls, S .. "dump_device.lua" }
+end
 
 indicators = {}
 if ENABLE_DISPLAYS then
@@ -33,6 +42,11 @@ if ENABLE_DISPLAYS then
 		{ { "PNT_MFI_L_CENTER", "PNT_MFI_L_DOWN", "PNT_MFI_L_RIGHT" } } }
 	indicators[#indicators + 1] = { "ccIndicator", LockOn_Options.script_path .. "MFI/MFI_R_init.lua", nil,
 		{ { "PNT_MFI_R_CENTER", "PNT_MFI_R_DOWN", "PNT_MFI_R_RIGHT" } } }
+	-- Up-front control panel display under the HUD: radio channel / frequency, fuel
+	indicators[#indicators + 1] = { "ccIndicator", LockOn_Options.script_path .. "UFCP/UFCP_init.lua", nil,
+		{ { "PNT_UFCP_CENTER", "PNT_UFCP_DOWN", "PNT_UFCP_RIGHT" } } }
 end
+-- Controls indicator (RCtrl+Enter), screen space, no connectors: as in the Community A-4E-C device_init.lua
+indicators[#indicators + 1] = { "ccControlsIndicatorBase", LockOn_Options.script_path .. "ControlsIndicator/ControlsIndicator.lua", nil }
 
 dofile(LockOn_Options.common_script_path .. "KNEEBOARD/declare_kneeboard_device.lua")

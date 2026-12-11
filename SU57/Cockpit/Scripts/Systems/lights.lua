@@ -15,6 +15,12 @@ end
 
 local function ext(arg, v) set_aircraft_draw_argument_value(arg, v) end
 
+function post_initialize()
+	-- Mission-editor option "Cockpit panel lighting on at start" (SU57.lua AddPropAircraft PANEL_LIGHTS)
+	if aircraft_property("PANEL_LIGHTS") then panel = 0.8; set_arg(129, panel) end
+	dev_log("ME PANEL_LIGHTS=" .. tostring(aircraft_property("PANEL_LIGHTS")) .. " panel=" .. panel)
+end
+
 function SetCommand(command, value)
 	local C = device_commands
 	if command == C.NavLights then nav = on(value); set_arg(125, nav and 1 or 0)
@@ -39,6 +45,7 @@ function update()
 	ext(208, (pwr and gear_down and landtaxi == 2) and 1 or 0)               -- landing light
 	ext(22, 0)                                                               -- refuelling probe (stowed)
 	setp("PANEL_LIGHTS", pwr and panel or 0)
+	set_arg(300, pwr and panel or 0)                                          -- panel backlighting (cockpit model glow)
 end
 
 need_to_be_closed = false

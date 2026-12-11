@@ -1,5 +1,8 @@
 // DCS External Flight Model entry points for the Su-57.
 // All physics runs in the std aero frame (x fwd, y right, z down); this file converts to/from DCS.
+#include <cstdio>
+#include <cstdlib>
+#include <string>
 #include "Aero.h"
 #include "Engine.h"
 #include "FCS.h"
@@ -41,13 +44,61 @@ struct Plane {
     double gear = 1, canopy = 0, bay_main = 0, bay_side = 0, apu_rpm = 0, shake = 0;
     double integrity[111]; double wingL = 1, wingR = 1, tail = 1;
     FcsOutput fo; AeroOutput ao;
+    double susp_comp[3] = {0, 0, 0};   // last strut compressions from ed_fm_suspension_feedback
     Vec3 F_dcs, M_dcs;
     Plane() { for (double& v : integrity) v = 1; }
 } P;
 
 // Cockpit <-> FM parameters
 Param p_fcs_mode("FCS_MODE"), p_apu_sw("APU_SWITCH"), p_start_L("ENG_START_L"), p_start_R("ENG_START_R"),
-      p_bay_main_cmd("WPN_BAY_MAIN_CMD"), p_bay_side_cmd("WPN_BAY_SIDE_CMD"), p_store_cd("WPN_STORES_CD");
+      p_bay_main_cmd("WPN_BAY_MAIN_CMD"), p_bay_side_cmd("WPN_BAY_SIDE_CMD"), p_store_cd("WPN_STORES_CD"),
+      // Inverted sense (roadmap EN-3 / FM-3): 0 = normal, so an unset parameter (offline harness, first frame
+      // before the cockpit Lua runs, hot / air starts) never cuts fuel or TVC. Systems/engine_apu.lua sets
+      // ENG_FUEL_CUT_x = 1 when that engine's fuel pump or master is OFF; Systems/fcs_panel.lua sets
+      // FCS_TVC_OFF = 1 when the TVC switch is OFF.
+      p_cut_L("ENG_FUEL_CUT_L"), p_cut_R("ENG_FUEL_CUT_R"), p_tvc_off("FCS_TVC_OFF");
+// FM -> cockpit: pilot inputs and trims for the controls indicator / MFI (roadmap FM-4), and the autostart
+// state so the cockpit switches follow it (roadmap EN-8): 0 idle, 1 autostart running, 2 autostop (held 1 s).
+Param x_pedal("FM_PEDAL"), x_trimP("FM_TRIM_P"), x_trimR("FM_TRIM_R"), x_trimY("FM_TRIM_Y"), x_auto("FM_AUTO_SEQ");
+double autostop_t = 0;
+
+// Diagnostic trace (test reports 1b-3 / 2-7, 2026-12-11: hands-off air start rolls away in DCS, not in fmsim).
+// The first 20 s after each spawn go to Saved Games\DCS\Logs\su57_fm_trace.csv: what DCS hands the FM (mass, CG,
+// inertia, velocity, wind, rates, angles), the cockpit parameters it reads, and what the FCS and aero produce.
+struct Trace {
+    FILE* f = nullptr; double t = 0; int n = 0; const char* start = "none"; bool begun = false;
+    void begin(const char* kind) {
+        start = kind; t = 0; n = 0; begun = true;
+#ifndef SU57_OFFLINE
+        if (f) { fclose(f); f = nullptr; }
+        const char* home = std::getenv("USERPROFILE");
+        if (!home) return;
+        std::string path = std::string(home) + "\\Saved Games\\DCS\\Logs\\su57_fm_trace.csv";
+        f = std::fopen(path.c_str(), "w");
+        if (f) std::fprintf(f, "# start=%s\nt,dt,mass,cgx,cgy,cgz,Ix,Iy,Iz,vx,vy,vz,wvx,wvy,wvz,V,alpha,beta,p,q,r,"
+                               "psi,theta,phi,stick_p,stick_r,pedal,trim_r,mode,tvc_off,cutL,cutR,wow,hyd,gear,"
+                               "thrL,thrR,dh,da,dr,tvc_p,tvc_d,Mx,My,Mz,Fx,Fy,Fz,nz,ny\n", kind);
+#endif
+    }
+    void row(double dt, double mode, bool hyd) {
+        if (!begun) begin("no start call");   // DCS called none of the start functions
+        if (!f) return;
+        t += dt;
+        if (t > 20) { std::fclose(f); f = nullptr; return; }
+        if (n++ % 3) return;                                   // ~55 Hz at DCS's 6 ms step
+        const Plane& s = P; const FcsOutput& o = s.fo;
+        std::fprintf(f, "%.3f,%.4f,%.0f,%.3f,%.3f,%.3f,%.0f,%.0f,%.0f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.3f,%.3f,"
+                        "%.4f,%.4f,%.4f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.0f,%.0f,%.0f,%.0f,%d,%d,%.2f,%.0f,%.0f,"
+                        "%.4f,%.4f,%.4f,%.4f,%.4f,%.0f,%.0f,%.0f,%.0f,%.0f,%.0f,%.3f,%.3f\n",
+                     t, dt, s.mass, s.cg_dcs.x, s.cg_dcs.y, s.cg_dcs.z, s.inertia.x, s.inertia.y, s.inertia.z,
+                     s.vel_body_dcs.x, s.vel_body_dcs.y, s.vel_body_dcs.z, s.wind_body_dcs.x, s.wind_body_dcs.y,
+                     s.wind_body_dcs.z, s.V, deg(s.alpha), deg(s.beta), deg(s.p), deg(s.q), deg(s.r), deg(s.psi),
+                     deg(s.theta), deg(s.phi), s.stick_p, s.stick_r, s.pedal, s.trim_r, mode, p_tvc_off.get(),
+                     p_cut_L.get(), p_cut_R.get(), s.wow ? 1 : 0, hyd ? 1 : 0, s.gear, s.eng[0].thrust(),
+                     s.eng[1].thrust(), deg(o.dh), deg(o.da), deg(o.dr), deg(o.tvc_pL), deg(0.5 * (o.tvc_pL - o.tvc_pR)),
+                     s.M_dcs.x, s.M_dcs.y, s.M_dcs.z, s.F_dcs.x, s.F_dcs.y, s.F_dcs.z, s.nz, s.ny);
+    }
+} trace;
 Param x_ias("FM_IAS"), x_tas("FM_TAS"), x_mach("FM_MACH"), x_aoa("FM_AOA"), x_nz("FM_NZ"), x_alt("FM_ALT"),
       x_vvi("FM_VVI"), x_rpmL("FM_RPM_L"), x_rpmR("FM_RPM_R"), x_egtL("FM_EGT_L"), x_egtR("FM_EGT_R"),
       x_ffL("FM_FF_L"), x_ffR("FM_FF_R"), x_abL("FM_AB_L"), x_abR("FM_AB_R"), x_fuel("FM_FUEL"),
@@ -58,6 +109,13 @@ Param x_ias("FM_IAS"), x_tas("FM_TAS"), x_mach("FM_MACH"), x_aoa("FM_AOA"), x_nz
       x_hdg("FM_HEADING"), x_pitch("FM_PITCH"), x_roll("FM_ROLL");
 Param x_tank[data::n_tanks] = {Param("FM_FUEL_FWD"), Param("FM_FUEL_CENTER"), Param("FM_FUEL_AFT"),
                                Param("FM_FUEL_WING_L"), Param("FM_FUEL_WING_R")};
+
+// Nose-wheel steering authority: 45 deg for taxiing up to 10 m/s, blending to 8 deg (takeoff / landing roll)
+// at 25 m/s, instead of a jump at one speed. Signed: + = wheel front to the right (pedal convention).
+double steerAngle(const Plane& s) {
+    double lim = rad(45) + (rad(8) - rad(45)) * clamp((s.V - 10) / 15, 0, 1);
+    return s.pedal * lim;
+}
 
 double casFromMach(double M, double p) {
     double qc = p * (std::pow(1 + 0.2 * M * M, 3.5) - 1);
@@ -86,6 +144,8 @@ void exportParams() {
     x_sp.set(P.stick_p); x_sr.set(P.stick_r);
     x_hdg.set(deg(P.psi)); x_pitch.set(deg(P.theta)); x_roll.set(deg(P.phi));
     x_wow.set(P.wow ? 1 : 0); x_bayM.set(P.bay_main); x_bayS.set(P.bay_side);
+    x_pedal.set(P.pedal); x_trimP.set(P.trim_p); x_trimR.set(P.trim_r); x_trimY.set(P.trim_y);
+    x_auto.set(P.autostart ? 1 : (autostop_t > 0 ? 2 : 0));
 }
 } // namespace
 
@@ -107,20 +167,24 @@ EFM_API void ed_fm_simulate(double dt) {
 
     // APU + engine start sequencing
     int mode = (int)p_fcs_mode.get();
-    if (p_apu_sw.get() > 0.5) s.apu_on = true;
+    // APU follows its switch; autostart runs it on its own and lets it run down when both engines are lit.
+    s.apu_on = p_apu_sw.get() > 0.5 || s.autostart;
+    autostop_t = std::max(0.0, autostop_t - dt);
     if (s.autostart) {
-        s.apu_on = true;
         if (s.apu_rpm > 0.95 && s.eng[0].state() == Engine::OFF) s.eng[0].startCmd();
         if (s.eng[0].running() && s.eng[1].state() == Engine::OFF) s.eng[1].startCmd();
-        if (s.eng[0].running() && s.eng[1].running()) { s.autostart = false; s.apu_on = false; }
+        if (s.eng[0].running() && s.eng[1].running()) { s.autostart = false; s.apu_on = p_apu_sw.get() > 0.5; }
     }
     if (p_start_L.get() > 0.5) s.eng[0].startCmd();
     if (p_start_R.get() > 0.5) s.eng[1].startCmd();
     s.apu_rpm = rateLimit(s.apu_rpm, s.apu_on ? 1.0 : 0.0, s.apu_on ? 0.08 : 0.15, dt);
     bool fuel_ok = s.fuel.total() > 1.0 || s.unlimited_fuel;
+    double cut[2] = {p_cut_L.get(), p_cut_R.get()};
     for (int i = 0; i < 2; ++i) {
         bool air_src = s.apu_rpm > 0.9 || s.eng[1 - i].n2() > 0.6;
-        s.eng[i].update(dt, s.thr[i], s.mach, s.alt, s.T_amb, fuel_ok, air_src);
+        // During autostart the cockpit switches are still being set (FM_AUTO_SEQ): ignore the cut until done.
+        bool cut_i = cut[i] > 0.5 && !s.autostart;
+        s.eng[i].update(dt, s.thr[i], s.mach, s.alt, s.T_amb, fuel_ok && !cut_i, air_src);
     }
     bool hyd = std::max(s.eng[0].n2(), s.eng[1].n2()) > 0.45 || s.apu_rpm > 0.9 || s.V > 60; // windmill RAT-equivalent
 
@@ -150,6 +214,7 @@ EFM_API void ed_fm_simulate(double dt) {
     fi.V = s.V; fi.mach = s.mach; fi.qbar = qbar; fi.theta = s.theta; fi.phi = s.phi; fi.mass = s.mass; fi.alt = s.alt;
     fi.inertia = s.inertia; fi.cg = cg; fi.wow = s.wow; fi.gear_down = s.gear > 0.5; fi.flap_switch = s.flap_switch;
     fi.airbrake = s.airbrake_sw; fi.hydraulics = hyd; fi.mode = (FcsMode)clamp(mode, 0, 2);
+    fi.tvc_enabled = p_tvc_off.get() < 0.5;
     fi.M_free = a0.M + Mthr0; fi.cp = s.aero.controlPower(ai);
     fi.thrust_L = s.eng[0].thrust(); fi.thrust_R = s.eng[1].thrust();
     if (s.easy) fi.mode = FcsMode::NORMAL;
@@ -180,6 +245,7 @@ EFM_API void ed_fm_simulate(double dt) {
     s.F_dcs = std2dcs(F);
     s.M_dcs = std2dcs(M);
     exportParams();
+    trace.row(dt, (double)(int)fi.mode, hyd);
 }
 
 EFM_API void ed_fm_add_local_force(double& x, double& y, double& z, double& px, double& py, double& pz) {
@@ -213,7 +279,7 @@ EFM_API void ed_fm_set_current_state_body_axis(double, double, double, double vx
     P.psi = yaw; P.theta = pitch; P.phi = roll;
 }
 EFM_API void ed_fm_suspension_feedback(int idx, const ed_fm_suspension_info* info) {
-    static double comp[3] = {0, 0, 0};
+    double* comp = P.susp_comp;
     if (idx >= 0 && idx < 3) comp[idx] = info->struct_compression;
     P.wow = comp[1] > 0.01 || comp[2] > 0.01;
 }
@@ -249,7 +315,7 @@ EFM_API void ed_fm_set_command(int cmd, float value) {
     case ThrottleRightUp: s.thr[1] = clamp(s.thr[1] + 0.02, 0, 1); break;
     case ThrottleRightDown: s.thr[1] = clamp(s.thr[1] - 0.02, 0, 1); break;
     case EnginesOn: s.autostart = true; break;
-    case EnginesOff: s.eng[0].stopCmd(); s.eng[1].stopCmd(); s.autostart = false; break;
+    case EnginesOff: s.eng[0].stopCmd(); s.eng[1].stopCmd(); s.autostart = false; autostop_t = 1.0; break;
     case LeftEngineOn: s.eng[0].startCmd(); break;   case RightEngineOn: s.eng[1].startCmd(); break;
     case LeftEngineOff: s.eng[0].stopCmd(); break;   case RightEngineOff: s.eng[1].stopCmd(); break;
     case GearToggle: s.gear_handle = !s.gear_handle; break;
@@ -288,7 +354,7 @@ EFM_API void ed_fm_set_draw_args_v2(float* a, size_t n) {
     const Plane& s = P; const FcsOutput& f = s.fo;
     auto nrm = [](double v, double lim) { return (float)clamp(v / lim, -1, 1); };
     a[0] = a[3] = a[5] = (float)s.gear;
-    a[2] = nrm(s.pedal * (s.wow ? 1 : 0), 1);
+    a[2] = nrm(s.wow && s.gear > 0.9 ? steerAngle(s) : 0, rad(60));   // model: arg 1 = 60 deg (yaw_limit)
     a[11] = nrm(f.flaperon_L, rad(30)); a[12] = nrm(f.flaperon_R, rad(30));
     a[13] = a[14] = (float)f.levcon;
     a[15] = nrm(f.stab_L, rad(20)); a[16] = nrm(f.stab_R, rad(20));
@@ -326,15 +392,25 @@ EFM_API double ed_fm_get_param(unsigned idx) {
     }
     // DCS nose-wheel yaw is positive to the LEFT (rotation about DCS +y = up; ED template returns its
     // left-positive yaw input here), while pedal is positive right -> negate.
-    double steer = -s.pedal * (s.V < 15 ? rad(45) : rad(8));
+    double steer = -steerAngle(s);
+    // Brake key + rudder brakes differentially, as in the Community A-4E-C and the FC3 aircraft, so the jet can
+    // be turned on the ground from the keyboard. Toe-brake axes act directly.
     double bk = std::max(s.brake, 0.0);
+    double bkL = bk * clamp(1 - s.pedal, 0, 1), bkR = bk * clamp(1 + s.pedal, 0, 1);
     switch (idx) {
     case ED_FM_SUSPENSION_0_WHEEL_YAW: return s.gear > 0.9 ? steer : 0;
     case ED_FM_SUSPENSION_0_RELATIVE_BRAKE_MOMENT: return 0;
-    case ED_FM_SUSPENSION_1_RELATIVE_BRAKE_MOMENT: return std::max(bk, s.brakeL);
-    case ED_FM_SUSPENSION_2_RELATIVE_BRAKE_MOMENT: return std::max(bk, s.brakeR);
-    case ED_FM_SUSPENSION_0_GEAR_POST_STATE: case ED_FM_SUSPENSION_1_GEAR_POST_STATE:
-    case ED_FM_SUSPENSION_2_GEAR_POST_STATE: return s.gear;
+    case ED_FM_SUSPENSION_1_RELATIVE_BRAKE_MOMENT: return std::max(bkL, s.brakeL);
+    case ED_FM_SUSPENSION_2_RELATIVE_BRAKE_MOMENT: return std::max(bkR, s.brakeR);
+    // The FM steers the nose wheel (WHEEL_YAW), so it must not caster freely: 0, as the A-4E-C returns while its
+    // nose-wheel steering is engaged.
+    case ED_FM_SUSPENSION_0_WHEEL_SELF_ATTITUDE: return 0;
+    // Gear position AND the down / up locks, as in the Community A-4E-C (Scooter.cpp ed_fm_get_param). Without
+    // DOWN_LOCK DCS reads 0 = "not locked down", the legs fold under load and the jet sinks through the ground.
+    case ED_FM_SUSPENSION_0_GEAR_POST_STATE: case ED_FM_SUSPENSION_0_DOWN_LOCK: case ED_FM_SUSPENSION_0_UP_LOCK:
+    case ED_FM_SUSPENSION_1_GEAR_POST_STATE: case ED_FM_SUSPENSION_1_DOWN_LOCK: case ED_FM_SUSPENSION_1_UP_LOCK:
+    case ED_FM_SUSPENSION_2_GEAR_POST_STATE: case ED_FM_SUSPENSION_2_DOWN_LOCK: case ED_FM_SUSPENSION_2_UP_LOCK:
+        return s.gear;
     case ED_FM_ANTI_SKID_ENABLE: return 1;
     case ED_FM_FUEL_INTERNAL_FUEL: case ED_FM_FUEL_TOTAL_FUEL: return s.fuel.total();
     case ED_FM_FUEL_LOW_SIGNAL: return s.fuel.total() < 1500 ? 1 : 0;
@@ -354,23 +430,36 @@ EFM_API double ed_fm_get_param(unsigned idx) {
 }
 
 // ------------------------------------------------------------------ lifecycle
+static void applyDamage();
+// Every spawn must start from a clean airframe. The DLL stays loaded between missions, and DCS does not call
+// ed_fm_repair on a respawn, so damage from an earlier flight (wing / fin / engine integrity), the last FCS
+// surface positions and the strut compressions carried over: test reports 1b-3 / 2-7 (2026-12-11), a hands-off
+// air start that rolled away on the 10th spawn of a DCS session and flew normally on a fresh start.
+static void resetSpawn() {
+    for (double& v : P.integrity) v = 1;
+    applyDamage();
+    P.fo = FcsOutput{}; P.ao = AeroOutput{};
+    for (double& c : P.susp_comp) c = 0;
+    P.wow = false; P.nz = 1; P.ny = 0; autostop_t = 0;
+}
 static void resetCommon() {
+    resetSpawn();
     P.aero.reset(); P.fcs.reset(); P.stick_p = P.stick_r = P.pedal = 0; P.axis_p = P.axis_r = P.axis_y = P.kbd_p = P.kbd_r = P.kbd_y = 0; P.disc_p = P.disc_r = P.disc_y = 0; P.trim_p = P.trim_r = P.trim_y = 0;
     P.autostart = false; P.apu_on = false; P.apu_rpm = 0;
 }
 EFM_API void ed_fm_cold_start() {
-    resetCommon(); P.gear_handle = true; P.gear = 1; P.thr[0] = P.thr[1] = 0;
+    trace.begin("cold"); resetCommon(); P.gear_handle = true; P.gear = 1; P.thr[0] = P.thr[1] = 0;
     P.eng[0].coldStart(); P.eng[1].coldStart(); P.canopy_open = true; P.canopy = 1;
 }
 EFM_API void ed_fm_hot_start() {
-    resetCommon(); P.gear_handle = true; P.gear = 1; P.thr[0] = P.thr[1] = 0;
+    trace.begin("hot"); resetCommon(); P.gear_handle = true; P.gear = 1; P.thr[0] = P.thr[1] = 0;
     P.eng[0].hotStart(data::n2_idle); P.eng[1].hotStart(data::n2_idle); P.canopy_open = false; P.canopy = 0;
 }
 EFM_API void ed_fm_hot_start_in_air() {
-    resetCommon(); P.gear_handle = false; P.gear = 0; P.thr[0] = P.thr[1] = 0.62;
+    trace.begin("air"); resetCommon(); P.gear_handle = false; P.gear = 0; P.thr[0] = P.thr[1] = 0.62;
     P.eng[0].hotStart(0.92); P.eng[1].hotStart(0.92); P.canopy_open = false; P.canopy = 0;
 }
-EFM_API void ed_fm_release() { resetCommon(); }
+EFM_API void ed_fm_release() { P = Plane(); resetCommon(); if (trace.f) { std::fclose(trace.f); trace.f = nullptr; } trace.begun = false; }
 EFM_API void ed_fm_configure(const char*) {}
 EFM_API double ed_fm_get_shake_amplitude() { return P.shake; }
 EFM_API bool ed_fm_enable_debug_info() { return false; }

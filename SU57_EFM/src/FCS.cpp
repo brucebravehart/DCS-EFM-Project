@@ -75,25 +75,33 @@ FcsOutput FCS::update(const FcsInput& in, double dt) {
     Vec3 Mreq = Vec3(I.x * wdot.x, I.y * wdot.y, I.z * wdot.z) + cross(w, Iw) - in.M_free;
 
     double arm = in.cg.x - nozzle_L.x, Tsum = std::max(in.thrust_L + in.thrust_R, 0.0);
-    bool tvc_ok = !direct && Tsum > 5000;
+    bool tvc_ok = !direct && Tsum > 5000 && in.tvc_enabled;
     auto safe = [](double v) { return std::fabs(v) < 1.0 ? (v < 0 ? -1.0 : 1.0) : v; };
 
     double dh, dhd, da, dr, tvc_p = 0, tvc_d = 0, tvc_y = 0;
     if (ground) {
         dh = sp * rad(18) + in.pitch_trim * rad(4); da = in.stick_roll * rad(20); dhd = 0.5 * da; dr = in.pedals * rad(25);
-        tvc_p = in.V > 50 ? -sp * rad(10) : 0;
+        // Nozzles follow the stick / pedals on the ground too (pre-flight control check), whenever TVC is on.
+        bool tvc_gnd = in.tvc_enabled && !direct;
+        tvc_p = tvc_gnd ? -sp * rad(10) : 0;
+        tvc_y = tvc_gnd ? (in.cp.N_dr < 0 ? -1.0 : 1.0) * in.pedals * rad(8) : 0;
     } else {
         // Pitch: stabilators first, residual to TVC.
-        dh = clamp(Mreq.y / safe(in.cp.M_dh), rad(-14), rad(19));
-        if (tvc_ok) tvc_p = clamp((Mreq.y - in.cp.M_dh * dh) / -(Tsum * arm), -tvc_max, tvc_max);
+        // Pitch: TVC takes a fixed share (tvc_share) of the demand, the stabilators the rest, TVC the residual
+        // the stabilators cannot reach. Without the share the nozzles never moved in normal flight.
+        double Mt = -(Tsum * arm);                                       // pitch / yaw moment per rad of nozzle
+        double tp0 = tvc_ok ? clamp(tvc_share * Mreq.y / Mt, -tvc_max, tvc_max) : 0;
+        dh = clamp((Mreq.y - Mt * tp0) / safe(in.cp.M_dh), rad(-14), rad(19));
+        if (tvc_ok) tvc_p = clamp((Mreq.y - in.cp.M_dh * dh) / Mt, -tvc_max, tvc_max);
         // Roll: flaperons + differential stabs, residual to differential TVC.
         double Leff = in.cp.L_da + 0.5 * in.cp.L_dhd;
         da = clamp(Mreq.x / safe(Leff), rad(-20), rad(20)); dhd = 0.5 * da;
         if (tvc_ok) tvc_d = clamp((Mreq.x - Leff * da) / (Tsum * 1.55), -rad(8), rad(8));
         // Yaw: fins, residual to TVC yaw.
         double fin_room = rad(25) - (o.airbrake ? rad(20) : 0);
-        dr = clamp((Mreq.z - in.cp.N_da * da) / safe(in.cp.N_dr), -fin_room, fin_room);
-        if (tvc_ok) tvc_y = clamp((Mreq.z - in.cp.N_dr * dr - in.cp.N_da * da) / -(Tsum * arm), -tvc_max, tvc_max);
+        double ty0 = tvc_ok ? clamp(tvc_share * (Mreq.z - in.cp.N_da * da) / Mt, -tvc_max, tvc_max) : 0;
+        dr = clamp((Mreq.z - in.cp.N_da * da - Mt * ty0) / safe(in.cp.N_dr), -fin_room, fin_room);
+        if (tvc_ok) tvc_y = clamp((Mreq.z - in.cp.N_dr * dr - in.cp.N_da * da) / Mt, -tvc_max, tvc_max);
     }
 
     // ---- Surface mixing + actuators ----

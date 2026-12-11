@@ -1,6 +1,6 @@
 -- Su-57 MFI pages (shared by left and right display; SIDE is "L" or "R").
--- Page 0: engines / fuel   Page 1: flight / FCS   Page 2: stores
-UNIT = 0.095                                        -- MFI half-height in metres (15" display)
+-- Page 0: engines / fuel   Page 1: flight / FCS   Page 2: stores   Page 3: EW (RWR + countermeasures)
+UNIT = 0.105                                        -- page half-height in metres (screen 0.225 m tall, layout.MFD_SCREEN)
 dofile(LockOn_Options.script_path .. "display_elements.lua")
 
 local F, FA, FR = "SU57_MFI_FONT", "SU57_AMBER_FONT", "SU57_RED_FONT"
@@ -9,12 +9,14 @@ local S = 0.07
 local PAGE = "MFI_" .. SIDE .. "_PAGE"
 local p = SIDE .. "_"                               -- element-name prefix (names must be unique)
 
-local root = group(p .. "root", PAGE, -0.1, 2.1)    -- blank when the page param is -1 (no power)
+local root = group(p .. "root", PAGE, -0.1, 4.1)    -- blank when the page param is -1 (no power)
 
 -- Page titles / soft-key labels along the bottom
-label(p .. "sk0", root, -0.6, -0.92, "ENG",  "CenterCenter", S * 0.8, F)
-label(p .. "sk1", root,  0.0, -0.92, "FLT",  "CenterCenter", S * 0.8, F)
-label(p .. "sk2", root,  0.6, -0.92, "STRS", "CenterCenter", S * 0.8, F)
+label(p .. "sk0", root, -0.80, -0.92, "ENG",  "CenterCenter", S * 0.8, F)
+label(p .. "sk1", root, -0.40, -0.92, "FLT",  "CenterCenter", S * 0.8, F)
+label(p .. "sk2", root,  0.00, -0.92, "STRS", "CenterCenter", S * 0.8, F)
+label(p .. "sk3", root,  0.40, -0.92, "EW",   "CenterCenter", S * 0.8, F)
+label(p .. "sk4", root,  0.80, -0.92, "NAV",  "CenterCenter", S * 0.8, F)
 
 ------------------------------------------------------------------ page 0: engines / fuel
 local eng = group(p .. "pg_eng", PAGE, -0.1, 0.1, root)
@@ -32,7 +34,7 @@ label(p .. "eng_st", eng, -0.85, 0.0, "STATE", "LeftCenter", S * 0.85, F)
 text(p .. "eng_sl", eng, -0.20, 0.0, "%1.0f", "FM_ENG_STATE_L", "RightCenter", S, F)
 text(p .. "eng_sr", eng,  0.50, 0.0, "%1.0f", "FM_ENG_STATE_R", "RightCenter", S, F)
 label(p .. "apu_l", eng, -0.85, -0.14, "APU %", "LeftCenter", S * 0.85, F)
-text(p .. "apu_v", eng, -0.20, -0.14, "%3.0f", "FM_APU_RPM", "RightCenter", S, F)
+text(p .. "apu_v", eng, -0.20, -0.14, "%3.0f", "APU_PCT", "RightCenter", S, F)   -- Systems/engine_apu.lua
 -- fuel tanks
 label(p .. "fuel_t", eng, -0.85, -0.32, "FUEL kg", "LeftCenter", S * 0.85, F)
 text(p .. "fuel_tot", eng, 0.50, -0.32, "%5.0f", "FM_FUEL", "RightCenter", S, F)
@@ -43,6 +45,8 @@ for i, t in ipairs(tanks) do
 	text(p .. "tk_v" .. i, eng, x, -0.60, "%4.0f", t[2], "CenterCenter", S * 0.8, F)
 end
 label(p .. "lowfuel", eng, 0.0, -0.76, "LOW FUEL", "CenterCenter", S, FA, "LAMP_LOW_FUEL", 0.5, 1.5)
+
+-- (The radio channel line that sat above the soft keys overlapped their labels; the up-front display shows it.)
 
 ------------------------------------------------------------------ page 1: flight / FCS
 local flt = group(p .. "pg_flt", PAGE, 0.9, 1.1, root)
@@ -68,6 +72,13 @@ label(p .. "gear_d", flt, 0.30, -0.10, "GEAR DOWN", "LeftCenter", S, F,  "GEAR_S
 label(p .. "gear_t", flt, 0.30, -0.10, "GEAR TRANS", "LeftCenter", S, FA, "GEAR_STATE", 0.5, 1.5)
 label(p .. "flap_l", flt, 0.30, -0.24, "FLAP", "LeftCenter", S * 0.85, F)
 text(p .. "flap_v", flt, 0.80, -0.24, "%3.1f", "FM_FLAP", "RightCenter", S, F)
+label(p .. "tvc_off", flt, 0.30, -0.38, "TVC OFF", "LeftCenter", S, FA, "FCS_TVC_OFF", 0.5, 1.5)
+-- trims (EFM FM_TRIM_P / R / Y, -1..1)
+for i, t in ipairs({ { "TRIM P", "FM_TRIM_P" }, { "TRIM R", "FM_TRIM_R" }, { "TRIM Y", "FM_TRIM_Y" } }) do
+	local y = -0.52 - (i - 1) * 0.13
+	label(p .. "trim_l" .. i, flt, 0.30, y, t[1], "LeftCenter", S * 0.85, F)
+	text(p .. "trim_v" .. i, flt, 0.80, y, "%+4.2f", t[2], "RightCenter", S, F)
+end
 
 ------------------------------------------------------------------ page 2: stores
 local sto = group(p .. "pg_sto", PAGE, 1.9, 2.1, root)
@@ -89,3 +100,67 @@ label(p .. "bay_m", sto, -0.40, -0.30, "MAIN BAY", "CenterCenter", S * 0.8, F)
 text(p .. "bay_mv", sto, -0.40, -0.42, "%3.1f", "FM_BAY_MAIN", "CenterCenter", S * 0.8, F)
 label(p .. "bay_s", sto,  0.40, -0.30, "SIDE BAYS", "CenterCenter", S * 0.8, F)
 text(p .. "bay_sv", sto,  0.40, -0.42, "%3.1f", "FM_BAY_SIDE", "CenterCenter", S * 0.8, F)
+
+------------------------------------------------------------------ page 3: EW (Systems/rwr.lua, weapon_system.lua)
+-- Threat ring centred on the aircraft, nose up. Strong emitters are drawn near the centre. Symbol letters:
+-- E early-warning radar, A aircraft, S surface (SAM / AAA), N ship. Amber diamond = lock, blinking red
+-- diamond + "M" = missile launch.
+local ew = group(p .. "pg_ew", PAGE, 2.9, 3.1, root)
+local CY = 0.05                                     -- ring centre (page units)
+label(p .. "ew_t", ew, 0.0, 0.88, "EW / RWR", "CenterCenter", S, F)
+circle(p .. "ew_ring_o", ew, 0.0, CY, 0.70, M, 0.004)
+circle(p .. "ew_ring_i", ew, 0.0, CY, 0.35, M, 0.003, 32)
+for k = 0, 11 do                                    -- 30 deg ticks
+	local a = math.rad(k * 30)
+	local r0 = (k % 3 == 0) and 0.62 or 0.66
+	lines(p .. "ew_tick" .. k, ew, { { r0 * math.sin(a), CY + r0 * math.cos(a) },
+	                                 { 0.70 * math.sin(a), CY + 0.70 * math.cos(a) } }, M, 0.004)
+end
+lines(p .. "ew_own", ew, { { 0.0, CY + 0.06 }, { 0.0, CY - 0.05 } }, M, 0.006)            -- own aircraft
+lines(p .. "ew_own_w", ew, { { -0.05, CY + 0.01 }, { 0.05, CY + 0.01 } }, M, 0.006)
+lines(p .. "ew_own_t", ew, { { -0.025, CY - 0.04 }, { 0.025, CY - 0.04 } }, M, 0.005)
+
+local TYPES = { [0] = "E", [1] = "A", [2] = "S", [3] = "N" }
+local DIAMOND = { { 0.0, 0.08 }, { 0.08, 0.0 }, { 0.0, -0.08 }, { -0.08, 0.0 }, { 0.0, 0.08 } }
+for i = 1, 8 do
+	local t = "RWR_T" .. i .. "_"
+	-- rwr.lua positions are in ring units (1 = outer ring); here the ring has radius 0.70 and centre CY
+	local holder = offset_group(p .. "ew_h" .. i, ew, 0.0, CY)
+	local g = moving_group(p .. "ew_g" .. i, holder, t .. "VIS", t .. "X", t .. "Y", 0.70)
+	for code, letter in pairs(TYPES) do
+		label(p .. "ew_s" .. i .. "_" .. code, g, 0.0, 0.0, letter, "CenterCenter", S * 0.9, F, t .. "TYPE", code - 0.1, code + 0.1)
+	end
+	local lk = lines(p .. "ew_lk" .. i, g, DIAMOND, "SU57_AMBER", 0.005)
+	lk.element_params = { t .. "SIG" }
+	lk.controllers = { { "parameter_in_range", 0, 1.5, 2.5 } }
+	local ln = lines(p .. "ew_ln" .. i, g, DIAMOND, "SU57_RED", 0.007)
+	ln.element_params = { t .. "LAUNCH" }
+	ln.controllers = { { "parameter_in_range", 0, 0.5, 1.5 } }
+	label(p .. "ew_m" .. i, g, 0.0, -0.13, "M", "CenterCenter", S * 0.8, FR, t .. "LAUNCH", 0.5, 1.5)
+end
+label(p .. "ew_lock", ew, -0.85, 0.74, "LOCK",   "LeftCenter", S, FA, "RWR_LOCK", 0.5, 1.5)
+label(p .. "ew_lnch", ew,  0.85, 0.74, "LAUNCH", "RightCenter", S, FR, "RWR_LAUNCH", 0.5, 1.5)
+-- countermeasures: mode and remaining chaff / flares
+label(p .. "cm_off",  ew, -0.85, -0.74, "CM OFF",  "LeftCenter", S * 0.85, F,  "CM_MODE", -0.1, 0.1)
+label(p .. "cm_man",  ew, -0.85, -0.74, "CM MAN",  "LeftCenter", S * 0.85, F,  "CM_MODE", 0.9, 1.1)
+label(p .. "cm_auto", ew, -0.85, -0.74, "CM AUTO", "LeftCenter", S * 0.85, FA, "CM_MODE", 1.9, 2.1)
+label(p .. "cm_ch_l", ew, 0.20, -0.74, "CH", "LeftCenter", S * 0.85, F)
+text(p .. "cm_ch_v",  ew, 0.50, -0.74, "%3.0f", "CM_CHAFF", "RightCenter", S * 0.85, F)
+label(p .. "cm_fl_l", ew, 0.58, -0.74, "FL", "LeftCenter", S * 0.85, F)
+text(p .. "cm_fl_v",  ew, 0.88, -0.74, "%3.0f", "CM_FLARE", "RightCenter", S * 0.85, F)
+
+------------------------------------------------------------------ page 4: NAV (Systems/nav.lua)
+local nav = group(p .. "pg_nav", PAGE, 3.9, 4.1, root)
+label(p .. "nav_t", nav, 0.0, 0.88, "NAVIGATION", "CenterCenter", S, F)
+label(p .. "nav_none", nav, 0.0, 0.40, "NO ROUTE", "CenterCenter", S, FA, "NAV_VALID", -0.5, 0.5)
+local nrows = {
+	{ "STEERPOINT", "NAV_WP", "%2.0f" }, { "OF", "NAV_COUNT", "%2.0f" }, { "BEARING", "NAV_BRG", "%03.0f" },
+	{ "RANGE km", "NAV_RANGE_KM", "%5.1f" }, { "TIME min", "NAV_ETE_MIN", "%5.1f" }, { "TURN deg", "NAV_REL", "%+4.0f" },
+}
+local navv = group(p .. "nav_v", "NAV_VALID", 0.5, 1.5, nav)
+for i, r in ipairs(nrows) do
+	local y = 0.62 - (i - 1) * 0.16
+	label(p .. "nav_l" .. i, navv, -0.80, y, r[1], "LeftCenter", S * 0.85, F)
+	text(p .. "nav_v" .. i, navv, 0.70, y, r[3], r[2], "RightCenter", S, F)
+end
+label(p .. "nav_h", nav, 0.0, -0.62, "STEER: TCHK KNOB / BINDINGS", "CenterCenter", S * 0.7, F)

@@ -45,6 +45,8 @@ SU57 = {
 	HumanCockpitPath = current_mod_path .. '/Cockpit/',
 
 	Shape = SHAPE,
+	-- Engine sounds: Sounds/Sounders/Aircraft/Planes/SU57.lua (tools/sounds/make_sounds.py), as the A-4E-C's sounderName
+	sounderName = "Aircraft/Planes/SU57",
 	shape_table_data = {
 		-- own shape name: without "name" the entry is registered as the file name ("su-27"), which the
 		-- stock Su-27 already declares
@@ -131,7 +133,10 @@ SU57 = {
 		-- pilot_name (and with seat 17 / canopy 41) db_scan asserted
 		-- (db_units.lua:34).
 		[1] = { pilot_name = "pilot_j11a", ejection_seat_name = 0, drop_canopy_name = 0, pos = { 6.6, 1.15, 0 },
-		        pilot_body_arg = 50, canopy_arg = 38, can_be_playable = true, role = "pilot", role_display_name = _("Pilot") },
+		        pilot_body_arg = 50, canopy_arg = 38, can_be_playable = true, role = "pilot", role_display_name = _("Pilot"),
+		        -- G tolerance (anti-g suit). 5 as in the Community A-4E-C and the stock JF-17; without it DCS
+		        -- uses its default, an unsuited pilot.
+		        g_suit = 5.0 },
 	},
 
 	fires_pos = {
@@ -154,10 +159,51 @@ SU57 = {
 		[2] = { dir = { 0, -1,  1 }, pos = { -4.5, -0.30,  0.60 } },
 	},
 
-	-- AI sensors: stock stand-ins until N036 / 101KS are modelled (report section 8).
+	-- AI sensors: stock stand-ins until N036 / 101KS are modelled (report section 8). RWR = "Abstract RWR" also
+	-- feeds DCS's avSimpleRWR device (Cockpit/Scripts/Systems/rwr.lua), as in the Community A-4E-C.
 	Sensors = { RADAR = "N-011M", IRST = "OLS-27", RWR = "Abstract RWR" },
 	Countermeasures = { ECM = { "Sorbciya" } },
 	HumanRadio = { frequency = 124.0, editable = true, minFrequency = 100.000, maxFrequency = 400.000, modulation = MODULATION_AM },
+	-- Mission-editor radio presets (Radio tab), read by Systems/radio_ctrl.lua through get_aircraft_mission_data("Radio"),
+	-- as in the Community A-4E-C. Channel 1 = the HumanRadio frequency.
+	panelRadio = {
+		[1] = {
+			name = _("R-862 V/UHF"),
+			range = { { min = 100.0, max = 399.975 } },
+			channels = {
+				[1] = { name = _("Channel 1"), default = 124.0, modulation = _("AM"), connect = true },
+				[2] = { name = _("Channel 2"), default = 251.0, modulation = _("AM") },
+				[3] = { name = _("Channel 3"), default = 252.0, modulation = _("AM") },
+				[4] = { name = _("Channel 4"), default = 253.0, modulation = _("AM") },
+				[5] = { name = _("Channel 5"), default = 254.0, modulation = _("AM") },
+				[6] = { name = _("Channel 6"), default = 255.0, modulation = _("AM") },
+				[7] = { name = _("Channel 7"), default = 256.0, modulation = _("AM") },
+				[8] = { name = _("Channel 8"), default = 257.0, modulation = _("AM") },
+				[9] = { name = _("Channel 9"), default = 258.0, modulation = _("AM") },
+				[10] = { name = _("Channel 10"), default = 259.0, modulation = _("AM") },
+				[11] = { name = _("Channel 11"), default = 260.0, modulation = _("AM") },
+				[12] = { name = _("Channel 12"), default = 261.0, modulation = _("AM") },
+				[13] = { name = _("Channel 13"), default = 262.0, modulation = _("AM") },
+				[14] = { name = _("Channel 14"), default = 263.0, modulation = _("AM") },
+				[15] = { name = _("Channel 15"), default = 264.0, modulation = _("AM") },
+				[16] = { name = _("Channel 16"), default = 265.0, modulation = _("AM") },
+				[17] = { name = _("Channel 17"), default = 266.0, modulation = _("AM") },
+				[18] = { name = _("Channel 18"), default = 267.0, modulation = _("AM") },
+				[19] = { name = _("Channel 19"), default = 268.0, modulation = _("AM") },
+				[20] = { name = _("Channel 20"), default = 269.0, modulation = _("AM") },
+			},
+		},
+	},
+	-- Mission-editor options (Additional Properties), read in the cockpit Lua with get_aircraft_property().
+	AddPropAircraft = {
+		{ id = "CM_AUTO", control = "checkbox", label = _("Countermeasures program AUTO at start"), defValue = false,
+		  playerOnly = true },
+		{ id = "PANEL_LIGHTS", control = "checkbox", label = _("Cockpit panel lighting on at start"), defValue = false,
+		  playerOnly = true },
+		{ id = "RADIO_CHANNEL", control = "comboList", label = _("Radio channel at start"), defValue = 1, wCtrl = 150,
+		  playerOnly = true,
+		  values = { { id = 1, dispName = "1" }, { id = 2, dispName = "2" }, { id = 3, dispName = "3" }, { id = 4, dispName = "4" }, { id = 5, dispName = "5" }, { id = 6, dispName = "6" }, { id = 7, dispName = "7" }, { id = 8, dispName = "8" }, { id = 9, dispName = "9" }, { id = 10, dispName = "10" }, { id = 11, dispName = "11" }, { id = 12, dispName = "12" }, { id = 13, dispName = "13" }, { id = 14, dispName = "14" }, { id = 15, dispName = "15" }, { id = 16, dispName = "16" }, { id = 17, dispName = "17" }, { id = 18, dispName = "18" }, { id = 19, dispName = "19" }, { id = 20, dispName = "20" } } },
+	},
 
 	Guns = {
 		gun_mount("GSh_30_1", { count = 150 }, {
@@ -174,21 +220,22 @@ SU57 = {
 		st(1,  -2.80, -0.25, -6.10, AA_WING_OUT),  -- left wing outer
 		st(2,  -1.90, -0.30, -4.60, WING_MID),     -- left wing mid
 		st(3,  -0.90, -0.40, -3.20, WING_IN),      -- left wing inner
-		st(4,   2.60, -0.25, -1.75, SIDE_BAY),     -- left side bay (LERX root)
-		st(5,   0.60, -0.95, -0.45, MAIN_BAY),     -- main bay front left
-		st(6,  -2.20, -0.95, -0.45, MAIN_BAY),     -- main bay rear left
-		st(7,  -2.20, -0.95,  0.45, MAIN_BAY),     -- main bay rear right
-		st(8,   0.60, -0.95,  0.45, MAIN_BAY),     -- main bay front right
-		st(9,   2.60, -0.25,  1.75, SIDE_BAY),     -- right side bay
+		st(4,  -0.05, -0.08, -2.37, SIDE_BAY),     -- left side bay (wing-root fairing)
+		st(5,  -0.15,  0.05, -0.30, MAIN_BAY),     -- main bay front left
+		st(6,  -4.25,  0.05, -0.30, MAIN_BAY),     -- main bay rear left
+		st(7,  -4.25,  0.05,  0.30, MAIN_BAY),     -- main bay rear right
+		st(8,  -0.15,  0.05,  0.30, MAIN_BAY),     -- main bay front right
+		st(9,  -0.05, -0.08,  2.37, SIDE_BAY),     -- right side bay
 		st(10, -0.90, -0.40,  3.20, WING_IN),
 		st(11, -1.90, -0.30,  4.60, WING_MID),
 		st(12, -2.80, -0.25,  6.10, AA_WING_OUT),
 	},
 
+	-- Only tasks that have a payload in UnitPayloads/Su-57.lua (all air-to-air). SEAD / CAS / strike come back
+	-- with air-to-ground payloads (roadmap W-2). Missions saved with a Su-57 group on those tasks stop loading
+	-- that task; acceptable while the mod is 0.x (CHANGELOG).
 	Tasks = {
 		aircraft_task(CAP), aircraft_task(Escort), aircraft_task(FighterSweep), aircraft_task(Intercept),
-		aircraft_task(SEAD), aircraft_task(CAS), aircraft_task(GroundAttack), aircraft_task(PinpointStrike),
-		aircraft_task(AntishipStrike),
 	},
 	DefaultTask = aircraft_task(CAP),
 
@@ -266,6 +313,23 @@ SU57 = {
 	-- lights_data lets DCS drive the same model args for AI and other players' aircraft. Slot order as in
 	-- the stock aircraft / Community A-4E-C: 1 strobes, 2 taxi+landing, 3 nav, 4 formation, 5 tips,
 	-- 6 refuel, 7 anti-collision. The args match the fake lights in Shapes/Su-57.edm.
+	-- Model args sent to other players in multiplayer (roadmap ME-7; the A-4E-C keeps this under ~32 entries).
+	-- Written by the EFM (EFM.cpp) or Systems/lights.lua. Light args are also covered by lights_data, so they are
+	-- the first to drop when a new arg (drag chute) needs a slot. AB args 28/29 are left out: no mesh uses them.
+	net_animation = {
+		0, 3, 5,            -- gear struts (nose, right, left)
+		2,                  -- nose-wheel steering
+		11, 12, 13, 14,     -- flaperons / ailerons
+		15, 16, 17, 18,     -- stabilators, rudders
+		21,                 -- airbrake
+		22,                 -- refuelling probe
+		26, 27,             -- weapon bay doors (left/right)
+		38,                 -- canopy
+		89, 90,             -- nozzle area (left/right)
+		91, 92, 93, 94,     -- TVC nozzle pitch / yaw
+		190, 191, 192, 193, 194, 195, 200, 208,   -- lights
+	},
+
 	lights_data = {
 		typename = "collection",
 		lights = {

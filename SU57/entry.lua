@@ -28,6 +28,7 @@ mount_vfs_texture_path (current_mod_path .. "/Liveries/Su-57/default")
 mount_vfs_model_path   (current_mod_path .. "/Cockpit/Shape")
 mount_vfs_texture_path (current_mod_path .. "/Cockpit/Textures")
 mount_vfs_texture_path (current_mod_path .. "/Textures")              -- gear and light textures (tools/exterior)
+mount_vfs_sound_path   (current_mod_path .. "/Sounds")                -- engine and switch sounds (tools/sounds)
 
 -- Custom weapons (Weapons/SU57_Weapons.lua) are NOT loaded: they use DCS missile schemes without the
 -- scheme sub-tables (seeker, autopilot, ...), which made DCS's db_scan fail at startup

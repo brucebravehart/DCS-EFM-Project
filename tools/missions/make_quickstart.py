@@ -57,6 +57,7 @@ class Mission:
         self.title, self.brief, self.task = title, brief, task
         self.start_time, self.month = start_time, month
         self.blue, self.red = [], []
+        self.blue_veh, self.red_veh = [], []
         self.gid = self.uid = 0
 
     def _ids(self):
@@ -90,7 +91,7 @@ class Mission:
         (self.red if side == "red" else self.blue).append(g)
 
     def player(self, start, payload=LOAD_BAYS, fuel=7000, x=None, y=None, alt=None, hdg=0.0, speed_kmh=0.0,
-               route=None):
+               route=None, props=None, radio=None, skill="Player"):
         """start: 'cold' | 'hot' | 'runway' | 'air'."""
         if start in ("cold", "hot"):
             x, y, hdg, alt, v = PARK["x"], PARK["y"], PARK["heading"], KRYMSK_ELEV, 0.0
@@ -105,8 +106,10 @@ class Mission:
         else:
             v, extra = speed_kmh / 3.6, {}
             p0 = self.point(x, y, alt, v)
-        u = self.unit("Su-57", "Su-57 Player", x, y, alt, hdg, v, "Player", payload, fuel, "default",
-                      dict(extra, callsign=101))
+        if props: extra = dict(extra, AddPropAircraft=props)                       # SU57.lua AddPropAircraft ids
+        if radio: extra = dict(extra, Radio={1: {"channels": radio, "modulations": {k: 0 for k in radio}}})
+        u = self.unit("Su-57", "Su-57 Player" if skill == "Player" else "Su-57 AI", x, y, alt, hdg, v, skill,
+                      payload, fuel, "default", dict(extra, callsign=101))
         pts = [p0] + (route or [self.point(x + 40000 * math.cos(hdg), y + 40000 * math.sin(hdg),
                                            max(alt or 0, 3000), 250.0)])
         self.group("red", "Su-57", self.task, [u], pts)
@@ -125,14 +128,41 @@ class Mission:
         p1 = self.point(x + 60000 * math.cos(hdg), y + 60000 * math.sin(hdg), alt, v)
         self.group("blue", name, "CAP", units, [p0, p1], freq=251)
 
+    def air(self, side, name, typ, task, x, y, alt, hdg, speed_kmh, payload=None, fuel=5000, skill="High",
+            tasks=None, leg_m=80000):
+        """One AI aircraft flying a straight leg (tanker, drone, ...)."""
+        v = speed_kmh / 3.6
+        u = self.unit(typ, name, x, y, alt, hdg, v, skill, payload or {}, fuel,
+                      extra={"callsign": {1: 1, 2: 1, 3: 1, "name": name}})
+        p0 = self.point(x, y, alt, v, tasks=tasks)
+        p1 = self.point(x + leg_m * math.cos(hdg), y + leg_m * math.sin(hdg), alt, v)
+        self.group(side, name, task, [u], [p0, p1], freq=251)
+
+    def ground(self, side, name, units, x, y, hdg=0.0):
+        """Static-ish ground group: units = [(type, dx, dy)], all 'Excellent', weapons free."""
+        us = []
+        for typ, dx, dy in units:
+            self.uid += 1
+            us.append({"type": typ, "name": f"{name}-{len(us) + 1}", "unitId": self.uid, "x": x + dx, "y": y + dy,
+                       "heading": hdg, "skill": "Excellent", "playerCanDrive": False, "transportable": {"randomTransportable": False}})
+        g = {"groupId": self._ids(), "name": name, "task": "Ground Nothing", "x": x, "y": y, "units": us,
+             "visible": False, "hidden": False, "start_time": 0, "tasks": {}, "uncontrollable": False,
+             "route": {"points": [{"x": x, "y": y, "alt": 0, "alt_type": "BARO", "type": "Turning Point",
+                                   "action": "Off Road", "speed": 0, "ETA": 0, "ETA_locked": True,
+                                   "speed_locked": True, "formation_template": "",
+                                   "task": {"id": "ComboTask", "params": {"tasks": {}}}}]}}
+        (self.red_veh if side == "red" else self.blue_veh).append(g)
+
     # ------------------------------------------------------------ files
     def files(self, centre):
         dict_ = {"DictKey_descriptionText_1": self.brief, "DictKey_descriptionRedTask_2": self.brief,
                  "DictKey_descriptionBlueTask_3": "", "DictKey_descriptionNeutralsTask_4": "",
                  "DictKey_sortie_5": self.title}
-        side = lambda name, cid, cname, groups, bull: {
-            "name": name, "bullseye": {"x": bull[0], "y": bull[1]}, "nav_points": {},
-            "country": [dict({"id": cid, "name": cname}, **({"plane": {"group": groups}} if groups else {}))]}
+        def side(name, cid, cname, groups, bull, veh=()):
+            c = {"id": cid, "name": cname}
+            if groups: c["plane"] = {"group": groups}
+            if veh: c["vehicle"] = {"group": list(veh)}
+            return {"name": name, "bullseye": {"x": bull[0], "y": bull[1]}, "nav_points": {}, "country": [c]}
         nobody = {"neutrals": 0, "blue": 0, "red": 0}
         m = {
             "theatre": "Caucasus", "version": 23, "currentKey": 10, "maxDictId": 5,
@@ -141,8 +171,8 @@ class Mission:
             "descriptionRedTask": "DictKey_descriptionRedTask_2", "descriptionBlueTask": "DictKey_descriptionBlueTask_3",
             "descriptionNeutralsTask": "DictKey_descriptionNeutralsTask_4",
             "coalitions": {"blue": COUNTRIES_BLUE, "red": COUNTRIES_RED, "neutrals": COUNTRIES_NEUTRAL},
-            "coalition": {"red": side("red", RUSSIA, "Russia", self.red, RWY04_MID),
-                          "blue": side("blue", USA, "USA", self.blue, (-25000, 215000)),
+            "coalition": {"red": side("red", RUSSIA, "Russia", self.red, RWY04_MID, self.red_veh),
+                          "blue": side("blue", USA, "USA", self.blue, (-25000, 215000), self.blue_veh),
                           "neutrals": {"name": "neutrals", "bullseye": {"x": 0, "y": 0}, "nav_points": {},
                                        "country": {}}},
             "map": {"centerX": centre[0], "centerY": centre[1], "zoom": 100000},
@@ -199,6 +229,21 @@ class Mission:
             for name, text in self.files(centre).items():
                 z.writestr(name, text.encode("utf-8"))
         print("wrote", os.path.relpath(path, ROOT))
+        SAVED.append((self.title.replace("Su-57 ", "", 1), fname))
+
+# DCS does not scan Missions/QuickStart for .miz files: the Instant Action menu lists only what
+# Missions/QuickStart/quickstart.lua names (same layout as the stock F-14 and Community A-4E-C).
+SAVED = []
+
+def write_index():
+    lines = ["-- Instant Action menu for the Su-57. Generated by tools/missions/make_quickstart.py.", "planes = {"]
+    for name, fname in SAVED:
+        lines += ["    {", '        name = _("%s"),' % name, '        file = "%s",' % fname, "    },"]
+    lines.append("}")
+    path = os.path.join(OUT, "quickstart.lua")
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(lines) + "\n")
+    print("wrote", os.path.relpath(path, ROOT))
 
 # ---------------------------------------------------------------- the missions
 def build():
@@ -249,6 +294,77 @@ def build():
               {1: AIM120C, 3: AIM9M, 4: AIM120C, 5: AIM120C, 7: AIM120C, 8: AIM120C, 9: AIM9M, 11: AIM120C},
               skill="Excellent")
     m.save("Su-57 Caucasus BVR vs 2x F-15C.miz", (10000, 215000))
+
+    build_tests()
+    write_index()
+
+
+# ---------------------------------------------------------------- test missions (docs/TEST_CHECKLIST.md)
+def build_tests():
+    """Prepared missions for the DCS test rounds (roadmap ME-3). Listed in Instant Action with a 'Test -' prefix."""
+    kr = RWY04_MID
+    # Round 1a: every mission-editor option on a non-default value, at dusk (panel lighting), engines running.
+    m = Mission("Su-57 Test - Options Preset",
+                "TEST (round 1a). Engines running on the ramp at dusk. The mission sets every Su-57 option to a "
+                "non-default value:\n- countermeasures program AUTO\n- panel lighting ON\n- radio channel 5, "
+                "which the mission sets to 255.500 MHz\n\nCheck: the up-front display shows KAN 05 255.500, the "
+                "panel legends glow, the MFI EW page shows the AUTO program.", "CAP", start_time=21 * 3600 + 1800)
+    radio = {i: f for i, f in enumerate([124.0, 251.0, 252.0, 253.0, 255.5, 256.0, 257.0, 258.0, 259.0, 260.0,
+                                         261.0, 262.0, 263.0, 264.0, 265.0, 266.0, 267.0, 268.0, 269.0, 270.0], 1)}
+    m.player("hot", props={"CM_AUTO": True, "PANEL_LIGHTS": True, "RADIO_CHANNEL": 5}, radio=radio)
+    m.save("Su-57 Test Options Preset.miz", kr)
+
+    # Round 1b: tanker. IL-78M (drogue) at 6000 m / 500 km/h heading east; player 60 m behind, 10 m low.
+    hdg, tx, ty, alt = math.radians(90), -30000.0, 260000.0, 6000.0
+    m = Mission("Su-57 Test - Tanker",
+                "TEST (round 1b). You are 60 m behind an IL-78M tanker at 6000 m, 500 km/h, probe side. "
+                "Use the radio menu (\\) to ask the tanker for fuel, extend the probe if the tanker asks, and "
+                "move into contact.\n\nCheck: the tanker accepts contact and FUEL on the up-front display rises.",
+                "CAP")
+    tanker = {1: {"number": 1, "auto": True, "id": "Tanker", "enabled": True, "params": {}}}
+    m.air("red", "Tanker", "IL-78M", "Refueling", tx, ty, alt, hdg, 500, fuel=90000, skill="High", tasks=tanker,
+          leg_m=200000)
+    m.player("air", payload=LOAD_CLEAN, fuel=2500, x=tx - 60 * math.cos(hdg), y=ty - 60 * math.sin(hdg),
+             alt=alt - 10, hdg=hdg, speed_kmh=500)
+    m.save("Su-57 Test Tanker.miz", (tx, ty))
+
+    # Round 1b: SAM lane. SA-6 battery 35 km ahead plus an SA-8, player at 6000 m heading at them.
+    sx, sy = -20000.0, 255000.0
+    m = Mission("Su-57 Test - SAM Lane",
+                "TEST (round 1b). An SA-6 battery and an SA-8 are 35 km ahead (north). Fly towards them.\n\n"
+                "Check: the RWR on the MFI EW page shows the threats on the correct side (turn left: they should "
+                "move right); when they launch, countermeasures dispense in AUTO.", "CAP")
+    m.ground("blue", "SA-6", [("Kub 1S91 str", 0, 0), ("Kub 2P25 ln", 150, 0), ("Kub 2P25 ln", -150, 0),
+                              ("Kub 2P25 ln", 0, 150)], sx, sy)
+    m.ground("blue", "SA-8", [("Osa 9A33 ln", 0, 0)], sx + 3000, sy - 4000)
+    m.player("air", payload=LOAD_BAYS, fuel=6000, x=sx - 35000, y=sy, alt=6000, hdg=0.0, speed_kmh=850,
+             props={"CM_AUTO": True})
+    m.save("Su-57 Test SAM Lane.miz", (sx - 17000, sy))
+
+    # Round 1b: bay release. A slow drone 15 km ahead, same altitude.
+    m = Mission("Su-57 Test - Bay Release",
+                "TEST (round 1b). An MQ-1 drone is 15 km ahead at 4000 m, flying away slowly. Lock it and fire an "
+                "R-77 from the bays.\n\nCheck: the bay doors open, the missile leaves, the doors close again "
+                "(external view F2 shows it best).", "CAP")
+    m.air("blue", "Drone", "MQ-1A Predator", "Reconnaissance", -5000, 215000, 4000, 0.0, 200, fuel=300,
+          skill="Average")
+    m.player("air", payload=LOAD_BAYS, fuel=6000, x=-20000, y=215000, alt=4000, hdg=0.0, speed_kmh=800)
+    m.save("Su-57 Test Bay Release.miz", (-12000, 215000))
+
+    # Round 1b: AI Su-57 against an AI F-15C, the player watches from a hot jet on the ramp (F2 / F6 views).
+    m = Mission("Su-57 Test - AI vs AI",
+                "TEST (round 1b). An AI Su-57 fights an AI F-15C over the sea west of Anapa. You sit on the "
+                "Krymsk ramp: press F2 / F6 to watch (F10 map to find them).\n\nCheck: the AI Su-57 detects "
+                "and engages, opens its bays to fire, and dcs.log has no Su-57 errors.", "CAP")
+    engage = {1: {"enabled": True, "auto": True, "key": "CAP", "id": "EngageTargets", "number": 1,
+                  "params": {"targetTypes": {1: "Air"}, "priority": 0}}}
+    ai = m.unit("Su-57", "Su-57 AI", -20000, 215000, 7000, 0.0, 250, "High", LOAD_BAYS, 6000, "default",
+                {"callsign": 102})
+    m.group("red", "Su-57 AI", "CAP", [ai], [Mission.point(-20000, 215000, 7000, 250, tasks=engage),
+                                             Mission.point(40000, 215000, 7000, 250)])
+    m.bandits("Eagle", 1, 30000, 215000, 7000, math.pi, 900, {1: AIM120C, 3: AIM9M, 9: AIM9M, 11: AIM120C})
+    m.player("hot")
+    m.save("Su-57 Test AI vs AI.miz", (5000, 215000))
 
 if __name__ == "__main__":
     build()

@@ -22,6 +22,10 @@ device_commands = {
 	CMMode = counter(), CMDispense = counter(), WeaponRelease = counter(), ChaffOnce = counter(), FlareOnce = counter(),
 	-- displays
 	MFILPage = counter(), MFIRPage = counter(), HUDBright = counter(), HUDMode = counter(),
+	ShowControls = counter(),   -- controls indicator on / off (ControlsIndicator/)
 	-- warnings
 	MasterCaution = counter(), WarnTest = counter(),
+	-- radio presets (Systems/radio_ctrl.lua); appended so earlier IDs stay the same
+	RadioChanUp = counter(), RadioChanDown = counter(), RadioChanKnob = counter(),
+	NavNext = counter(), NavPrev = counter(), NavKnob = counter(),
 }

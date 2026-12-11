@@ -1,6 +1,7 @@
--- 34 clickables, connectors PNT_100 .. PNT_161 (needs the Su-57 cockpit model to be clickable).
+-- 36 clickables, connectors PNT_100 .. PNT_161 (needs the Su-57 cockpit model to be clickable).
 dofile(LockOn_Options.script_path .. "devices.lua")
 dofile(LockOn_Options.script_path .. "command_defs.lua")
+dofile(LockOn_Options.script_path .. "sounds.lua")   -- switch sound IDs (sounds_init.lua maps them to sdefs)
 _ = _ or function(s) return s end   -- the cockpit Lua state has no translation function
 
 class_type = class_type or { NULL = 0, BTN = 1, TUMB = 2, SNGBTN = 3, LEV = 4, MOVABLE_LEV = 5 }
@@ -10,21 +11,22 @@ clickable_mode_initial_status = cursor_mode.CUMODE_CLICKABLE
 local function sw2(hint, dev, cmd, arg)       -- two-position toggle switch
 	return { class = { class_type.TUMB, class_type.TUMB }, hint = hint, device = dev,
 	         action = { cmd, cmd }, arg = { arg, arg }, arg_value = { 1, -1 }, arg_lim = { { 0, 1 }, { 0, 1 } },
-	         updatable = true, use_OBB = true }
+	         updatable = true, use_OBB = true, sound = { { SND_TOGGLE, SND_TOGGLE } } }
 end
 local function sw3(hint, dev, cmd, arg)       -- three-position switch: 0 / 0.5 / 1
 	return { class = { class_type.TUMB, class_type.TUMB }, hint = hint, device = dev,
 	         action = { cmd, cmd }, arg = { arg, arg }, arg_value = { 0.5, -0.5 }, arg_lim = { { 0, 1 }, { 0, 1 } },
-	         updatable = true, use_OBB = true }
+	         updatable = true, use_OBB = true, sound = { { SND_TOGGLE, SND_TOGGLE } } }
 end
 local function btn(hint, dev, cmd, arg)       -- momentary push button
 	return { class = { class_type.BTN }, hint = hint, device = dev, action = { cmd },
 	         stop_action = { cmd }, arg = { arg }, arg_value = { 1 }, arg_lim = { { 0, 1 } }, use_release_message = { true },
-	         updatable = true, use_OBB = true }
+	         updatable = true, use_OBB = true, sound = { { SND_PUSH }, { SND_RELEASE } } }
 end
 local function knob(hint, dev, cmd, arg)      -- continuous knob 0..1
 	return { class = { class_type.LEV }, hint = hint, device = dev, action = { cmd },
-	         arg = { arg }, arg_value = { 0.05 }, arg_lim = { { 0, 1 } }, updatable = true, use_OBB = true }
+	         arg = { arg }, arg_value = { 0.05 }, arg_lim = { { 0, 1 } }, updatable = true, use_OBB = true,
+	         sound = { { SND_KNOB } } }
 end
 
 local D, C = devices, device_commands
@@ -47,6 +49,7 @@ elements["PNT_116"] = btn(_("FCS reset"),             D.FCS_PANEL, C.FCSReset, 1
 elements["PNT_117"] = sw2(_("TVC enable"),            D.FCS_PANEL, C.TVCEnable, 117)
 -- Gear / canopy (4)
 elements["PNT_120"] = sw2(_("Landing gear lever"),    D.GEAR, C.GearLever, 120)
+elements["PNT_120"].sound = { { SND_LEVER, SND_LEVER } }      -- heavier lever clunk
 elements["PNT_121"] = sw2(_("Parking brake"),         D.GEAR, C.ParkingBrake, 121)
 elements["PNT_122"] = sw2(_("Canopy open / close"),   D.GEAR, C.CanopySw, 122)
 elements["PNT_123"] = sw2(_("Emergency gear extension"), D.GEAR, C.EmergGear, 123)
@@ -68,6 +71,12 @@ elements["PNT_145"] = btn(_("MFI left page"),         D.MFI_L, C.MFILPage, 145)
 elements["PNT_146"] = btn(_("MFI right page"),        D.MFI_R, C.MFIRPage, 146)
 elements["PNT_147"] = knob(_("HUD brightness"),       D.HUD, C.HUDBright, 147)
 elements["PNT_148"] = btn(_("HUD declutter"),         D.HUD, C.HUDMode, 148)
+-- Radio channel selector, 20 detents of 0.05 (like the A-4E-C preset knob): arg 0 = channel 1, 0.95 = channel 20
+elements["PNT_149"] = knob(_("Radio channel"),         D.RADIO_CTRL, C.RadioChanKnob, 149)
+elements["PNT_149"].arg_lim = { { 0, 0.95 } }
+-- Steerpoint selector (Systems/nav.lua): 0.05 per waypoint, waypoint 1 = departure point
+elements["PNT_150"] = knob(_("Steerpoint"),            D.NAV, C.NavKnob, 150)
+elements["PNT_150"].arg_lim = { { 0, 0.95 } }
 -- Warnings (2)
 elements["PNT_160"] = btn(_("Master caution reset"),  D.WARNING, C.MasterCaution, 160)
 elements["PNT_161"] = btn(_("Warning lamp test"),     D.WARNING, C.WarnTest, 161)

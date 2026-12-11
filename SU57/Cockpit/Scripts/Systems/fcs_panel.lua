@@ -46,7 +46,8 @@ function update()
 	if paddle and mode == NORM then mode = OVR end
 	if not ac_power() and getp("FM_WOW") < 0.5 and getp("FM_IAS") > 100 then mode = DIRECT end
 	setp("FCS_MODE", mode)
-	setp("FCS_TVC_ENABLE", tvc and 1 or 0)   -- not read by SU57_EFM.dll yet (TVC is always available)
+	setp("FCS_TVC_ENABLE", tvc and 1 or 0)   -- for displays
+	setp("FCS_TVC_OFF", tvc and 0 or 1)      -- read by SU57_EFM.dll (inverted: unset = TVC on)
 	setp("LAMP_FCS_NORM", mode == NORM and 1 or 0)
 	setp("LAMP_FCS_OVR",  mode == OVR and 1 or 0)
 	setp("LAMP_FCS_DIR",  mode == DIRECT and 1 or 0)
