@@ -1,4 +1,4 @@
--- 36 clickables, connectors PNT_100 .. PNT_161 (needs the Su-57 cockpit model to be clickable).
+-- 69 clickables, connectors PNT_100 .. PNT_185 (needs the Su-57 cockpit model to be clickable).
 dofile(LockOn_Options.script_path .. "devices.lua")
 dofile(LockOn_Options.script_path .. "command_defs.lua")
 dofile(LockOn_Options.script_path .. "sounds.lua")   -- switch sound IDs (sounds_init.lua maps them to sdefs)
@@ -80,3 +80,48 @@ elements["PNT_150"].arg_lim = { { 0, 0.95 } }
 -- Warnings (2)
 elements["PNT_160"] = btn(_("Master caution reset"),  D.WARNING, C.MasterCaution, 160)
 elements["PNT_161"] = btn(_("Warning lamp test"),     D.WARNING, C.WarnTest, 161)
+-- Fuel, fire, probe (5)
+elements["PNT_103"] = sw2(_("Fuel dump"), D.ENGINE_APU, C.FuelDump, 103)
+elements["PNT_104"] = sw2(_("Fuel crossfeed"), D.ENGINE_APU, C.Crossfeed, 104)
+elements["PNT_112"] = sw2(_("Fire handle L - fuel off and extinguisher"), D.ENGINE_APU, C.FireHandleL, 112)
+elements["PNT_113"] = sw2(_("Fire handle R - fuel off and extinguisher"), D.ENGINE_APU, C.FireHandleR, 113)
+elements["PNT_131"] = sw2(_("Refuelling probe"), D.ENGINE_APU, C.Probe, 131)
+-- Flood light (1)
+elements["PNT_130"] = knob(_("Flood light"), D.LIGHTS, C.FloodLight, 130)
+-- EW panel (4)
+elements["PNT_141"] = btn(_("ECM jammer on / off"), D.WEAPON_SYSTEM, C.ECM, 141)
+elements["PNT_142"] = sw2(_("RWR power"), D.RWR, C.RWRPower, 142)
+elements["PNT_143"] = knob(_("RWR tone volume"), D.RWR, C.RWRVolume, 143)
+elements["PNT_144"] = btn(_("Countermeasure program select"), D.WEAPON_SYSTEM, C.CMProgram, 144)
+-- Autopilot, drag chute, bingo, stopwatch (7)
+elements["PNT_151"] = btn(_("Autopilot attitude hold"), D.FLIGHT_AIDS, C.APAtt, 151)
+elements["PNT_152"] = btn(_("Autopilot altitude hold"), D.FLIGHT_AIDS, C.APAlt, 152)
+elements["PNT_153"] = btn(_("Autopilot return to level"), D.FLIGHT_AIDS, C.APLevel, 153)
+elements["PNT_154"] = btn(_("Autopilot disengage"), D.FLIGHT_AIDS, C.APOff, 154)
+elements["PNT_155"] = btn(_("Drag chute release / jettison"), D.FLIGHT_AIDS, C.DragChute, 155)
+elements["PNT_156"] = knob(_("Bingo fuel"), D.FLIGHT_AIDS, C.BingoKnob, 156)
+elements["PNT_156"].arg_lim = { { 0, 0.9 } }
+elements["PNT_157"] = btn(_("Stopwatch start / stop / reset"), D.NAV, C.Stopwatch, 157)
+-- MFI direct page keys, value (page + 1) / 10, page order as MFI_pages.lua KEYS (16)
+elements["PNT_170"] = btn(_("MFI left: radar page"), D.MFI_L, C.MFILSelect, 170)
+elements["PNT_171"] = btn(_("MFI left: tactical page"), D.MFI_L, C.MFILSelect, 171)
+elements["PNT_172"] = btn(_("MFI left: engines page"), D.MFI_L, C.MFILSelect, 172)
+elements["PNT_173"] = btn(_("MFI left: flight page"), D.MFI_L, C.MFILSelect, 173)
+elements["PNT_174"] = btn(_("MFI left: stores page"), D.MFI_L, C.MFILSelect, 174)
+elements["PNT_175"] = btn(_("MFI left: EW page"), D.MFI_L, C.MFILSelect, 175)
+elements["PNT_176"] = btn(_("MFI left: navigation page"), D.MFI_L, C.MFILSelect, 176)
+elements["PNT_177"] = btn(_("MFI left: cautions page"), D.MFI_L, C.MFILSelect, 177)
+elements["PNT_178"] = btn(_("MFI right: radar page"), D.MFI_R, C.MFIRSelect, 178)
+elements["PNT_179"] = btn(_("MFI right: tactical page"), D.MFI_R, C.MFIRSelect, 179)
+elements["PNT_180"] = btn(_("MFI right: engines page"), D.MFI_R, C.MFIRSelect, 180)
+elements["PNT_181"] = btn(_("MFI right: flight page"), D.MFI_R, C.MFIRSelect, 181)
+elements["PNT_182"] = btn(_("MFI right: stores page"), D.MFI_R, C.MFIRSelect, 182)
+elements["PNT_183"] = btn(_("MFI right: EW page"), D.MFI_R, C.MFIRSelect, 183)
+elements["PNT_184"] = btn(_("MFI right: navigation page"), D.MFI_R, C.MFIRSelect, 184)
+elements["PNT_185"] = btn(_("MFI right: cautions page"), D.MFI_R, C.MFIRSelect, 185)
+for i, pg in ipairs({ 7, 6, 0, 1, 2, 3, 4, 5 }) do
+	for _, base in ipairs({ 169, 177 }) do
+		local el = elements["PNT_" .. (base + i)]
+		el.arg_value = { (pg + 1) / 10 }; el.arg_lim = { { 0, 0.8 } }
+	end
+end

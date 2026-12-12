@@ -16,5 +16,11 @@ label("ufcp_rad",  root, -1.80,  0.20, "Р-862   АМ   ПРМ", "LeftCenter", S
 label("ufcp_fuel_l", root, -1.80, -0.22, "ТОПЛ", "LeftCenter", S * 0.85, F)
 text("ufcp_fuel",  root, -0.55, -0.22, "%5.0f КГ", "FM_FUEL", "LeftCenter", S * 0.85, F)
 label("ufcp_nav",  root, -1.80, -0.64, "НАВ ТЧК", "LeftCenter", S * 0.85, F)
+-- clock (Systems/nav.lua); the stopwatch replaces nothing, it sits under the clock while in use
+text("ufcp_clk_h", root, 1.40, 0.20, "%02.0f:", "CLOCK_H", "RightCenter", S * 0.85, F)
+text("ufcp_clk_m", root, 1.40, 0.20, "%02.0f", "CLOCK_M", "LeftCenter", S * 0.85, F)
+local sw = group("ufcp_sw", "SW_VIS", 0.5, 1.5, root)
+text("ufcp_sw_m", sw, 1.40, -0.22, "%02.0f:", "SW_M", "RightCenter", S * 0.85, F)
+text("ufcp_sw_s", sw, 1.40, -0.22, "%02.0f", "SW_S", "LeftCenter", S * 0.85, F)
 text("ufcp_wp",   root, -0.45, -0.64, "%02.0f", "NAV_WP", "LeftCenter", S * 0.85, F)
 text("ufcp_rng",  root,  0.15, -0.64, "%5.1f КМ", "NAV_RANGE_KM", "LeftCenter", S * 0.85, F)

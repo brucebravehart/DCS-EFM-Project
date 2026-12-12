@@ -92,7 +92,8 @@ def paint_surface(key):
         if kind in ("sw2", "sw3"):     # ON / OFF ticks
             d.text((x - 0.004 * PPM, y - r - fl.size - 2), "ВКЛ", font=font(0.0045 * PPM), fill=LEGEND)
         if label:
-            centred(d, (x, y + r + 4), label, fl, LEGEND)
+            # below the throw of a toggle lever, which would hide its own legend in the aft (off) position
+            centred(d, (x, y + r + 4 + (0.006 * PPM if kind in ("sw2", "sw3") else 0)), label, fl, LEGEND)
         if arg in L.GUARDED:            # red/black stripes around guarded controls
             for k in range(-3, 3):       # red/black stripes above the guarded switch
                 d.line((x + k * 14, y - r * 1.9, x + k * 14 + 7, y - r * 1.9), fill=(200, 30, 30), width=8)
@@ -109,15 +110,8 @@ def paint_surface(key):
     if key == "lcon":       # oxygen: small round flow indicator + lever
         x, y = px(0.06, 0.045); r = 0.018 * PPM
         d.ellipse((x - r, y - r, x + r, y + r), fill=(15, 15, 15), outline=(140, 140, 140), width=4)
-        d.text((x + r + 20, y - 20), "О2  100%", font=font(0.006 * PPM), fill=LEGEND)
-    if key == "rcon":       # radio channel window and labels
-        x0, y0 = px(0.03, 0.12); x1, y1 = px(0.16, 0.08)
-        d.rectangle((x0, y0, x1, y1), fill=(8, 10, 8), outline=(120, 130, 130), width=4)
-        d.text((x0 + 20, y0 + 6), "124.000", font=font(0.009 * PPM), fill=(120, 220, 90))
-        for s_, txt in ((0.05, "ГРОМК"), (0.14, "КАНАЛ")):
-            x, y = px(s_, 0.04); r = 0.014 * PPM
-            d.ellipse((x - r, y - r, x + r, y + r), outline=(20, 30, 32), width=3)
-            centred(d, (x, y + r + 4), txt, fl, LEGEND)
+        centred(d, (x, y + r + 4), "О2", fl, LEGEND)
+    if key == "rcon":       # surround of the console display
         x0, y0 = px(L.RC_DISPLAY["s"] - L.RC_DISPLAY["w"] / 2 - 0.018, L.RC_DISPLAY["t"] + L.RC_DISPLAY["h"] / 2 + 0.018)
         x1, y1 = px(L.RC_DISPLAY["s"] + L.RC_DISPLAY["w"] / 2 + 0.018, L.RC_DISPLAY["t"] - L.RC_DISPLAY["h"] / 2 - 0.018)
         d.rectangle((x0, y0, x1, y1), fill=(12, 12, 14))
@@ -148,6 +142,18 @@ def paint_surface(key):
                            fill=LEGEND, width=3)
     img = grain(img, 5)
     save(img, S["tex"], (pot(W), pot(H)))
+    panel_normals(S["tex"])
+
+
+def panel_normals(name, strength=2.2):
+    """Tangent-space normal map of a painted plate (roadmap CP-5): paint brightness read as height (bevels, sunk
+    screws, engraved legends), low relief, OpenGL convention (+Y up) as the exterior normal maps."""
+    import numpy as np
+    h = np.asarray(Image.open(os.path.join(TEX, name + ".png")).convert("L").filter(ImageFilter.GaussianBlur(1.2)), np.float32) / 255
+    h = np.clip(h, 0.10, 0.62)                          # near-white legends must not stand out as ridges
+    gy, gx = np.gradient(h * strength)
+    n = np.stack([-gx, gy, np.ones_like(h)], -1); n /= np.linalg.norm(n, axis=-1, keepdims=True)
+    Image.fromarray(((n * 0.5 + 0.5) * 255).astype(np.uint8)).save(os.path.join(TEX, name + "_nrm.png"))
 
 # ---------------------------------------------------------------- tiles
 def wall_tile():

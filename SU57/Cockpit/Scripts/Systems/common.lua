@@ -46,3 +46,16 @@ function aircraft_property(id)
 	if ok then return v end
 	return nil
 end
+
+-- Player option from the Su-57 page of Options > Special (SU57/Options, roadmap PK-6), or default when unset.
+function plugin_option(name, default)
+	if get_plugin_option_value == nil then return default end
+	local ok, v = pcall(get_plugin_option_value, "Su-57", name, "local")
+	if ok and v ~= nil then return v end
+	return default
+end
+
+-- On-screen message (top right, as DCS's own failure messages), if the API is there.
+function user_message(text, seconds)
+	if print_message_to_user then pcall(print_message_to_user, text, seconds or 8) end
+end

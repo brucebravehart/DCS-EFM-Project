@@ -33,5 +33,39 @@ check("first steerpoint skips departure", N.first(4), 2)
 check("first with a 1-point route", N.first(1), 1)
 check("ete 60 km at 250 m/s", N.ete_min(60000, 250), 4.0)
 check("ete when stopped", N.ete_min(60000, 0), 0)
+# ILS (AV-6): Batumi RWY 13 localizer / glideslope from Mods/terrains/Caucasus/Beacons.lua
+loc = L.table_from({"x": -356584.8, "y": 10.0, "z": 618472.4, "dir": -54.415, "freq": 110.3})
+gs = L.table_from({"x": -355396.8, "y": 10.0, "z": 616600.5, "dir": -54.415, "freq": 110.3})
+import math
+def along(dist, side=0.0):          # point on the approach, dist m from the localizer, side m to the right of course
+    a = math.radians(-54.415); r = math.radians(-54.415 - 90)
+    return -356584.8 + dist * math.cos(a) + side * math.cos(r), 618472.4 + dist * math.sin(a) + side * math.sin(r)
+n, e = along(12000)
+r_gs = math.hypot(n - gs["x"], e - gs["z"])
+d, g, rng, course = N.ils(n, 10 + r_gs * math.tan(math.radians(3)), e, 125.6, loc, gs)
+check("ILS on course: localizer deviation", d, 0, 1e-3)
+check("ILS on glide path: glideslope deviation", g, 0, 1e-3)
+check("ILS course", course, 125.585, 1e-3)
+n, e = along(12000, 300)                                     # right of course -> fly left
+d, g, rng, course = N.ils(n, 800, e, 125.6, loc, gs)
+check("ILS right of course: fly left (negative)", min(0, d), d)
+check("ILS 300 m right at 12 km: deviation", d, -math.degrees(math.atan(300 / 12000)), 0.01)
+check("ILS too high: glideslope above (positive)", max(0, g), g)
+check("ILS behind / wrong heading: no signal", 1 if N.ils(n, 500, e, 305.6, loc, gs) is None else 0, 1)
+b, bg = N.ils_select(n, 500, e, 125.6, L.table_from([loc]), L.table_from([gs]))
+check("ILS select finds the localizer and its glideslope", 1 if (b is not None and bg is not None) else 0, 1)
+# Map projection (AV-14): heading-up, ring 0.8 = range
+x, y, inside, d = N.map_xy(0, 0, 10000, 0, 0, 20000, 0.8)
+check("map: point 10 km ahead, heading north -> straight up", y, 0.4, 1e-9)
+x, y, inside, d = N.map_xy(0, 0, 10000, 0, 90, 20000, 0.8)
+check("map: point due north, heading east -> to the left", x, -0.4, 1e-9)
+check("map: 30 km at 20 km range is outside", 1 if not N.map_xy(0, 0, 30000, 0, 0, 20000, 0.8)[2] else 0, 1)
+rows = N.route_card(L.eval("{ { x = 0, y = 0, alt = 20, speed = 0 }, { x = 0, y = 30000, alt = 5000, speed = 250 }, { x = 30000, y = 30000 } }"))
+row = lambda i: [rows[i][c] for c in range(1, 7)]
+for name, got, want in (("departure", row(1), ["1", "-", "-", "20", "-", "-"]),
+                        ("leg east 30 km at 900 km/h", row(2), ["2", "090", "30", "5000", "900", "02:00"]),
+                        ("leg north, no alt / speed", row(3), ["3", "000", "30", "-", "-", "-"])):
+    fails += got != want
+    print(f"{'ok  ' if got == want else 'FAIL'}  route card, {name}: {got}")
 print("nav test:", "PASS" if not fails else f"FAIL ({fails})")
 sys.exit(1 if fails else 0)

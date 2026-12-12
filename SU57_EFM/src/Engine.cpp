@@ -10,13 +10,19 @@ void Engine::update(double dt, double throttle, double mach, double alt_m, doubl
     if (!fuel_ok && (state_ == RUNNING || state_ == LIGHTING)) state_ = FLAMEOUT;
 
     double n2_target = 0, rate_up = 0.08, rate_dn = 0.10;
+    // Windmilling (roadmap EN-6): ram air keeps a dead core turning. The windmill speed grows with Mach and
+    // (weakly) with air density: ~26 % N2 at M0.8 at sea level, ~20 % at M0.8 / 10 km. Estimates.
+    double sigma = std::exp(-alt_m / 9000.0);
+    windmill_ = clamp(0.32 * mach * std::pow(sigma, 0.25), 0, 0.35);
     switch (state_) {
     case OFF: case FLAMEOUT:
-        // Windmilling: ram air keeps the core turning in flight.
-        n2_target = clamp(mach * 0.25, 0, 0.30); rate_dn = 0.04; break;
-    case CRANKING:   // air turbine starter from the APU spins core to light-off speed
-        if (!starter_air) { state_ = OFF; break; }
-        n2_target = 0.26; rate_up = 0.025;
+        n2_target = windmill_; rate_dn = 0.04; rate_up = 0.03; break;
+    case CRANKING:
+        // Air turbine starter (APU or cross-bleed from the other engine) spins the core to light-off speed.
+        // Without starter air a windmill start works when ram air alone turns the core past light-off speed
+        // (fast and low); otherwise the start is abandoned.
+        if (!starter_air && windmill_ < n2_start_light) { state_ = n2_ > 0.02 ? FLAMEOUT : OFF; break; }
+        n2_target = starter_air ? std::max(0.26, windmill_) : windmill_; rate_up = 0.025;
         if (n2_ >= n2_start_light) state_ = LIGHTING;
         break;
     case LIGHTING:   // combustion established, accelerate to ground idle

@@ -4,6 +4,7 @@
 -- fully open, and the doors close 2 s later. Wing stores launch at once and add drag via WPN_STORES_CD.
 -- Station numbers match SU57.lua: 1-3 left wing, 4 left side bay, 5-8 main bays, 9 right side bay, 10-12 right wing.
 dofile(LockOn_Options.script_path .. "Systems/common.lua")
+dofile(LockOn_Options.script_path .. "Systems/ballistics.lua")
 
 local dev = GetSelf()
 local DT = 0.05
@@ -18,7 +19,7 @@ local MODE_AA, MODE_AG, MODE_GUN = 0, 1, 2
 local KIND = {
 	-- stock stand-ins currently on the pylons (SU57.lua, SU57_STOCK)
 	["{B4C01D60-A8A3-4237-BD72-CA7655BC0FE9}"] = MODE_AA, ["{FBC29BFE-3D24-4C64-B81D-941239D12249}"] = MODE_AA,
-	["{X-31P}"] = MODE_AG, ["{X-31A}"] = MODE_AG, ["{X-29L}"] = MODE_AG,
+	["{37DCC01E-9E02-432F-B61D-10C166CA2798}"] = MODE_AG, ["{3C612111-C7AD-476E-8A8E-2485812F4E5C}"] = MODE_AG,
 	-- custom Su-57 weapons (Weapons/SU57_Weapons.lua, not loaded yet)
 	["{SU57_R77M}"] = MODE_AA, ["{SU57_R74M2}"] = MODE_AA, ["{SU57_R37M}"] = MODE_AA,
 	["{SU57_KH58USHK}"] = MODE_AG, ["{SU57_KH59MK2}"] = MODE_AG, ["{SU57_KH69}"] = MODE_AG, ["{SU57_KAB500S}"] = MODE_AG,
@@ -29,6 +30,18 @@ local CD_STORE = 0.0012
 -- these are plausible estimates. CM mode switch (arg 139): 0 OFF, 1 MAN (dispense button runs PROG_MAN),
 -- 2 AUTO (as MAN, plus PROG_AUTO runs by itself when the RWR reports a missile launch).
 local PROG_MAN  = { { 0.0, 1, 2 }, { 0.3, 1, 2 } }
+-- Player-set manual program (Options > Special > Su-57, roadmap EW-6): salvos, interval, chaff / flare mix.
+do
+	local n = math.max(1, math.min(8, math.floor(tonumber(plugin_option("cmSalvos", 2)) or 2)))
+	local dt = ({ 0.25, 0.5, 1.0 })[tonumber(plugin_option("cmInterval", 1)) or 1] or 0.25
+	local mix = ({ { 1, 1 }, { 2, 1 }, { 1, 2 }, { 0, 2 }, { 2, 0 } })[tonumber(plugin_option("cmMix", 3)) or 3] or { 1, 2 }
+	PROG_MAN = {}
+	for i = 1, n do PROG_MAN[i] = { (i - 1) * dt, mix[1], mix[2] } end
+end
+-- Manual programs the PROG button steps through (roadmap EW-5): 1 = the one above, then fixed mixes.
+local PROGS = { PROG_MAN, { { 0.0, 2, 0 }, { 0.3, 2, 0 }, { 0.6, 2, 0 } }, { { 0.0, 0, 2 }, { 0.3, 0, 2 }, { 0.6, 0, 2 } },
+                { { 0.0, 1, 1 }, { 0.5, 1, 1 }, { 1.0, 1, 1 }, { 1.5, 1, 1 } } }
+local prog_n = 1
 local PROG_AUTO = { { 0.0, 2, 1 }, { 0.25, 2, 1 }, { 0.5, 2, 1 }, { 0.75, 2, 1 } }   -- radar threat: chaff-heavy
 local AUTO_REPEAT = 2.0          -- s between AUTO programs while the launch warning lasts
 
@@ -39,9 +52,19 @@ local pending = nil            -- { station = n, bay = "MAIN"/"SIDE" } waiting f
 local close_timer = { MAIN = 0, SIDE = 0 }
 local cm_side = 0
 
-for _, c in ipairs({ "MasterArm", "WeaponMode", "StationStep", "Jettison", "CMMode", "CMDispense",
+for _, c in ipairs({ "CMProgram", "JettisonSel", "ECM", "MasterArm", "WeaponMode", "StationStep", "Jettison", "CMMode", "CMDispense",
                      "WeaponRelease", "ChaffOnce", "FlareOnce" }) do
 	dev:listen_command(device_commands[c])
+end
+
+-- Gun rounds (roadmap W-9): the simple weapon system reports no gun count, so count the trigger time at the GSh-30-1's
+-- 1500 rounds a minute from the full 150 (SU57.lua Guns); rearming restores it. LAlt+Space (84 / 85) counts too.
+local GUN_FULL, GUN_RATE = 150, 1500 / 60
+local gun_rounds, gun_on = GUN_FULL, false
+dev:listen_command(84); dev:listen_command(85)
+try(dev, "listen_event", "WeaponRearmComplete"); try(dev, "listen_event", "UnlimitedWeaponStationRestore")
+function CockpitEvent(event)
+	if event == "WeaponRearmComplete" or event == "UnlimitedWeaponStationRestore" then gun_rounds = GUN_FULL end
 end
 
 local function info(n)                     -- n = 1-based station
@@ -66,6 +89,10 @@ end
 -- A-4E-C (WS_IR_MISSILE_* for its AIM-9, WS_GUN_PIPER_* with set_target_range): angles in radians, published
 -- for the HUD in HUD units (1 = 130 mrad, HUD_page.lua UNIT).
 local R77, R73 = "{B4C01D60-A8A3-4237-BD72-CA7655BC0FE9}", "{FBC29BFE-3D24-4C64-B81D-941239D12249}"
+local FAB500, FAB250 = "{37DCC01E-9E02-432F-B61D-10C166CA2798}", "{3C612111-C7AD-476E-8A8E-2485812F4E5C}"
+local BOMB = { [FAB500] = BALL.BOMBS.FAB500, [FAB250] = BALL.BOMBS.FAB250 }
+-- store code for the HUD weapon block (HUD_WPN_TYPE; 3 = gun) and the MFI stores page (WPN_ST<n>_TYPE)
+local CODE = { [R77] = 1, [R73] = 2, [FAB500] = 5, [FAB250] = 6 }
 local GUN_RANGE = 500                          -- m, gun sight range
 local GUN_FALLBACK_Y = -0.27                   -- fixed pipper (35 mrad below the waterline) if DCS gives no pipper
 local HUD_RAD = 1000 / 130                     -- radians -> HUD units
@@ -85,10 +112,11 @@ end
 local function hud_weapons()
 	local cl = selected > 0 and clsid(selected) or ""
 	local typ = 0
-	if mode == MODE_GUN then typ = 3 elseif cl == R77 then typ = 1 elseif cl == R73 then typ = 2
-	elseif KIND[cl] == MODE_AG then typ = 4 end
+	if mode == MODE_GUN then typ = 3 elseif CODE[cl] then typ = CODE[cl] elseif KIND[cl] == MODE_AG then typ = 4 end
 	local total = 0
 	if cl ~= "" then for n = 1, N_ST do if clsid(n) == cl then total = total + count(n) end end end
+	if typ == 3 then total = math.floor(gun_rounds + 0.5) end
+	setp("GUN_ROUNDS", math.floor(gun_rounds + 0.5))
 	setp("HUD_WPN_TYPE", typ); setp("HUD_WPN_COUNT", total); setp("HUD_WPN_ARM", master_arm and 1 or 0)
 
 	-- R-73: the seeker runs while the station is selected (A-4E-C check_sidewinder); lock from the weapon system
@@ -113,8 +141,46 @@ local function hud_weapons()
 	setp("HUD_GUN_X", clampu(gx * HUD_RAD)); setp("HUD_GUN_Y", clampu(gy * HUD_RAD))
 end
 
+-- CCIP (roadmap HUD-8): where a bomb lands if the release button is pressed now. For a bay station the doors need
+-- BAY_TIME to open first, so the release point is moved on by the time still needed. No wind, no ejector push.
+--   HUD_CCIP_VIS, _X, _Y (HUD units), _OFF (1 = outside the HUD, held at the edge), _KM (ground distance), _S (fall time)
+local BAY_TIME = { MAIN = 0.9, SIDE = 0.6 }       -- EFM.cpp bay door rates
+local sensor = get_base_data and get_base_data() or nil
+local Terrain
+pcall(function() Terrain = require("terrain") end)
+local ccip_t = 0
+
+local function ccip()
+	local b = selected > 0 and BOMB[clsid(selected)]
+	if not (b and sensor and master_arm and mode == MODE_AG and getp("FM_WOW") < 0.5) then setp("HUD_CCIP_VIS", 0); return end
+	ccip_t = ccip_t - DT
+	if ccip_t > 0 then return end
+	ccip_t = 0.1
+	local x, y, z = sensor.getSelfCoordinates()
+	local vx, vy, vz = sensor.getSelfVelocity()
+	local flat = y - getp("FM_AGL")               -- without terrain data: level ground at the height below us
+	local function ground(gx, gz)
+		if Terrain then
+			local ok, h = pcall(Terrain.GetHeight, gx, gz)
+			if ok and h then return h end
+		end
+		return flat
+	end
+	local bay = BAY[selected]
+	local wait = bay and (1 - getp("FM_BAY_" .. bay)) * BAY_TIME[bay] or 0
+	local ix, iy, iz, tof = BALL.impact(b, x + vx * wait, y + vy * wait, z + vz * wait, vx, vy, vz, ground)
+	if not ix then setp("HUD_CCIP_VIS", 0); return end
+	local az, el = BALL.to_body(ix - x, iy - y, iz - z, getp("FM_HEADING"), getp("FM_PITCH"), getp("FM_ROLL"))
+	local px, py = az * HUD_RAD, el * HUD_RAD
+	local cx, cy = math.max(-0.75, math.min(0.75, px)), math.max(-0.78, math.min(0.6, py))
+	setp("HUD_CCIP_X", cx); setp("HUD_CCIP_Y", cy); setp("HUD_CCIP_OFF", (cx ~= px or cy ~= py) and 1 or 0)
+	setp("HUD_CCIP_KM", math.sqrt((ix - x) ^ 2 + (iz - z) ^ 2) / 1000); setp("HUD_CCIP_S", tof + wait)
+	setp("HUD_CCIP_VIS", 1)
+end
+
 local function launch(n)
 	try(dev, "launch_station", n - 1)
+	setp("SND_RELEASE", getp("SND_RELEASE") + 1)          -- separation thump (Systems/mech_sounds.lua)
 	if count(n) <= 0 then step_station() end
 end
 
@@ -127,8 +193,19 @@ local function gun_trigger(down)
 	elseif not down and gun_firing then dispatch_action(nil, GUN_FIRE_OFF); gun_firing = false end
 end
 
+-- Ground interlock (roadmap W-3): with weight on wheels the armament circuits stay safe, as in the real jet,
+-- whatever the master arm switch says. The HUD shows "SAFE GND" (HUD_WPN_GND).
+local function armed() return master_arm and getp("FM_WOW") < 0.5 end
+
+-- ECM (roadmap EW-7): the jet's jammer (SU57.lua Countermeasures ECM) via the device ECM API.
+local ecm = false
+local function set_ecm(v)
+	ecm = v and dc_power()
+	try(dev, "set_ECM_status", ecm)
+end
+
 local function release()
-	if not master_arm then return end
+	if not armed() then return end
 	if mode == MODE_GUN then gun_trigger(true) return end
 	if selected == 0 or count(selected) == 0 then step_station() end
 	if selected == 0 then return end
@@ -139,6 +216,21 @@ local function release()
 	else
 		launch(selected)
 	end
+end
+
+-- Selective jettison (roadmap W-4): drops the selected store unarmed, airborne only, whatever the master arm says.
+-- A store in a bay waits for its doors like a normal release.
+local function jettison_now(n)
+	try(dev, "emergency_jettison", n - 1)
+	setp("SND_RELEASE", getp("SND_RELEASE") + 1)
+	if count(n) <= 0 then step_station() end
+end
+local function jettison_selected()
+	if getp("FM_WOW") > 0.5 or selected == 0 or count(selected) == 0 or mode == MODE_GUN then return end
+	local bay = BAY[selected]
+	if not bay then jettison_now(selected) return end
+	pending = { station = selected, bay = bay, jettison = true }
+	setp("WPN_BAY_" .. bay .. "_CMD", 1)
 end
 
 local function dispense(n_chaff, n_flare)
@@ -179,7 +271,9 @@ end
 
 function SetCommand(command, value)
 	local C = device_commands
-	if command == C.MasterArm then master_arm = on(value); set_arg(135, master_arm and 1 or 0)
+	if command == 84 then gun_on = true elseif command == 85 then gun_on = false
+	elseif command == C.CMProgram then set_arg(144, on(value) and 1 or 0); if on(value) then prog_n = prog_n % #PROGS + 1 end
+	elseif command == C.MasterArm then master_arm = on(value); set_arg(135, master_arm and 1 or 0)
 		if not master_arm then gun_trigger(false) end
 	elseif command == C.WeaponMode then
 		mode = math.max(0, math.min(2, math.floor(value * 2 + 0.5))); set_arg(136, mode / 2); step_station()
@@ -188,28 +282,36 @@ function SetCommand(command, value)
 	elseif command == C.WeaponRelease then if on(value) then release() else gun_trigger(false) end
 	elseif command == C.Jettison then
 		set_arg(138, on(value) and 1 or 0)
-		if on(value) then for _, n in ipairs(WING) do try(dev, "emergency_jettison", n - 1) end end
+		if on(value) and getp("FM_WOW") < 0.5 then for _, n in ipairs(WING) do try(dev, "emergency_jettison", n - 1) end end
+	elseif command == C.JettisonSel then if on(value) then jettison_selected() end
+	elseif command == C.ECM then set_arg(141, on(value) and 1 or 0); if on(value) then set_ecm(not ecm) end
 	elseif command == C.CMMode then cm_mode = math.floor(value * 2 + 0.5); set_arg(139, cm_mode / 2)
-	elseif command == C.CMDispense then set_arg(140, on(value) and 1 or 0); if on(value) and cm_mode > 0 then start_program(PROG_MAN) end
+	elseif command == C.CMDispense then set_arg(140, on(value) and 1 or 0); if on(value) and cm_mode > 0 then start_program(PROGS[prog_n]) end
 	elseif command == C.ChaffOnce then dispense(1, 0)      -- single-shot keys work in any mode
 	elseif command == C.FlareOnce then dispense(0, 1)
 	end
 end
 
 function update()
+	if gun_firing and not armed() then gun_trigger(false) end
+	if gun_firing or gun_on then gun_rounds = math.max(0, gun_rounds - GUN_RATE * DT) end
+	if ecm and not dc_power() then set_ecm(false) end
+	if ecm then local s = try(dev, "get_ECM_status"); if s == false then ecm = false end end
+	setp("ECM_ON", ecm and 1 or 0)
+	setp("HUD_WPN_GND", (master_arm and getp("FM_WOW") > 0.5) and 1 or 0)
 	-- countermeasures
 	run_program()
 	auto_wait = math.max(0, auto_wait - DT)
 	if cm_mode == 2 and getp("RWR_LAUNCH_RAW") > 0.5 and auto_wait <= 0 and #program == 0 then
 		start_program(PROG_AUTO); auto_wait = AUTO_REPEAT
 	end
-	setp("CM_MODE", cm_mode)
+	setp("CM_MODE", cm_mode); setp("CM_PROG", prog_n)
 	setp("CM_CHAFF", try(dev, "get_chaff_count") or 0)
 	setp("CM_FLARE", try(dev, "get_flare_count") or 0)
 	-- bay sequencing
 	if pending then
 		if getp("FM_BAY_" .. pending.bay) >= 0.99 then
-			launch(pending.station)
+			if pending.jettison then jettison_now(pending.station) else launch(pending.station) end
 			close_timer[pending.bay] = 2.0
 			pending = nil
 		end
@@ -225,10 +327,15 @@ function update()
 	for _, n in ipairs(WING) do if count(n) > 0 then cd = cd + CD_STORE end end
 	setp("WPN_STORES_CD", cd)
 	-- data for MFI stores page / HUD
-	for n = 1, N_ST do setp("WPN_ST" .. n .. "_COUNT", count(n)) end
+	for n = 1, N_ST do
+		local c = count(n)
+		setp("WPN_ST" .. n .. "_COUNT", c)
+		setp("WPN_ST" .. n .. "_TYPE", c > 0 and (CODE[clsid(n)] or 4) or 0)      -- 0 empty, 4 other store
+	end
 	setp("WPN_SELECTED", selected)
 	setp("WPN_MODE", mode)
 	hud_weapons()
+	ccip()
 	setp("LAMP_MASTER_ARM", master_arm and 1 or 0)
 end
 

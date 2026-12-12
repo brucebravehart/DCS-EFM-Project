@@ -29,3 +29,28 @@ Hands-off DIRECT, clean          30 s: bank at 1 s   -0.0  max bank    0.0  end 
 Hands-off DIRECT, 10 deg kick    30 s: bank at 1 s   11.5  max bank   11.6  end bank    5.4 deg  max roll rate    9.7 deg/s
 Hands-off OVERRIDE, 10 deg kick  30 s: bank at 1 s   11.7  max bank   13.3  end bank   13.3 deg  max roll rate    9.7 deg/s
 Respawn after wing + fin damage, hands-off 30 s: max bank 0.0 deg
+
+== Autopilot ==
+AP altitude hold M0.8 6 km, 60 s: max altitude error 0.8 m  mode 2
+AP stick input disengages: mode 0
+AP return to level from 120 deg bank: end bank 0.0 deg  end pitch 1.3 deg  then altitude error 0.6 m  mode 2
+
+== Damage and failures ==
+Left stabilator shot off, full pull 800 km/h: nz 9.6  max roll rate 0.2 deg/s
+Failure ENG_L, 6 s: thrust L -676 N  R 58327 N
+Windmill both engines out, 6 km M0.8, 40 s: N2 18 %  hydraulics 0.35
+Windmill air start 1.5 km M0.85 (no APU, no cross-bleed): left engine state 3 (3 = running)  N2 79 %
+Drag chute at 250 km/h: speed lost in 2 s 3.6 m/s (no chute 2.4 m/s)  state 1
+Drag chute at 400 km/h: state 2 (2 = torn off)
+
+== Axes and systems ==
+Axes: pitch 0.40  roll -0.30  yaw 0.20
+Split rudder axes, right pedal down: yaw 1.00
+Toe brake left: L 1.00  R 0.00
+Fire L, handle at 5 s: burning before 1 after 0  thrust L -798 N  R 59780 N  hydraulics 0.74
+Fire L ignored, 45 s: thrust L -1004 N
+Fuel dump 20 s from 4000 kg: 3500 kg left
+Fuel dump closes itself: 2500 kg left
+Gear jam: lever 0.00  emergency 1.00
+Both hydraulic systems failed: rate 0.00
+Probe: accepts fuel stowed 0  out 1

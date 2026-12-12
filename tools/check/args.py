@@ -24,7 +24,8 @@ def main():
 
     pnts = dict(re.findall(r'elements\["PNT_(\d+)"\]\s*=\s*\w+\([^,]+,\s*D\.\w+,\s*C\.(\w+)', click))
     from cockpit import layout
-    lay = set(layout.SWITCHES) | set(layout.MFD_PAGE_BTN.values()) | {layout.MASTER_CAUTION_BTN}
+    lay = {a0 + i for side, a0 in layout.MFD_PAGE_ARG0.items() for i in range(len(layout.MFD_PAGE_KEYS[side]))}
+    lay |= set(layout.SWITCHES) | set(layout.MFD_PAGE_BTN.values()) | {layout.MASTER_CAUTION_BTN}
     for a in sorted(set(map(int, pnts)) - lay):
         errs.append(f"clickable PNT_{a} has no switch in layout.py")
     for a in sorted(lay - set(map(int, pnts))):
@@ -35,7 +36,7 @@ def main():
         errs.append(f"clickabledata.lua header says {m.group(1)} clickables, there are {len(pnts)}")
 
     bound = set(re.findall(r"C\.(\w+)", binds))
-    bound |= {"RadioChanKnob", "NavKnob"}   # knobs whose keys are RadioChanUp/Down, NavNext/Prev
+    bound |= {"RadioChanKnob", "NavKnob", "BingoKnob"}   # knobs whose keys are RadioChanUp/Down, NavNext/Prev, BingoUp/Down
     for a, c in sorted(pnts.items(), key=lambda x: int(x[0])):
         if c not in bound:
             errs.append(f"command {c} (clickable PNT_{a}) has no key binding")

@@ -1,4 +1,4 @@
--- Cockpit device IDs (order = creation order in device_init.lua). 15 devices.
+-- Cockpit device IDs (order = creation order in device_init.lua). 22 devices.
 -- New devices go at the end so existing IDs (clickabledata, input profiles) stay the same.
 local count = 0
 local function counter() count = count + 1; return count end
@@ -20,6 +20,12 @@ devices["NVG"]             = counter()  -- 13
 devices["RWR"]             = counter()  -- 14
 devices["RADIO_CTRL"]      = counter()  -- 15
 devices["NAV"]             = counter()  -- 16 waypoint navigation (Systems/nav.lua)
+devices["FLIGHT_AIDS"]     = counter()  -- 17 autopilot, drag chute, radar altitude, bingo (Systems/flight_aids.lua)
+devices["HMD"]             = counter()  -- 18 helmet-mounted display logic (Systems/hmd.lua)
+devices["MAP"]             = counter()  -- 19 MFI situation map (Systems/map.lua)
+devices["RADAR"]           = counter()  -- 20 N036 radar, DCS detection and track (Systems/radar_n036.lua)
+devices["RADAR_CTRL"]      = counter()  -- 21 N036 modes, arrays, lock, IFF, launch zones (Systems/radar.lua)
+devices["MECH_SOUNDS"]     = counter()  -- 22 gear, bay door, canopy, airbrake and release sounds (Systems/mech_sounds.lua)
 
 -- Developer probe devices (roadmap AV-11), only with SU57_DEV_DUMP in dev_flags.lua. Last, so normal IDs never move.
 if LockOn_Options and LockOn_Options.script_path and SU57_DEV_DUMP == nil then

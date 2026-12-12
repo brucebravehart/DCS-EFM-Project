@@ -8,7 +8,7 @@ declare_plugin(self_ID, {
 	dirName       = current_mod_path,
 	displayName   = _("Su-57"),
 	developerName = _("Robert"),
-	version       = "0.2.0",
+	version       = "0.7.0",
 	state         = "installed",
 	info          = _("Su-57 (T-50) with a custom external flight model: Goman-Khrabrov stall model, NDI fly-by-wire, 3D TVC, internal bays."),
 	binaries      = { 'SU57_EFM.dll' },
@@ -19,6 +19,9 @@ declare_plugin(self_ID, {
 	InputProfiles = { ["Su-57"] = current_mod_path .. '/Input/Su-57' },
 	LogBook      = { { name = _("Su-57"), type = "Su-57" } },
 	encyclopedia_path = current_mod_path .. '/Encyclopedia',
+	-- Su-57 page in Options > Special (Options/*, built by tools/options/make_options.py). nameId is the first
+	-- argument of get_plugin_option_value in the cockpit Lua.
+	Options = { { name = _("Su-57"), nameId = "Su-57", dir = "Options", CLSID = "{Su-57 EFM options}" } },
 })
 
 mount_vfs_texture_path (current_mod_path .. "/Skins/1/ME")            -- loading window / main menu background

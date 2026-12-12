@@ -32,6 +32,7 @@ def below(tab, hi): return [r for r in tab if r[0] <= hi]
 EDGE = T(NOSE_EDGE, [(2.48, 1.18), (1.60, 2.70), (-0.12, 3.19), (-1.74, 3.19), (-1.87, 3.01), (-5.50, 3.01),
                      (-5.80, 2.00), (-6.50, 2.02), (-7.30, 2.05), (-7.72, 2.05), (-7.76, 0.70)], below(STING_EDGE, -7.9))
 CHINE = T(CHINE_Y, [(10.0, -0.176), (-5.75, -0.08), (-7.72, -0.05), (-7.76, -0.04), (-9.6, -0.01), (-10.1, 0.06)])
+FIN_INNER_DU = 0.19                                     # atlas: the fins' inner faces sit this far right of the outer ones
 NACELLE_END = -7.74            # nacelles/humps end here (nozzles behind), the sting continues to -10.1
 
 # ---------------------------------------------------------------- central lens: forebody, canopy rail, spine, bay

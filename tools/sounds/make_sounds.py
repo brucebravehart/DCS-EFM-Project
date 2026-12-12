@@ -259,7 +259,68 @@ def alert_sounds():
     write("su57_rwr_launch", np.sin(2 * np.pi * np.cumsum(f) / SR))
     for name in ("su57_ir_seek", "su57_ir_lock", "su57_rwr_new", "su57_rwr_lock", "su57_rwr_launch"):
         sdef(name, name, gain=0.7, detached=True)
+    # Warning-system tones (Systems/warning_system.lua, roadmap SN-4), original synthesis:
+    # warning = loop of two alternating tones (800 / 600 Hz, 0.25 s each); caution = one soft two-note chime;
+    # AP off = three short falling beeps.
+    seg = int(0.25 * SR); t = np.arange(seg) / SR; env = np.minimum(1, np.minimum(t, t[::-1]) / 0.01)
+    write("su57_warning", np.concatenate([np.sin(2 * np.pi * 800 * t) * env, np.sin(2 * np.pi * 600 * t) * env]))
+    ch = []
+    for f0, d in ((1250, 0.18), (940, 0.35)):
+        tt = np.arange(int(d * SR)) / SR
+        ch.append((np.sin(2 * np.pi * f0 * tt) + 0.3 * np.sin(4 * np.pi * f0 * tt)) * np.exp(-tt / (d / 2.5)) * np.minimum(1, tt / 0.005))
+    write("su57_caution", np.concatenate(ch))
+    ap = []
+    for f0 in (1400, 1200, 1000):
+        tt = np.arange(int(0.12 * SR)) / SR
+        ap += [np.sin(2 * np.pi * f0 * tt) * np.minimum(1, np.minimum(tt, tt[::-1]) / 0.008), np.zeros(int(0.06 * SR))]
+    write("su57_ap_off", np.concatenate(ap))
+    for name in ("su57_warning", "su57_caution", "su57_ap_off"):
+        sdef(name, name, gain=0.6, detached=True)
+
+
+def mechanism_sounds():
+    """Cockpit mechanism sounds (Systems/mech_sounds.lua, roadmap SN-3 / SN-7), original synthesis: hydraulic / motor
+    loops (seamless, 2 s) for the gear, bay doors, canopy and airbrake, and thumps for locks and store release."""
+    L = 2.0
+    write("su57_mech_gear", 0.5 * norm(tone(L, 95, [(1, 1.0), (2, 0.6), (3, 0.3)], wobble=0.8), 1.0)
+          + 0.6 * norm(shaped_noise(L, [(60, 500, 1.0, 1.0), (500, 2500, 0.25, 1.2)]), 1.0))
+    write("su57_mech_bay", 0.45 * norm(tone(L, 210, [(1, 1.0), (2, 0.5), (4, 0.2)], wobble=0.6), 1.0)
+          + 0.6 * norm(shaped_noise(L, [(120, 900, 1.0, 1.0)]), 1.0))
+    write("su57_mech_canopy", norm(tone(L, 320, [(1, 1.0), (2, 0.4), (3, 0.25), (5, 0.1)], wobble=1.0), 1.0)
+          + 0.25 * norm(shaped_noise(L, [(800, 3000, 1.0, 1.2)]), 1.0))
+    write("su57_mech_hyd", norm(shaped_noise(L, [(300, 1800, 1.0, 1.0)]), 1.0)
+          + 0.2 * norm(tone(L, 480, [(1, 1.0), (2, 0.3)], wobble=0.5), 1.0))
+
+    def thump(name, f0, sec, decay, knock):
+        n = int(sec * SR); t = np.arange(n) / SR
+        x = np.sin(2 * np.pi * f0 * t * (1 - 0.25 * t / sec)) * np.exp(-t / decay)
+        x += knock * norm(rng.standard_normal(n), 1.0) * np.exp(-t / (decay * 0.15))
+        x *= np.minimum(1, t / 0.002) * np.minimum(1, (sec - t) / 0.02)
+        write(name, x)
+    thump("su57_mech_thump", 55, 0.5, 0.10, 0.6)              # gear locks
+    thump("su57_mech_clunk", 120, 0.3, 0.05, 0.8)             # doors, canopy
+    thump("su57_mech_release", 42, 0.6, 0.14, 0.4)            # store ejected, chute opens
+    pos = {"gear": [0, -1.5, 0], "thump": [0, -1.5, 0], "bay": [-3, -1, 0], "clunk": [-2, -1, 0], "canopy": [-0.8, 0.6, 0],
+           "hyd": [-4, 0, 0], "release": [-3, -1, 0]}
+    for name, gain in (("gear", 0.5), ("bay", 0.45), ("canopy", 0.4), ("hyd", 0.25), ("thump", 0.8), ("clunk", 0.6), ("release", 0.8)):
+        sdef("su57_mech_" + name, "su57_mech_" + name, gain=gain, inner_radius=5, outer_radius=15, position=pos[name])
+
+
+def airflow_sounds():
+    """Cockpit loops driven by speed, buffet and ground roll (Systems/mech_sounds.lua, roadmap SN-5)."""
+    L = 4.0; n = int(L * SR); t = np.arange(n) / SR
+    write("su57_air_wind", shaped_noise(L, [(250, 1800, 1.0, 1.0), (1800, 6000, 0.35, 1.2)]))
+    shake = 0.55 + 0.45 * norm(shaped_noise(L, [(6, 18, 1.0, 1.5)]), 1.0)               # uneven 6-18 Hz shaking
+    write("su57_air_buffet", norm(shaped_noise(L, [(25, 140, 1.0, 1.0), (140, 600, 0.25, 1.2)]), 1.0) * shake)
+    joint = np.zeros(n)                                                                # runway joints, 8 per loop
+    for k in range(8):
+        i0 = int(k * n / 8); m = int(0.06 * SR); joint[i0:i0 + m] += np.sin(2 * np.pi * 60 * t[:m]) * np.exp(-t[:m] / 0.015)
+    write("su57_gear_roll", norm(shaped_noise(L, [(30, 260, 1.0, 1.0)]), 1.0) + 0.5 * joint)
+    for name, gain, pos in (("air_wind", 0.5, [0.8, 0.6, 0]), ("air_buffet", 0.7, [-2, 0, 0]), ("gear_roll", 0.6, [0, -1.5, 0])):
+        sdef("su57_" + name, "su57_" + name, gain=gain, inner_radius=5, outer_radius=15, position=pos)
 
 
 engine_sounds(); cockpit_sounds(); alert_sounds(); sounders()
+mechanism_sounds()             # new sounds go last, so the random stream (and the output) of those above stays the same
+airflow_sounds()
 print("sounds written to", SND)

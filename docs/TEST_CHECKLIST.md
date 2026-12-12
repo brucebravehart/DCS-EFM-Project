@@ -117,8 +117,110 @@ Result: the jet no longer turns by itself. The trace showed 23.3 t (fuel now cou
 
 1. **Free Flight**: climb, dive and roll. The ladder should move smoothly, stay on the glass and line up with the real horizon. **If it tilts the wrong way when you roll, tell me** (one sign to flip). FPM below the waterline by the AoA.
 2. **Landing**: FPM on the aim point.
-3. **BFM vs F-15C**: R-73 lock (circle stays and sits on the F-15); GUN mode (C), master arm ON, Space fires, pipper visible.
+3. **BFM vs F-15C**: R-73 lock (circle stays and sits on the F-15); GUN mode (C), master arm ON, Space fires **in the air**, pipper visible. (From 0.3.0 the weapons are safe with weight on wheels: the HUD shows SAFE GND.)
 4. F2 view: nozzles move with the stick, TVC ON, on the ground and in flight; bay doors open with the missiles inside. **If a missile pokes through a closed door, tell me which station.**
+
+## Round 3: 0.3.0 flight aids, failures, landing (one session, about 40 minutes)
+
+The new keys are on kneeboard page 5. Default keys: A, H, Backspace, LAlt+0 (autopilot), P (chute), E (ECM).
+If a key does nothing, check Options > Controls > Su-57 for a clash with a key you set yourself.
+
+| # | Mission | Do | Pass when |
+|---|---|---|---|
+| 3-1 | Free Flight | At about 6000 m and 900 km/h, level, press **H** | "AP ALT" on the HUD; altitude stays within about 15 m for a minute. Move the stick: AP drops out with a three-beep tone, "AP OFF" amber on the CAUT page for 5 s |
+| 3-2 | Free Flight | Bank 30 deg, press **A**; then roll inverted (about 120 deg) and press **Backspace** | A: holds the bank and pitch. Backspace: rolls upright, levels off, then "AP ALT" |
+| 3-3 | Free Flight | Look at the HUD top and the lower right | Heading tape slides smoothly, numbers in tens (09 = 090), clipped at its ends; "R" radar altitude appears below 1500 m above the ground |
+| 3-4 | Landing (Batumi or any ILS runway) | Gear down on approach | AoA bracket left of the FPM (FPM centred at about 13 deg AoA); ILS bars and "ILS" with range in km; bars centre when on the localizer and the 3 deg glide path. **If the bars move the wrong way, tell me which one** |
+| 3-5 | Landing | After touchdown below 300 km/h press **P**, press again when slow | Chute appears behind the tail and slows the jet; the second press drops it. A chute released above 330 km/h tears off at once |
+| 3-6 | Free Flight with failures (ME: Failures tab, set ENG_L, HYD, GEN_L at minute 1) | Fly 2 minutes | Master caution, warning tone (red ENGINE L FAIL on the CAUT page) until Master Caution is pressed; HYDRAULICS and GENERATOR L amber; left engine winds down |
+| 3-7 | Free Flight (ME: Additional Properties, Bingo fuel 5000 kg) | Burn fuel below 5000 kg | "BINGO" on the HUD, BINGO FUEL on the CAUT page, one chime |
+| 3-8 | Any, on the ground | Master arm ON, Space | Nothing fires; HUD "SAFE GND". In the air it fires |
+| 3-9 | BFM | Press **E** | "ECM" on the HUD and "ECM ON" on the CAUT page. Note if the F-15's missiles behave differently (Tacview) |
+| 3-10 | BFM | Get a stabilator shot (or note any hit) | The jet stays controllable; CAUT page / damage behaves sensibly. Report what you see |
+| 3-11 | ME start options | Additional Properties: TVC OFF, HUD declutter | At spawn the TVC switch is off and the HUD is decluttered |
+
+## Round 7: 0.7.0 axes, systems, cockpit, probe, lessons (one session, about 45 minutes)
+
+**Results of the 0.6.0 flight (2026-12-12, from dcs.log and the track):** DCS starts, the bombs load and release (6-1 passed).
+Three FAB-500 released with no hit recorded, so 6-3 is still open. The gun destroyed a truck.
+
+| # | Mission | Do | Pass when |
+|---|---|---|---|
+| 7-1 | – | Start DCS | Starts normally, Su-57 is listed. **If not, send dcs.log** |
+| 7-2 | Free Flight | Controls > Su-57 > Axis Commands; then move the stick | Pitch, Roll and Rudder show JOY_Y, JOY_X, JOY_RZ, and the jet follows the stick in the right direction |
+| 7-3 | – | Bind Thrust (both) to the throttle slider if it is empty | Throttle follows; afterburner near the end. Tell me if it is reversed |
+| 7-4 | Cold Start | Training > Su-57 > Lesson 1 | Each message appears after the previous switch; the next control is outlined |
+| 7-5 | Cold Start | Navigation page after power-on | Alignment counts up to 100 % in 90 s, then steering appears |
+| 7-6 | Ready on the Ramp | Click the keys beside the page names on both displays | Each opens its page; names line up with keys |
+| 7-7 | Ready on the Ramp | Look around; M; flood knob (ЗАЛИВ) at dusk | Mirrors show the view behind and switch off; the light stays inside the cockpit; labels are readable |
+| 7-8 | Test - Tanker | Contact with the probe in, then LCtrl+R | No fuel with the probe in; fuel with it out; F2 view shows the probe |
+| 7-9 | Mission editor | Set failure "Left engine fire", fly | Warning; pulling the ЛЕВ fire handle stops the engine and the fire |
+| 7-10 | Free Flight | LAlt+R; crossfeed with one pump off | Fuel falls by about 25 kg/s; both engines keep running |
+| 7-11 | Free Flight | Fire the gun for 2 s; stores page | Count falls from 150 to about 100 |
+| 7-12 | BFM | Take some hits, F2 view | Dark damage marks on the hit parts |
+| 7-13 | Mission editor | Choose the new liveries; unit picture | T-50 prototype and Aggressor show; the picture is the Su-57 |
+| 7-14 | Any | Fast, slow at high angle of attack, take-off roll | Wind, buffet and wheel sounds. Tell me if any is too loud |
+| 7-15 | Training - Bombing | Drop one bomb on the pipper | **Tell me short, long, left or right, and how far** (6-3) |
+
+## Round 6: 0.6.0 bombs, sounds, kneeboard (one session, about 25 minutes)
+
+| # | Mission | Do | Pass when |
+|---|---|---|---|
+| 6-1 | Mission editor | Start DCS, open the payload list of a Su-57 | DCS starts normally and "Strike internal", "Strike heavy" and "CAS" are listed. **If DCS stops with a database error or the Su-57 is missing, send me dcs.log** |
+| 6-2 | Training - Bombing | 7 (AG), LShift+A (arm), dive 45 deg at about 900 km/h | HUD shows ФАБ-500 and a cross in a circle, which rises into view below about 1600 m |
+| 6-3 | Training - Bombing | Pipper on a truck, wings level, Space, then pull out | Doors open, the bomb drops, and it lands on the pipper. **Tell me if it lands short, long or to the side, and roughly how far** |
+| 6-4 | Training - Bombing | MFI page ВООР; D to step; LShift+W | Store types over the station numbers; only the selected bomb is dropped |
+| 6-5 | Any air start | Gear, airbrake, canopy (on the ground), one release | Each has a sound that stops when the movement stops; a thump on release. **Tell me if any is too loud or missing** |
+| 6-6 | Training - Autopilot | Kneeboard (RShift+K), last page | Route card: one line per waypoint, text inside the columns |
+| 6-7 | Any | LAlt+T three times; MFI page НАВ | Stopwatch starts, stops, resets; the clock shows mission time |
+
+## Round 5: 0.5.0 radar, bay ejection, displays (one session, about 30 minutes)
+
+Radar keys are on kneeboard page 6:
+
+| Key | Action |
+|---|---|
+| I | Radar power |
+| Enter | Lock |
+| ; , . / | Cursor |
+| = / - | Range |
+| LCtrl+I | Arrays |
+| LShift+I | Mode |
+| O / LShift+O | IFF |
+| J | Next target |
+
+| # | Mission | Do | Pass when |
+|---|---|---|---|
+| 5-0 | Free Flight | MFI page key to ПОЛЕТ; roll right 30 deg, pull up 10 deg | Green round instruments. The ball's ground half stays **inside its circle** (if green floods the whole screen, tell me). The ball tilts the right way (right bank: horizon rises on the right), the speed and altimeter needles turn clockwise as speed and height increase, and the side-view jet noses up |
+| 5-1 | Any, cold start | Look at the MFIs, then switch Options > Special > Su-57 > Cockpit language to English and restart | Green screens on black; page names along the top and bottom edges (РЛС ТАКТ ВООР РЭБ / ДВИГ ПОЛЕТ НАВ ОТК), the current one boxed; the V / H / M / T strip at the top. **Cyrillic shows as letters, not boxes.** English: all labels in English |
+| 5-2 | BVR vs 2x F-15C | Radar on (I), MFI page key to РЛС | Two red triangles (hostile) on the scope at about 60 km after setting range 80 (=). LShift+I: СНП shows velocity vectors and altitudes. **If no contacts ever appear, send me dcs.log** |
+| 5-3 | BVR | LCtrl+I (cheek arrays), turn 90 deg away from the bandits | Contacts stay on the scope out to 120 deg off the nose (wide grid with dashed lines at 60 deg) |
+| 5-4 | BVR | Cursor on a bandit (; , . /), Enter | Circle on the contact, data block (D H V Vc A), ЗАХВ on the HUD, square over the bandit on the HUD, range scale on the right. **Tell me if the HUD square sits on the target or is off by some angle** |
+| 5-5 | BVR | Wait for ПР, fire an R-77 (Space), watch it in F6 | Bays open, the missile **drops out of the bay, then lights its motor**, and guides to the locked F-15 |
+| 5-6 | BVR | Enter again (unlock), then J | Enter drops the lock; J locks the nearest / next one. **If Enter does not unlock, tell me** |
+| 5-7 | Any with friendlies (AI vs AI) | Radar on, look at the AI Su-57 | Friendly shows green. LShift+O (L-band off): contacts amber; O: colours return for 8 s |
+| 5-8 | BVR | MFI page key to ТАКТ | Radar tracks (same colours) and RWR letters on their bearings, with the route and airfields |
+
+## Round 4: 0.4.0 options, voice, helmet display, map, training (one session, about 40 minutes)
+
+New keys:
+
+| Key | Action |
+|---|---|
+| LCtrl+E (hold) | Eject |
+| LAlt+H | Helmet display on / off |
+| (none by default) | MFI Map Range Step: bind it in Controls |
+
+| # | Where | Do | Pass when |
+|---|---|---|---|
+| 4-1 | Main menu, Options > Special | Open the Su-57 page | 8 options with captions and help lines, nothing overlapping. Change "CM program: salvos" to 4 and press OK. **If the page is missing or blank, send me dcs.log** |
+| 4-2 | Free Flight | CM switch to MAN, then the dispense button (or bind "Countermeasures Program Dispense") | 4 salvos, 0.25 s apart, each 1 chaff + 2 flares (the 4-1 setting); the counts on the EW page drop by 4 / 8 |
+| 4-3 | Training - Emergencies | Fly 4 minutes | Top-right text "Su-57: LEFT ENGINE FAILURE", then the hydraulic one. You hear "Left engine failure", then "Hydraulic failure". The left engine N2 settles near 15-20 % (windmill). Try an air start above M0.8 |
+| 4-4 | Free Flight | Pull to the AoA limit; then dive at the ground with the gear up | You hear "Angle of attack, critical"; then "Pull up" and the HUD shows ALTITUDE |
+| 4-5 | Free Flight | Hold LCtrl+E for half a second, release; then hold for 1 s | Release early: nothing happens. Hold 1 s: the seat fires |
+| 4-6 | Free Flight | Look around (TrackIR / VR, or the mouse view) | Helmet symbology appears in front of you. With head tracking it disappears while looking through the HUD. **Report the size: too big or too small?** LAlt+H turns it off |
+| 4-7 | Training - Autopilot | MFI page key to MAP (ТАКТ from 0.5.0) | Waypoints 1-4 as circles, the steerpoint as a large circle, airfields as squares, N at the north. The map rotates with heading. The range key steps 20/40/80/160 km |
+| 4-8 | Training - ILS Approach / Drag Chute | Fly them | The briefings make sense and the start positions are on the approach |
 
 ## Offline checks (run on the PC, no DCS)
 
@@ -138,6 +240,22 @@ These run before each round, so a typo never wastes a DCS start.
 
 ```powershell
 .venv\Scripts\python.exe tools\check\nav_test.py
+```
+
+```powershell
+.venv\Scripts\python.exe tools\check\ballistics_test.py
+```
+
+```powershell
+.venv\Scripts\python.exe tools\check\cockpit_test.py
+```
+
+```powershell
+.venv\Scripts\python.exe tools\check\pages_test.py
+```
+
+```powershell
+.venv\Scripts\python.exe tools\check\missions_test.py
 ```
 
 All must print `PASS`.

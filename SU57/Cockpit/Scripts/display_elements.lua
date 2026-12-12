@@ -93,7 +93,7 @@ function text(name, parent, x, y, fmt, param, align, size, font)
 	return finish(e)
 end
 
-function label(name, parent, x, y, value, align, size, font, param, lo, hi)
+local function raw_label(name, parent, x, y, value, align, size, font, param, lo, hi)
 	local e = CreateElement "ceStringPoly"
 	e.name = name
 	e.parent_element = parent
@@ -106,6 +106,45 @@ function label(name, parent, x, y, value, align, size, font, param, lo, hi)
 		e.element_params = { param }
 		e.controllers = { { "parameter_in_range", 0, lo, hi } }
 	end
+	return finish(e)
+end
+
+-- Cockpit language (lang_ru.lua): a label listed there is built twice, each under a language group switched by
+-- COCKPIT_LANG_EN (0 = Russian, the default, 1 = English). The groups add no offset, so positions are unchanged.
+if LANG_RU == nil and LockOn_Options and LockOn_Options.script_path then
+	pcall(dofile, LockOn_Options.script_path .. "lang_ru.lua")
+end
+LANG_RU = LANG_RU or {}
+local lang_groups = {}
+local function lang_group(parent, ru)
+	local key = tostring(parent or "top") .. (ru and "_lang_ru" or "_lang_en")
+	if not lang_groups[key] then
+		if ru then group(key, "COCKPIT_LANG_EN", -0.5, 0.5, parent) else group(key, "COCKPIT_LANG_EN", 0.5, 1.5, parent) end
+		lang_groups[key] = key
+	end
+	return key
+end
+
+-- Label with explicit English and Russian text (for words whose translation depends on the place).
+function tlabel(name, parent, x, y, en, ru, align, size, font, param, lo, hi)
+	if not ru or ru == en then return raw_label(name, parent, x, y, en, align, size, font, param, lo, hi) end
+	raw_label(name, lang_group(parent, false), x, y, en, align, size, font, param, lo, hi)
+	return raw_label(name .. "_ru", lang_group(parent, true), x, y, ru, align, size, font, param, lo, hi)
+end
+
+function label(name, parent, x, y, value, align, size, font, param, lo, hi)
+	return tlabel(name, parent, x, y, value, LANG_RU[value], align, size, font, param, lo, hi)
+end
+
+-- Filled rectangle (two triangles), e.g. a display background.
+function fill_rect(name, parent, x0, y0, x1, y1, material)
+	local e = CreateElement "ceMeshPoly"
+	e.name = name
+	e.parent_element = parent
+	e.primitivetype = "triangles"
+	e.material = material
+	e.vertices = { { u(x0), u(y0) }, { u(x0), u(y1) }, { u(x1), u(y1) }, { u(x1), u(y0) } }
+	e.indices = { 0, 1, 2, 0, 2, 3 }
 	return finish(e)
 end
 

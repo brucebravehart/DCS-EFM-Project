@@ -266,6 +266,9 @@ def make_materials():
     MATS["SU57_Strut"] = solid_material("su57_strut", (0.62, 0.64, 0.66))
     MATS["SU57_Hub"] = solid_material("su57_hub", (0.35, 0.37, 0.40))
     MATS["SU57_Well"] = solid_material("su57_well", (0.20, 0.22, 0.24))    # bay / wheel-well interior
+    MATS["SU57_Soot"] = solid_material("su57_soot", (0.045, 0.042, 0.04))     # damage: scorched skin
+    MATS["SU57_Hole"] = solid_material("su57_hole", (0.008, 0.008, 0.008))    # damage: hole
+    MATS["SU57_Chute"] = solid_material("su57_chute", (0.86, 0.84, 0.78))   # drag chute canopy and risers
 
 
 # ================================================================ OBJ import
@@ -838,6 +841,137 @@ def add_afterburner(objs):
         ob.scale = (0.02, 0.3, 0.3)
 
 
+# ================================================================ drag chute
+# Cruciform-like landing chute (roadmap FM-12), drawn as a round canopy ~4.6 m across on 12 risers, 14 m behind
+# the tail container between the nozzles. Arg 35 (EFM.cpp FM_CHUTE_ARG): 0 = stowed (scaled to nothing),
+# the risers pay out first (0..0.4), then the canopy inflates; 1 = fully open. Gone again after jettison.
+CHUTE_ARG = 35
+CHUTE_ATTACH = (-10.2, 0.25, 0.0)      # DCS frame; = data::chute_attach in SU57_EFM/src/Data.h
+CHUTE_RISER, CHUTE_R = 14.0, 2.3
+
+
+def add_chute():
+    me = bpy.data.meshes.new("Drag_Chute"); bm = bmesh.new(); uv = bm.loops.layers.uv.new("UVMap")
+    x0 = -CHUTE_RISER
+    cone_mesh(bm, uv, x0, x0 - 1.0, CHUTE_R, CHUTE_R * 0.75, seg=24, rings=3, v0=0.0, v1=0.6)   # skirt to crown
+    cone_mesh(bm, uv, x0 - 1.0, x0 - 1.6, CHUTE_R * 0.75, 0.25, seg=24, rings=2, v0=0.6, v1=1.0)
+    w = 0.025
+    for i in range(12):                                   # risers: thin ribbons from the attach point to the skirt
+        a = 2 * math.pi * i / 12
+        c, s = math.cos(a), math.sin(a)
+        p = [(0, -w * s, w * c), (0, w * s, -w * c),
+             (x0, CHUTE_R * c + w * s, CHUTE_R * s - w * c), (x0, CHUTE_R * c - w * s, CHUTE_R * s + w * c)]
+        vs = [bm.verts.new(d2b(q)) for q in p]
+        f = bm.faces.new((vs[0], vs[1], vs[2], vs[3]))
+        for loop, t in zip(f.loops, ((0, 0), (0.05, 0), (0.05, 1), (0, 1))): loop[uv].uv = t
+    bm.to_mesh(me); bm.free()
+    me.materials.append(MATS["SU57_Chute"])
+    ob = bpy.data.objects.new("Drag_Chute", me); EXPORT.objects.link(ob)
+    ob.parent = ROOT; ob.location = d2b(CHUTE_ATTACH)
+    ob.EDMProps.TWO_SIDED = True
+    ob.animation_data_create(); ob.animation_data.action = bpy.data.actions.new(f"{CHUTE_ARG}_{ob.name}")
+    for fr, sc in ((100, (0.001, 0.001, 0.001)), (140, (1.0, 0.08, 0.08)), (200, (1.0, 1.0, 1.0))):
+        ob.scale = sc; ob.keyframe_insert("scale", frame=fr)       # Blender x = DCS x (along the risers)
+    ob.scale = (0.001, 0.001, 0.001)
+
+
+# ================================================================ refuelling probe (roadmap FM-9c)
+# Retractable probe left of the nose, ahead of the windscreen. Arg 22 (EFM.cpp, 4 s travel): 0 = lying inside the nose,
+# 1 = raised. The raised tip is SU57.lua's air_refuel_receptacle_pos; keep both in sync.
+PROBE_ARG = 22
+PROBE_HINGE, PROBE_LEN = (6.75, 0.25, -0.50), 1.2       # DCS frame
+PROBE_DOWN, PROBE_UP = -17.0, 42.0                       # deg above the x axis
+
+
+def add_probe():
+    piv = bpy.data.objects.new("Probe_Pivot", None); piv.location = d2b(PROBE_HINGE); piv.parent = ROOT
+    EXPORT.objects.link(piv)
+    lie = (0, math.pi / 2, 0)                            # cylinder axis along Blender / DCS x
+    for nm, r, x0, x1, mat in (("Arm", 0.042, -0.05, 0.80, "SU57_Strut"), ("Neck", 0.028, 0.78, 1.06, "SU57_Hub"),
+                               ("Tip", 0.045, 1.04, PROBE_LEN, "SU57_Strut")):
+        prim("Probe_" + nm, "cyl", (r, x1 - x0), ((x0 + x1) / 2, 0, 0), lie, piv, MATS[mat])
+    s = rotation_sign((PROBE_HINGE[0] + 1, PROBE_HINGE[1], PROBE_HINGE[2]), PROBE_HINGE, (0, 0, 1), (0, 1, 0))
+    key_arg(piv, PROBE_ARG, d2b((0, 0, 1)),
+            lambda a: s * math.radians(PROBE_DOWN + (PROBE_UP - PROBE_DOWN) * max(a, 0)), (100, 200))
+
+
+# ================================================================ damage states (roadmap EX-7)
+# Scorched, ragged patches that grow on the skin with each damage argument of SU57.lua's Damage table (arg 0 = hidden).
+# cell: (arg, centre x, z (DCS), radius, sides: "t" top, "b" bottom, or "s" = outer side of the fins)
+DAMAGE = {
+    "NOSE_CENTER": (146, 8.6, 0.15, 0.30, "tb"), "NOSE_BOTTOM": (148, 7.9, 0.0, 0.28, "b"),
+    "COCKPIT": (65, 4.55, 0.62, 0.22, "t"), "FUSELAGE_L": (154, 2.2, -1.05, 0.45, "t"),
+    "FUSELAGE_R": (153, 2.2, 1.05, 0.45, "t"), "FUSELAGE_BOTTOM": (152, -2.15, 0.0, 0.16, "b"),
+    "ENGINE_L": (167, -1.2, -1.45, 0.45, "t"), "ENGINE_R": (161, -1.2, 1.45, 0.45, "t"),
+    "ENGINE_L_OUT": (168, -5.6, -1.45, 0.50, "tb"), "ENGINE_R_OUT": (162, -5.6, 1.45, 0.50, "tb"),
+    "WING_L_OUT": (223, -4.6, -5.7, 0.50, "tb"), "WING_R_OUT": (213, -4.6, 5.7, 0.50, "tb"),
+    "WING_L_IN": (225, -3.0, -3.9, 0.65, "tb"), "WING_R_IN": (215, -3.0, 3.9, 0.65, "tb"),
+    "FLAP_L": (228, -5.85, -4.0, 0.26, "tb"), "FLAP_R": (218, -5.85, 4.0, 0.26, "tb"),
+    "FIN_L": (244, -6.5, 1.5, 0.40, "s"), "FIN_R": (241, -6.5, 1.5, 0.40, "s"),          # 2nd number = height y
+    "ELEVATOR_L": (240, -8.0, -3.6, 0.45, "tb"), "ELEVATOR_R": (238, -8.0, 3.6, 0.45, "tb"),
+    "TAIL": (159, -8.6, 0.12, 0.22, "t"),
+}
+
+
+def add_damage(objs):
+    from mathutils.bvhtree import BVHTree
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    trees = []
+    for ob in objs.values():
+        if "Glass" in ob.name or "Cockpit" in ob.name or "Intake" in ob.name: continue
+        inv = ob.matrix_world.inverted()
+        trees.append((ob, BVHTree.FromObject(ob, dg), inv, inv.to_3x3(), ob.matrix_world.copy()))
+
+    def hit(o, d):
+        best = None
+        for ob, tree, inv, inv3, mw in trees:
+            p, n, _, dist = tree.ray_cast(inv @ o, (inv3 @ d).normalized())
+            if p is not None and (best is None or dist < best[0]): best = (dist, mw @ p, ob)
+        return best
+
+    import random
+    rnd = random.Random(57); made = 0; seg = 14
+    for cell, (arg, cx, c2, rad, sides) in DAMAGE.items():
+        for k in sides:
+            sg = -1 if cell.endswith("_L") else 1
+            if k == "s": base, ray, e2 = (cx, c2, sg * 5.0), (0, 0, -sg), (0, 1, 0)
+            else: base, ray, e2 = (cx, 4.0 if k == "t" else -4.0, c2), (0, -1 if k == "t" else 1, 0), (0, 0, 1)
+            o0, d = d2b(base), d2b(ray); u, v = d2b((1, 0, 0)), d2b(e2)
+            c = hit(o0, d)
+            if c is None:
+                print("damage patch without a surface:", cell, k); continue
+            owner, pts = c[2], [c[1]]
+            jag = [rnd.uniform(0.62, 1.0) for _ in range(seg)]
+            for ring, fr in ((0, 0.45), (1, 1.0)):
+                for i in range(seg):
+                    a = 2 * math.pi * i / seg; r = rad * fr * jag[(i * (3 - 2 * ring)) % seg]
+                    h = hit(o0 + u * (r * 1.35 * math.cos(a)) + v * (r * math.sin(a)), d)
+                    # off the edge of the part, or onto something far behind it: stay at the centre's height
+                    p = h[1] if h and abs(h[0] - c[0]) < 0.12 else None
+                    pts.append(p if p else c[1] + (u * math.cos(a) * 1.35 + v * math.sin(a)) * 0.02)
+            for name, mat, lift, idx in (("Burn", "SU57_Soot", 0.006, 1), ("Hole", "SU57_Hole", 0.012, 0)):
+                rim = [pts[1 + idx * seg + i] for i in range(seg)]
+                vs = [c[1] - d * lift] + [p - d * lift for p in rim]
+                inv = owner.matrix_world.inverted(); org = c[1]
+                me = bpy.data.meshes.new(f"Dmg_{cell}_{k}_{name}")
+                me.from_pydata([inv.to_3x3() @ (q - org) for q in vs], [], [(0, 1 + i, 1 + (i + 1) % seg) for i in range(seg)])
+                me.update()
+                nd = inv.to_3x3() @ (-d)
+                for poly in me.polygons:
+                    if poly.normal.dot(nd) < 0: poly.flip()
+                me.update(); uv = me.uv_layers.new(name="UVMap")
+                for l in uv.data: l.uv = (0.5, 0.5)
+                me.materials.append(MATS[mat])
+                ob = bpy.data.objects.new(me.name, me); EXPORT.objects.link(ob)
+                ob.parent = owner; ob.location = inv @ org
+                ob.animation_data_create(); ob.animation_data.action = bpy.data.actions.new(f"{arg}_{ob.name}")
+                for fr, sc in ((100, 0.001), (200, 1.0)):
+                    ob.scale = (sc, sc, sc); ob.keyframe_insert("scale", frame=fr)
+                ob.scale = (0.001,) * 3; made += 1
+    print("=== damage patches:", made)
+
+
 # ================================================================ main
 LODS = [("Su-57_lod1.edm", 0.30), ("Su-57_lod2.edm", 0.30)]   # file, decimate ratio (cumulative: lod2 ~9%)
 
@@ -906,6 +1040,9 @@ def main():
 
     gear = {name: add_gear(name, *spec) for name, spec in GEAR.items()}
     add_doors()
+    add_chute()
+    add_probe()
+    add_damage(objs)
     add_connectors()
     TODO.append("Cockpit display connectors (PNT_HUD_*/PNT_MFI_*) also exist in the cockpit .edm.")
     add_collision()

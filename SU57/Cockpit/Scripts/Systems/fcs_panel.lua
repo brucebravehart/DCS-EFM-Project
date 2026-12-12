@@ -18,8 +18,10 @@ for _, c in ipairs({ "FCSMode", "FCSModeCycle", "FCSReset", "TVCEnable", "Overri
 end
 
 function post_initialize()
-	set_arg(115, 0); set_arg(117, 1)
+	if aircraft_property("TVC_OFF") then tvc = false end           -- mission-editor option (roadmap ME-5)
+	set_arg(115, 0); set_arg(117, tvc and 1 or 0)
 	setp("FCS_MODE", NORM)
+	dev_log("ME TVC_OFF=" .. tostring(aircraft_property("TVC_OFF")) .. " tvc=" .. tostring(tvc))
 end
 
 function SetCommand(command, value)

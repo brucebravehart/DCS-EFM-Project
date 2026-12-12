@@ -37,8 +37,9 @@ end
 function update()
 	local rpmL, rpmR = getp("FM_RPM_L"), getp("FM_RPM_R")
 	local apu = getp("FM_APU_RPM")
-	local gL = genL and rpmL > 60
-	local gR = genR and rpmR > 60
+	-- FM_FAIL_GEN_*: mission-editor generator failures (SU57_EFM.dll ed_fm_on_planned_failure)
+	local gL = genL and rpmL > 60 and getp("FM_FAIL_GEN_L") < 0.5
+	local gR = genR and rpmR > 60 and getp("FM_FAIL_GEN_R") < 0.5
 	local ac = gL or gR or (battery and apu > 0.9)      -- APU generator on the ground
 	setp("ELEC_DC", (battery or ac) and 1 or 0)
 	setp("ELEC_AC", ac and 1 or 0)

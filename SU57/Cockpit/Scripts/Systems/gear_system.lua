@@ -36,7 +36,9 @@ function SetCommand(command, value)
 		if want ~= canopy_open then dispatch_action(nil, CMD.Canopy); canopy_open = want end
 		set_arg(122, canopy_open and 1 or 0)
 	elseif command == C.EmergGear then
+		-- emergency bottle (roadmap FM-8): the FM blows the gear down once, without hydraulics and past a jam
 		if on(value) then dispatch_action(nil, CMD.GearDown); set_arg(120, 1) end
+		setp("GEAR_EMERG_CMD", on(value) and 1 or 0)
 		set_arg(123, on(value) and 1 or 0)
 	end
 end

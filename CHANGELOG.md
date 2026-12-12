@@ -1,0 +1,173 @@
+# Changelog
+
+Version policy (roadmap PK-2): `SU57/entry.lua` `version` is the mod version.
+- **Minor** (0.x.0): one test round's batch of features (a new block below).
+- **Patch** (0.x.y): fixes from a test report with no new features.
+- 1.0.0 once the P1 roadmap items are tested in DCS and the licence audit (PK-3) is done.
+Release zips come from `tools/release/make_release.py` (`dist/SU57-<version>.zip`).
+"Built-untested" means the code is in and the offline checks pass, but it has not been flown in DCS yet.
+
+## 0.7.0 (2026-12-12, built-untested)
+
+Controls
+- Pitch, roll and rudder axes are bound by default for the sticks DCS knows, and thrust for known throttles. Before, the
+  axes existed but had no default, so only the arrow keys worked.
+- New axes: each wheel brake, both brakes, differential brake, two half rudder axes, throttle slew (AC-1).
+- Russian names for key bindings and cockpit hints when DCS runs in Russian (AC-5).
+
+Systems
+- Two hydraulic systems, emergency gear, engine fire with fire handles and extinguishers, crossfeed, fuel dump, oxygen
+  supply (FM-8, EN-5, EN-6, EN-7, AV-16). New failures in the mission editor: hydraulic system 2, fire left, fire right.
+- **Changed:** the tanker gives fuel only with the refuelling probe out (LCtrl+R) (FM-9b).
+- **Changed:** after a cold start, navigation needs 90 s of alignment on the ground (AV-10).
+- Radio beacons on the navigation page, gun round count, four countermeasure programs, RWR power and volume.
+- Option for knots, feet and nautical miles (Options > Special > Su-57).
+
+Cockpit
+- 33 new clickable controls, page keys on the display bezels, three mirrors (M), a flood light, normal maps.
+- The display page names moved to line up with their keys.
+
+Aircraft and missions
+- Refuelling probe, damage marks on 20 parts, liveries T-50 prototype and aggressor, own picture in the mission editor.
+- The tail stars were upside down; fixed.
+- Countries added: Algeria, CJTF Red, CJTF Blue, USAF Aggressors.
+- Sounds for airflow, buffet and ground roll.
+- Training menu: engine start, landing, dogfight basics, with step-by-step messages.
+
+Project
+- Pilot manual (`SU57/Docs/Manual.md`), CI workflow, `missions_test.py`, release zips with 2048 textures (`--2k`) and for
+  OvGME / JSGME (`--ovgme`).
+
+## 0.6.0 (2026-12-12, built-untested)
+
+- Bombs (W-2): FAB-500 M62 and FAB-250 in the main bays and on the inner and middle wing pylons, three strike
+  payloads, and the CAS / Ground Attack / Runway Attack tasks.
+- CCIP bomb pipper on the HUD (HUD-8), with ground distance and fall time. It allows for drag, terrain height and the
+  time the bay doors need; it does not allow for wind. Drag is checked against ED's fall times for three stock bombs.
+- R-77 on wing pylons is now pushed off by its ejector, as on the stock Su-34 and J-11A.
+- Selective jettison of the selected store (LShift+W) and store types per station on the stores page (W-4).
+- Clock and stopwatch (LAlt+T) on the NAV page and the up-front panel (AV-10; INS alignment not done).
+- Kneeboard: bombing page and a route card filled in from the mission (KB-2).
+- Cockpit sounds for gear, bay doors, canopy, airbrake, store release and drag chute (SN-3, SN-7).
+- New Instant Action mission: Training - Bombing.
+- Fixed: the weapon mode and the ARM / SAFE text overlapped on the stores page.
+- New offline checks: `tools/check/cockpit_test.py`, `pages_test.py`, `ballistics_test.py` (T-7).
+
+## 0.5.0 (2026-12-12, built-untested)
+
+See docs/RADAR.md for the sources and the limits of DCS.
+
+- N036 radar:
+  - modes: search, track-while-scan, ground;
+  - arrays: nose only (+-60 deg) or nose plus cheek arrays (+-120 deg);
+  - L-band IFF; cursor lock (Enter) and next-target lock (J); range 10 ... 320 km;
+  - R-77 / R-73 launch zone; R-73 seeker slaved to the radar lock.
+
+  Built on DCS's simple radar, so a radar missile fired while locked is guided to the target. Keys are on
+  kneeboard page 6.
+- HUD:
+  - target box (with a cross when the target is off the HUD);
+  - range scale with Rmax, no-escape range and Rmin marks, target range and closure;
+  - "ПР" (launch authorised);
+  - РЛС / ЗАХВ (radar on / locked).
+
+  Helmet display: lock, range and "ПР".
+- Main-bay missiles are ejected: stations 5-8 are now ejector stations (as stock DCS does for the F-14 and
+  F/A-18C fuselage stations). The missile drops clear before its motor lights. Side bays and wing pylons stay
+  rails.
+- MFI rework in the Su-35S / Su-57 MFI-35 style:
+  - black screen, page keys along the top and bottom edges with the selected page boxed, a flight-data strip;
+  - new radar page (B-scope);
+  - the map page is now the tactical (data-link) page: route, airfields, radar tracks with IFF, RWR emitters.
+- MFIs follow a Su-57 cockpit photo (supplied 2026-12-12): green monochrome screens. The tactical page is a
+  ring-and-spoke plot (four range rings, spokes every 30 deg). The flight page (ПОЛЕТ) is round instruments:
+  - attitude ball, clipped to its circle by a stencil mask;
+  - N2 L / N2 R / g dials;
+  - airspeed and altimeter dials;
+  - a side view of the jet that pitches with the aircraft;
+  - FCS and configuration state along the bottom.
+- Russian cockpit labels by default; Options > Special > Su-57 > Cockpit language = English switches them.
+- Data link: DCS gives a mod no way to receive other units' tracks, so the tactical page fuses only our own
+  sensors (see docs/RADAR.md).
+
+## 0.4.0 (2026-12-11, built-untested)
+
+Ideas taken from the Su-35S community mod (pattern reference only, nothing copied; see
+docs/FEATURE_ROADMAP.md).
+
+Flight model
+- Engine windmilling (EN-6): a stopped engine turns in the airflow (N2 about 18 % at 6 km and M0.8). This gives
+  the hydraulics reduced rate (FM_HYD 0.35) above about M0.45. Above about M0.8 the windmill alone is enough for
+  an air start. fmsim: air start at 1.5 km and M0.85 without the APU; the engine runs at 79 % N2.
+
+Cockpit and systems
+- Options > Special > Su-57 (PK-6), built by `tools/options/make_options.py`:
+  - voice warnings, failure messages and the helmet display at start, each on or off;
+  - eject hold time;
+  - manual countermeasure program: salvos, interval and chaff / flare mix (EW-6);
+  - map range at start.
+- Voice warnings (SN-4), 19 phrases, one at a time in priority order:
+  - pull up, fire, missile launch, angle of attack, over-G;
+  - engine, FCS, hydraulic and generator failure;
+  - maximum speed, altitude, gear;
+  - fuel 1500 / 600, bingo, autopilot off, chute.
+
+  Built by `tools/sounds/make_voice.py`. **The files in this build use the Windows Zira voice, which is for local
+  testing only.** Release zips leave them out until they are rebuilt with eSpeak NG.
+- Failure text messages: "Su-57: LEFT ENGINE FAILURE" and so on, when a mission-editor failure fires.
+- Ejection on a long press (LCtrl+E, hold 1 s). The stock "Eject (3 times)" binding is removed.
+- Helmet-mounted display (AV-15), LAlt+H:
+  - aiming cross, speed, altitude, heading, G, AoA, Mach;
+  - weapon, LOCK / LAUNCH, warnings, autopilot mode.
+
+  It hides while you look through the HUD when head tracking or VR is in use.
+- MFI MAP page (AV-14, 7th page): heading-up situation map showing the route, the active steerpoint (large
+  circle), the nearest airfields and north. Range 20 / 40 / 80 / 160 km ("MFI Map Range Step" key).
+- HUD "ALTITUDE" low-altitude cue: below 50 m radar altitude with the gear up, or a pull-up condition.
+- Training missions in Instant Action: Autopilot and Navigation, ILS Approach, Emergencies (engine and hydraulic
+  failure), Drag Chute Landing.
+
+## 0.3.0 (2026-12-11, built-untested)
+
+Flight model (`SU57_EFM.dll`)
+- Autopilot (FM-7): attitude hold (A), altitude hold (H), return to level flight (Backspace), off (LAlt+0).
+  Drops out on stick input, on the ground or in DIRECT. fmsim: altitude within 0.8 m over 60 s at M0.8;
+  level from 120 deg bank.
+- Surface damage (FM-5): flaperons (cells 37/38), fins (39/40) and stabilators (51/52) lose authority when hit;
+  the FCS trims out the resulting roll. fmsim: 9.6 g with one stabilator gone, no roll-off.
+- Mission-editor failures (FM-6): engines, generators, hydraulics (half actuator rate), FCS (DIRECT), gear jam,
+  air data (IAS frozen).
+- Drag chute (FM-12, P): release, then jettison on the second press; torn off above ~330 km/h. New model part on
+  arg 35 (also sent in multiplayer).
+- Thrust vectoring now takes 30 % of the pitch and yaw demand, so the nozzles move in normal flight.
+
+Cockpit and systems
+- HUD: heading tape (HUD-5), landing AoA bracket with the gear down (HUD-6), ILS localizer and glideslope bars
+  from the map's ILS beacons (AV-6), radar altitude "R" below 1500 m (AV-5), autopilot mode, ECM, BINGO,
+  "SAFE GND". The pitch ladder and horizon are conformal, smooth, and clipped to the combiner. Flight-path
+  marker and gun pipper fixed (the move-controller unit mismatch).
+- MFI caution page (AV-8, 6th page): every caution and warning, amber or red; a "CAUT" flag on every page.
+- Warning tones (SN-4): continuous tone for warnings until Master Caution reset; a chime for each new caution;
+  a tone on autopilot disconnect.
+- Bingo fuel (EN-4): mission-editor value, +/-500 kg bindings, BINGO caution.
+- ECM on/off (EW-7, E) through the jet's Sorbciya.
+- Master-arm ground interlock (W-3): no release, gun or jettison with weight on wheels.
+- Gun fires with Space in GUN mode.
+- Mission-editor start options (ME-5): TVC off, HUD declutter, bingo.
+
+Exterior
+- Weapon bays are real cavities (EX-8). The missiles now sit inside the open bays, and the side bays are in
+  wing-root fairings.
+
+Packaging
+- `CHANGELOG.md`, release script with a size report and hash list, `tools/release/check_hashes.py`, credits audit.
+
+## 0.2.0 (2026-12-04)
+
+- Refactored EFM (Aero / Engine / FCS split), higher-poly exterior with liveries, cockpit with HUD, two MFIs,
+  up-front panel, radios, RWR, countermeasures, internal bays with R-77 / R-73, waypoint navigation, sounds,
+  kneeboard, quick-start missions.
+
+## 0.1.0 (2026-11-23)
+
+- First version flying in DCS: EFM on the Basic EFM Template, placeholder model.

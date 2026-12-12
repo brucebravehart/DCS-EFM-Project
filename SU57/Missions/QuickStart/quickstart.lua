@@ -29,6 +29,26 @@ planes = {
         file = "Su-57 Caucasus BVR vs 2x F-15C.miz",
     },
     {
+        name = _("Training - Autopilot and Navigation"),
+        file = "Su-57 Training Autopilot.miz",
+    },
+    {
+        name = _("Training - ILS Approach"),
+        file = "Su-57 Training ILS Approach.miz",
+    },
+    {
+        name = _("Training - Emergencies"),
+        file = "Su-57 Training Emergencies.miz",
+    },
+    {
+        name = _("Training - Drag Chute Landing"),
+        file = "Su-57 Training Drag Chute.miz",
+    },
+    {
+        name = _("Training - Bombing"),
+        file = "Su-57 Training Bombing.miz",
+    },
+    {
         name = _("Test - Options Preset"),
         file = "Su-57 Test Options Preset.miz",
     },

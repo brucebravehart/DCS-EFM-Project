@@ -2,4 +2,4 @@
 -- Everything is passed explicitly: the dofile'd file cannot see this file's globals (see common_bindings.lua).
 local build = dofile(folder .. "../common_bindings.lua")
 return build({ folder = folder, keys = true, common = "Config/Input/Aircrafts/common_keyboard_binding.lua",
-               external_profile = external_profile, tr = _ })
+               external_profile = external_profile, tr = _, mirrors = iCommandToggleMirrors })

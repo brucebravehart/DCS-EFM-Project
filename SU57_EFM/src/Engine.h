@@ -24,10 +24,12 @@ public:
     double nozzleArea() const { return nozzle_; }   // 0 closed .. 1 fully open (draw arg)
     bool   running() const    { return state_ == RUNNING; }
     State  state() const      { return state_; }
+    double windmill() const   { return windmill_; } // N2 the airflow alone would turn the core at
 
     double tvc_pitch = 0, tvc_yaw = 0;              // nozzle deflection, rad (set by FCS)
 private:
     State state_ = OFF;
+    double windmill_ = 0;
     double n2_ = 0, ab_ = 0, ab_delay_ = 0, thrust_ = 0, ff_ = 0, egt_ = 15, nozzle_ = 0.5, integrity_ = 1;
 };
 

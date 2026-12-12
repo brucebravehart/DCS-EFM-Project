@@ -173,6 +173,11 @@ def main():
     t2 = "FIFTH-GENERATION FIGHTER"
     d.text(((256 - d.textlength(t2, font=f2)) / 2, 98), t2, font=f2, fill=(255, 196, 40, 255))
     logo.save(os.path.join(ME, "MainMenulogo.png"))
+    # Mission-editor unit picture (SU57.lua Picture): the stock modules ship 1024x512 RGBA PNGs in ImagesGUI
+    gui = os.path.join(paths.MOD, "ImagesGUI"); os.makedirs(gui, exist_ok=True)
+    pic = Image.new("RGBA", (2048, 1024), (0, 0, 0, 0))
+    place(pic, "menu_hero.png", (1024, 512), 1950)
+    pic.resize((1024, 512), Image.LANCZOS).save(os.path.join(gui, "Su-57.png"))
     print("wrote", SKIN)
 
 if __name__ == "__main__":

@@ -1,15 +1,15 @@
--- External lights (draw args 190-195, 200, 208 on the external model), refuelling probe (arg 22),
--- and cockpit panel lighting.
+-- External lights (draw args 190-195, 200, 208 on the external model), cockpit panel lighting (arg 300) and flood
+-- light (arg 301, the lamps on the canopy bow; roadmap CP-4).
 dofile(LockOn_Options.script_path .. "Systems/common.lua")
 
 local dev = GetSelf()
 local DT = 0.05
 make_default_activity(DT)
 
-local nav, anticoll, landtaxi, formation, panel = false, false, 0, 0, 0
+local nav, anticoll, landtaxi, formation, panel, flood = false, false, 0, 0, 0, 0
 local t = 0
 
-for _, c in ipairs({ "NavLights", "AntiColl", "LandTaxi", "Formation", "PanelLights" }) do
+for _, c in ipairs({ "NavLights", "AntiColl", "LandTaxi", "Formation", "PanelLights", "FloodLight" }) do
 	dev:listen_command(device_commands[c])
 end
 
@@ -28,6 +28,7 @@ function SetCommand(command, value)
 	elseif command == C.LandTaxi then landtaxi = math.floor(value * 2 + 0.5); set_arg(127, landtaxi / 2)   -- 0 off, 1 taxi, 2 landing
 	elseif command == C.Formation then formation = math.max(0, math.min(1, value)); set_arg(128, formation)
 	elseif command == C.PanelLights then panel = math.max(0, math.min(1, value)); set_arg(129, panel)
+	elseif command == C.FloodLight then flood = math.max(0, math.min(1, value)); set_arg(130, flood)
 	end
 end
 
@@ -43,9 +44,9 @@ function update()
 	ext(195, pwr and formation or 0)                                         -- formation strips
 	ext(200, (pwr and gear_down and landtaxi == 1) and 1 or 0)               -- taxi light
 	ext(208, (pwr and gear_down and landtaxi == 2) and 1 or 0)               -- landing light
-	ext(22, 0)                                                               -- refuelling probe (stowed)
 	setp("PANEL_LIGHTS", pwr and panel or 0)
 	set_arg(300, pwr and panel or 0)                                          -- panel backlighting (cockpit model glow)
+	set_arg(301, pwr and flood or 0)                                          -- flood light brightness
 end
 
 need_to_be_closed = false

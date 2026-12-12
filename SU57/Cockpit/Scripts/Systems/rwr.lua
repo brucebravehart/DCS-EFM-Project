@@ -36,6 +36,10 @@ local function contact(i, field)
 	return getp("RWR_CONTACT" .. s .. field)
 end
 
+-- EW panel (roadmap EW-5): receiver power switch (arg 142) and tone volume knob (arg 143). On at start.
+local power_sw, volume = true, 0.8
+dev:listen_command(device_commands.RWRPower); dev:listen_command(device_commands.RWRVolume)
+
 local function clear()
 	for i = 1, N do
 		local p = "RWR_T" .. i .. "_"
@@ -59,19 +63,33 @@ local function tone(state)
 	end
 end
 
+local function set_volume()
+	for _, s in pairs(snd) do pcall(function() s:update(nil, volume, nil) end) end     -- pitch, gain, low-pass
+end
+
+function SetCommand(command, value)
+	if command == device_commands.RWRPower then power_sw = on(value); set_arg(142, power_sw and 1 or 0)
+	elseif command == device_commands.RWRVolume then
+		volume = math.max(0, math.min(1, value)); set_arg(143, volume); set_volume()
+	end
+end
+
 function post_initialize()
 	clear()
+	set_arg(142, 1); set_arg(143, volume)
 	pcall(function()
 		local host = create_sound_host("SU57_RWR_TONES", "HEADPHONES", 0, 0, 0)
 		snd.new    = host:create_sound("Aircrafts/SU57/su57_rwr_new")
 		snd.lock   = host:create_sound("Aircrafts/SU57/su57_rwr_lock")
 		snd.launch = host:create_sound("Aircrafts/SU57/su57_rwr_launch")
 	end)
+	set_volume()
 end
 
 function update()
 	-- avSimpleRWR starts switched off and reports nothing until powered (the A-4E-C does the same every frame)
-	local powered = ac_power()
+	local powered = power_sw and ac_power()
+	setp("RWR_OFF", powered and 0 or 1)
 	try(dev, "set_power", powered)
 	if not powered then clear(); tone(""); known = {}; return end
 	blink_t = (blink_t + device_timer_dt) % 0.5

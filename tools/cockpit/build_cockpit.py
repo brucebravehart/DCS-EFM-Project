@@ -49,7 +49,7 @@ HW_HOOD = 0.40                       # half width of the glareshield crown
 PANEL_LIGHT_ARG = 300   # cockpit arg: panel backlighting 0..1 (Systems/lights.lua: knob 129 x DC power)
 
 
-def material(name, rgb=None, image=None, glass=False, glow=None):
+def material(name, rgb=None, image=None, glass=False, glow=None, nrm=None):
     """EDM material: plain colour (16x16 PNG 'su57_cpt_col_*'), a painted texture from make_textures.py, or
     clear canopy / HUD glass. glow: emissive map (legends only) whose 'Emissive Value' is keyed 0 -> 1 on
     PANEL_LIGHT_ARG; objects using it get EDMProps.EMISSIVE_ARG in set_glow_args()."""
@@ -69,8 +69,21 @@ def material(name, rgb=None, image=None, glass=False, glow=None):
         img = solid_image("su57_cpt_col_" + name.replace("su57_cpt_", ""), TEXDIR, rgb)
     if img:
         link_image(m, g, img, "Base Color")
+    if nrm and g is not None and os.path.exists(os.path.join(TEXDIR, nrm + ".png")):      # make_textures.panel_normals
+        ni = bpy.data.images.load(os.path.join(TEXDIR, nrm + ".png")); ni.colorspace_settings.name = "Non-Color"
+        sock = next((s.name for s in g.inputs if s.name.startswith("Normal")), None)
+        if sock: link_image(m, g, ni, sock)
     if glass:
         setup_glass(m, g, (0.95, 0.95, 0.92), TEXDIR, name + "_dirt")
+    return m
+
+
+def mirror_material():
+    """DCS's own mirror shader (roadmap CP-8): the surface shows the rear view set up by mirrors_data in
+    mainpanel_init.lua when mirrors are on in the DCS options (M key)."""
+    m, g = new_material("su57_cpt_mirror", "EDM_Mirror_Material")
+    if g is not None:
+        link_image(m, g, solid_image("su57_cpt_col_mirror", TEXDIR, (0.70, 0.74, 0.78)), "Base Color")
     return m
 
 
@@ -88,7 +101,7 @@ def make_materials():
         "grip":    material("su57_cpt_grip",    (0.03, 0.03, 0.03)),
         "red":     material("su57_cpt_red",     (0.65, 0.06, 0.04)),
         "hose":    material("su57_cpt_hose",    (0.18, 0.22, 0.16)),
-        "mirror":  material("su57_cpt_mirror",  (0.70, 0.74, 0.78)),
+        "mirror":  mirror_material(),
         "wall":    material("su57_cpt_wall_m",  image="su57_cpt_wall"),
         "floor":   material("su57_cpt_floor_m", image="su57_cpt_floor"),
         "hood":    material("su57_cpt_hood_m",  image="su57_cpt_hood"),
@@ -101,7 +114,7 @@ def make_materials():
         "glass":   material("su57_cpt_glass", glass=True),
     }
     for key_, S in L.SURFACES.items():                 # painted panel plates
-        M["surf_" + key_] = material(S["tex"] + "_m", image=S["tex"], glow=S["tex"] + "_glow")
+        M["surf_" + key_] = material(S["tex"] + "_m", image=S["tex"], glow=S["tex"] + "_glow", nrm=S["tex"] + "_nrm")
     for g in L.GAUGES:                                 # gauge dials
         M["dial_" + g[5]] = material(f"su57_cpt_gauge_{g[5]}_m", image=f"su57_cpt_gauge_{g[5]}")
     return M
@@ -297,17 +310,43 @@ def build_mfds():
         box(f"MFD_{side}_Screen", L.point(S, s0, t0, 0.0205), axes, (sw / 2, sh / 2, 0.0005), "screen")
         for nm, ds, dt in mfd_keys(sw / 2, sh / 2, L.MFD_KEYS):
             if nm == page_key: continue                   # animated below
+            if nm in L.MFD_PAGE_KEYS[side]:                # direct page key: animated, clickable
+                bezel_button(L.MFD_PAGE_ARG0[side] + L.MFD_PAGE_KEYS[side].index(nm), S, s0 + ds, t0 + dt, "grip")
+                continue
             box(f"MFD_{side}_Key_{nm}", L.point(S, s0 + ds, t0 + dt, 0.0225), axes, (0.0055, 0.0055, 0.0025), "grip")
         for suffix, (ds, dt) in (("CENTER", (0, 0)), ("DOWN", (0, -0.10)), ("RIGHT", (0.10, 0))):
             connector(f"PNT_MFI_{side}_{suffix}", Matrix.Translation(d2b(L.point(S, s0 + ds, t0 + dt, 0.0215))),
                       half=0.01)
-        arg = L.MFD_PAGE_BTN[side]
-        mtx = frame_matrix(L.point(S, s0, t0 - sh / 2 - L.MFD_KEY_OUT, 0.020), S["U"], S["N"])
-        mount = empty(f"SW_{arg}_Mount", matrix=mtx, size=0.02)
-        mv = empty(f"SW_{arg}_Anim", parent=mount, size=0.02)
-        mesh(f"SW_{arg}_Cap", "box", (0.011, 0.011, 0.006), (0, 0, 0.003), "white", mv)
-        key(mv, f"{arg}_BTN", [(100, Vector((0, 0, 0))), (200, Vector((0, 0, -0.003)))], "loc")
-        connector(f"PNT_{arg}", mtx @ Matrix.Translation((0, 0, 0.006)), half=0.012)
+        bezel_button(L.MFD_PAGE_BTN[side], S, s0, t0 - sh / 2 - L.MFD_KEY_OUT, "white")
+
+
+def bezel_button(arg, S, s, t, mat):
+    """Clickable bezel key on display surface S: pressed 3 mm at arg = 1, connector PNT_<arg>."""
+    mtx = frame_matrix(L.point(S, s, t, 0.020), S["U"], S["N"])
+    mount = empty(f"SW_{arg}_Mount", matrix=mtx, size=0.02)
+    mv = empty(f"SW_{arg}_Anim", parent=mount, size=0.02)
+    mesh(f"SW_{arg}_Cap", "box", (0.011, 0.011, 0.006), (0, 0, 0.003), mat, mv)
+    key(mv, f"{arg}_BTN", [(100, Vector((0, 0, 0))), (200, Vector((0, 0, -0.003)))], "loc")
+    connector(f"PNT_{arg}", mtx @ Matrix.Translation((0, 0, 0.006)), half=0.010)
+
+
+def build_flood_lights():
+    """Two spot lights on the canopy bow shining down on the consoles and the panel (roadmap CP-4). Brightness is keyed
+    on L.FLOOD_ARG (0 = off); a short range keeps the light inside the cockpit."""
+    for side in (-1, 1):
+        data = bpy.data.lights.new(f"Flood_{side}", "SPOT")
+        if data.node_tree: data.node_tree.links.clear()      # Blender 5 default emission node: the exporter chokes on its RGBA
+        data.color = (0.80, 1.0, 0.92); data.energy = 4.0; data.spot_size = math.radians(110); data.spot_blend = 0.6
+        data.use_custom_distance = True; data.cutoff_distance = 1.3; data.specular_factor = 0.2
+        ob = bpy.data.objects.new(f"Flood_{side}", data)
+        pos, aim = Vector(d2b((0.30, 0.33, side * 0.20))), Vector(d2b((0.25, -0.40, side * 0.26)))
+        ob.location = pos; ob.rotation_mode = "QUATERNION"
+        ob.rotation_quaternion = (aim - pos).to_track_quat("-Z", "Y")
+        shapes.EXPORT.objects.link(ob)
+        data.animation_data_create(); data.animation_data.action = bpy.data.actions.new(f"{L.FLOOD_ARG}_flood_{side}")
+        for fr, e in ((100, 0.0), (200, 4.0)):
+            data.energy = e; data.keyframe_insert("energy", frame=fr)
+        ob.EDMProps.LIGHT_POWER_ARG = L.FLOOD_ARG
 
 
 # ================================================================ standby gauges
@@ -481,8 +520,8 @@ def build_switch(arg, kind, S, s, t):
 def build_switches():
     for arg, (kind, sk, s, t, _) in L.SWITCHES.items():
         build_switch(arg, kind, L.SURFACES[sk], s, t)
-    for sk, s, t, r in (("rcon", 0.05, 0.04, 0.012), ("rcon", 0.14, 0.04, 0.012), ("lcon", 0.06, 0.045, 0.016)):
-        S = L.SURFACES[sk]; N = Vector(S["N"])       # decorative knobs (radio, oxygen) without arguments
+    for sk, s, t, r in (("lcon", 0.06, 0.045, 0.016),):
+        S = L.SURFACES[sk]; N = Vector(S["N"])       # decorative oxygen knob without an argument
         cylinder(f"Deco_Knob_{sk}_{s}", tuple(Vector(L.point(S, s, t)) + N * 0.008), tuple(N), r, 0.016, "grip", seg=16)
 
 
@@ -525,6 +564,7 @@ def main():
     build_stick()
     build_throttle()
     build_switches()
+    build_flood_lights()
     add_boxes()
     set_glow_args(export)
 

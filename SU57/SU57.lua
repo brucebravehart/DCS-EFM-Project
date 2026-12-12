@@ -7,28 +7,41 @@ local SHAPE = "Su-57"   -- Shapes/Su-57.edm, built by tools/exterior/build_exter
 
 local function wing_store(clsids)
 	local t = {}
-	for i, c in ipairs(clsids) do t[i] = { CLSID = c } end
+	for i, c in ipairs(clsids) do t[i] = (type(c) == "table") and c or { CLSID = c } end
 	return t
 end
+-- Store pushed off by an ejector although the pylon is a rail (Type = 1 per launcher, as the stock Su-34 / J-11A do)
+local function ejected(clsid) return { CLSID = clsid, Type = 1 } end
 
 -- Stock DCS weapons as stand-ins (CLSIDs as used by the Su-34 / MiG-29 in this DCS install).
 -- The custom Su-57 weapons in Weapons/SU57_Weapons.lua are not loaded yet (see entry.lua).
 SU57_STOCK = {
 	R77  = "{B4C01D60-A8A3-4237-BD72-CA7655BC0FE9}",   -- R-77      (stand-in for R-77M / R-37M)
 	R73  = "{FBC29BFE-3D24-4C64-B81D-941239D12249}",   -- R-73      (stand-in for R-74M2)
-	-- Air-to-ground stand-ins left out: "{X-31P}" etc. are missile CLSIDs used inside launcher
-	-- definitions, not pylon store CLSIDs, and made db_scan assert (db_units.lua:34).
+	-- Free-fall bombs: pylon stores of the stock J-11A (CoreMods/aircraft/ChinaAssetPack) and Su-34 payloads
+	FAB500 = "{37DCC01E-9E02-432F-B61D-10C166CA2798}", -- FAB-500 M62 (stand-in for KAB-500 class bombs)
+	FAB250 = "{3C612111-C7AD-476E-8A8E-2485812F4E5C}", -- FAB-250
+	-- Guided missiles left out: "{X-31P}" etc. need adapter pylons and made db_scan assert here (db_units.lua:34).
 }
 local W = SU57_STOCK
-local AA_WING_OUT = wing_store({ W.R77, W.R73 })
-local WING_MID    = wing_store({ W.R77, W.R73 })
-local WING_IN     = wing_store({ W.R77, W.R73 })
-local MAIN_BAY    = wing_store({ W.R77 })
+-- R-77 on a wing pylon hangs on the AKU-170 ejector, the R-73 on a rail
+local AA_WING_OUT = wing_store({ ejected(W.R77), W.R73 })
+local WING_MID    = wing_store({ ejected(W.R77), W.R73, ejected(W.FAB500), ejected(W.FAB250) })
+local WING_IN     = wing_store({ ejected(W.R77), W.R73, ejected(W.FAB500), ejected(W.FAB250) })
+local MAIN_BAY    = wing_store({ W.R77, W.FAB500, W.FAB250 })
 local SIDE_BAY    = wing_store({ W.R73 })
 
 -- pylon(number, type, x, y, z, params, launchers). Positions in the model frame (x fwd, y up, z right).
-local function st(n, x, y, z, launchers)
-	return pylon(n, 0, x, y, z, { use_full_connector_position = true, connector = "Pylon" .. n }, launchers)
+-- type 0 = rail launch (the missile fires off the rail at once); type 1 = ejector: the store is pushed away along
+-- eject_dir, falls clear and then lights its motor. Stock DCS uses 1 on every ejector station (F-14B Phoenix and
+-- belly stations, F/A-18C fuselage AIM-7 / AIM-120 stations with eject_dir), 0 on rails (F-14B glove LAU-7).
+-- The Su-57's main bays have UVKU-50 ejection launchers (straight down out of the bay); the side bays have
+-- VPU-50 rails, and the wing pylons are rails.
+local EJECT_DOWN = { 0, -1, 0 }
+local function st(n, x, y, z, launchers, eject_dir)
+	local params = { use_full_connector_position = true, connector = "Pylon" .. n }
+	if eject_dir then params.eject_dir = eject_dir end
+	return pylon(n, eject_dir and 1 or 0, x, y, z, params, launchers)
 end
 
 SU57 = {
@@ -37,7 +50,7 @@ SU57 = {
 	DisplayNameShort = _('Su-57'),
 	ViewSettings     = ViewSettings,
 	-- Picture / Rate / CanopyGeometry: present in every stock aircraft; db_scan asserts without them
-	Picture          = "Su-27.png",   -- stand-in encyclopedia picture
+	Picture          = "Su-57.png",   -- ImagesGUI/Su-57.png (tools/menu_art/make_menu_art.py), as the stock J-11A / JF-17 do
 	Rate             = 50,            -- reward points in multiplayer
 	CanopyGeometry   = makeAirplaneCanopyGeometry(LOOK_GOOD, LOOK_GOOD, LOOK_AVERAGE),
 
@@ -61,7 +74,7 @@ SU57 = {
 	mapclasskey = "P0091000024",
 	attribute   = { wsType_Air, wsType_Airplane, wsType_Fighter, WSTYPE_PLACEHOLDER, "Multirole fighters", "Refuelable" },
 	Categories  = { "{78EFB7A2-FD52-4b57-A6A6-3BF0E1D6555F}", "Interceptor" },
-	Countries   = { "Russia" },
+	Countries   = { "Russia", "Algeria", "CJTF Red", "CJTF Blue", "USAF Aggressors" },   -- names as in DCS's db_countries
 	country_of_origin = "RUS",
 
 	-- Mass (kg)
@@ -119,7 +132,7 @@ SU57 = {
 	crew_size  = 1,
 	is_tanker  = false,
 	tanker_type = 2,           -- probe
-	air_refuel_receptacle_pos = { 7.6, 1.1, -0.6 },
+	air_refuel_receptacle_pos = { 7.64, 1.05, -0.50 },   -- tip of the raised probe (build_exterior.py add_probe)
 	wing_tip_pos = { -5.10, -0.05, 7.15 },
 
 	engines_count   = 2,
@@ -194,8 +207,28 @@ SU57 = {
 			},
 		},
 	},
+	-- Mission-editor failures (roadmap FM-6), handled by SU57_EFM.dll ed_fm_on_planned_failure (ids are the FM's).
+	Failures = {
+		{ id = "ENG_L", label = _("Left engine flameout"),         enable = false, hh = 0, mm = 0, mmint = 1, prob = 100 },
+		{ id = "ENG_R", label = _("Right engine flameout"),        enable = false, hh = 0, mm = 0, mmint = 1, prob = 100 },
+		{ id = "GEN_L", label = _("Left generator"),               enable = false, hh = 0, mm = 0, mmint = 1, prob = 100 },
+		{ id = "GEN_R", label = _("Right generator"),              enable = false, hh = 0, mm = 0, mmint = 1, prob = 100 },
+		{ id = "HYD",   label = _("Hydraulic system 1 (slower controls, no gear)"), enable = false, hh = 0, mm = 0, mmint = 1, prob = 100 },
+		{ id = "HYD2",  label = _("Hydraulic system 2 (slower controls)"), enable = false, hh = 0, mm = 0, mmint = 1, prob = 100 },
+		{ id = "FIRE_L", label = _("Left engine fire"),            enable = false, hh = 0, mm = 0, mmint = 1, prob = 100 },
+		{ id = "FIRE_R", label = _("Right engine fire"),           enable = false, hh = 0, mm = 0, mmint = 1, prob = 100 },
+		{ id = "FCS",   label = _("FCS computer (DIRECT mode)"),   enable = false, hh = 0, mm = 0, mmint = 1, prob = 100 },
+		{ id = "GEAR",  label = _("Landing gear jammed"),          enable = false, hh = 0, mm = 0, mmint = 1, prob = 100 },
+		{ id = "PITOT", label = _("Air data (IAS frozen)"),        enable = false, hh = 0, mm = 0, mmint = 1, prob = 100 },
+	},
 	-- Mission-editor options (Additional Properties), read in the cockpit Lua with get_aircraft_property().
 	AddPropAircraft = {
+		{ id = "TVC_OFF", control = "checkbox", label = _("TVC switched OFF at start"), defValue = false, playerOnly = true },
+		{ id = "HUD_DECLUTTER", control = "checkbox", label = _("HUD decluttered at start"), defValue = false, playerOnly = true },
+		{ id = "BINGO", control = "comboList", label = _("Bingo fuel (kg)"), defValue = 2000, wCtrl = 150, playerOnly = true,
+		  values = { { id = 1000, dispName = "1000" }, { id = 1500, dispName = "1500" }, { id = 2000, dispName = "2000" },
+		             { id = 2500, dispName = "2500" }, { id = 3000, dispName = "3000" }, { id = 4000, dispName = "4000" },
+		             { id = 5000, dispName = "5000" } } },
 		{ id = "CM_AUTO", control = "checkbox", label = _("Countermeasures program AUTO at start"), defValue = false,
 		  playerOnly = true },
 		{ id = "PANEL_LIGHTS", control = "checkbox", label = _("Cockpit panel lighting on at start"), defValue = false,
@@ -221,21 +254,21 @@ SU57 = {
 		st(2,  -1.90, -0.30, -4.60, WING_MID),     -- left wing mid
 		st(3,  -0.90, -0.40, -3.20, WING_IN),      -- left wing inner
 		st(4,  -0.05, -0.08, -2.37, SIDE_BAY),     -- left side bay (wing-root fairing)
-		st(5,  -0.15,  0.05, -0.30, MAIN_BAY),     -- main bay front left
-		st(6,  -4.25,  0.05, -0.30, MAIN_BAY),     -- main bay rear left
-		st(7,  -4.25,  0.05,  0.30, MAIN_BAY),     -- main bay rear right
-		st(8,  -0.15,  0.05,  0.30, MAIN_BAY),     -- main bay front right
+		st(5,  -0.15,  0.05, -0.30, MAIN_BAY, EJECT_DOWN),     -- main bay front left (UVKU-50 ejector)
+		st(6,  -4.25,  0.05, -0.30, MAIN_BAY, EJECT_DOWN),     -- main bay rear left
+		st(7,  -4.25,  0.05,  0.30, MAIN_BAY, EJECT_DOWN),     -- main bay rear right
+		st(8,  -0.15,  0.05,  0.30, MAIN_BAY, EJECT_DOWN),     -- main bay front right
 		st(9,  -0.05, -0.08,  2.37, SIDE_BAY),     -- right side bay
 		st(10, -0.90, -0.40,  3.20, WING_IN),
 		st(11, -1.90, -0.30,  4.60, WING_MID),
 		st(12, -2.80, -0.25,  6.10, AA_WING_OUT),
 	},
 
-	-- Only tasks that have a payload in UnitPayloads/Su-57.lua (all air-to-air). SEAD / CAS / strike come back
-	-- with air-to-ground payloads (roadmap W-2). Missions saved with a Su-57 group on those tasks stop loading
-	-- that task; acceptable while the mod is 0.x (CHANGELOG).
+	-- Only tasks that have a payload in UnitPayloads/Su-57.lua: air-to-air, and free-fall bombs (roadmap W-2).
+	-- SEAD / antiship / pinpoint strike need guided weapons and stay out.
 	Tasks = {
 		aircraft_task(CAP), aircraft_task(Escort), aircraft_task(FighterSweep), aircraft_task(Intercept),
+		aircraft_task(CAS), aircraft_task(GroundAttack), aircraft_task(RunwayAttack),
 	},
 	DefaultTask = aircraft_task(CAP),
 
@@ -324,6 +357,7 @@ SU57 = {
 		21,                 -- airbrake
 		22,                 -- refuelling probe
 		26, 27,             -- weapon bay doors (left/right)
+		35,                 -- drag chute (EFM.cpp FM_CHUTE_ARG)
 		38,                 -- canopy
 		89, 90,             -- nozzle area (left/right)
 		91, 92, 93, 94,     -- TVC nozzle pitch / yaw

@@ -21,6 +21,13 @@ struct FcsInput {
     Vec3 M_free;                           // aero+thrust moment with zero control deflection (std)
     ControlPower cp{};
     double thrust_L = 0, thrust_R = 0;     // N
+    double hyd_rate = 1;                   // actuator rate factor: 1 both hydraulic systems, 0.5 one failed
+    // Autopilot (roadmap FM-7, EFM.cpp): when ap is set the pilot's stick is replaced by a load-factor and a
+    // roll-rate command; all protections (AoA / g limiter) stay in the loop.
+    bool ap = false; double ap_nz = 1, ap_p = 0;
+    // Damaged surfaces (FM-5): rolling moment per rad of symmetric stabilator / flap that one-sided damage leaves
+    // (EFM.cpp). The roll allocation cancels it, as surface monitoring in a real FBW does.
+    double roll_per_dh = 0, roll_per_flap = 0;
 };
 
 struct FcsOutput {

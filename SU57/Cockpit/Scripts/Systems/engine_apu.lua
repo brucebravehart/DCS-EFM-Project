@@ -3,7 +3,10 @@
 -- Start button. The FM spins the core with the APU air starter, lights at 22 % N2 and settles at 66 %.
 -- Autostart / autostop (RShift+Home / End) run inside the FM; FM_AUTO_SEQ tells this device to move the
 -- switches with it (1 = autostart running: battery, pumps, masters ON; 2 = autostop: pumps and masters OFF).
--- Fuel reaches an engine only with its pump AND master ON: ENG_FUEL_CUT_x = 1 otherwise (0 = normal, so the
+-- Crossfeed (КОЛЬЦ, roadmap EN-6): with it ON one running pump feeds both engines, so a failed pump does not cost an
+-- engine. Fire handles (EN-5): FIRE_HANDLE_x makes the FM shut that engine's fuel and fire its extinguisher bottle.
+-- Fuel dump (EN-7) and the refuelling probe (FM-9b) are commands to the FM: FUEL_DUMP_CMD, PROBE_CMD.
+-- Fuel reaches an engine only with a pump AND its master ON: ENG_FUEL_CUT_x = 1 otherwise (0 = normal, so the
 -- FM sees "fuel on" before this script first runs, e.g. on hot and air starts).
 dofile(LockOn_Options.script_path .. "Systems/common.lua")
 
@@ -12,9 +15,12 @@ local DT = 0.05
 make_default_activity(DT)
 
 local apu, pumpL, pumpR, masterL, masterR = false, false, false, false, false
+local xfeed, dump, probe = false, false, false
+local fire = { L = false, R = false }
 local start_pulse = { L = 0, R = 0 }
 
-for _, c in ipairs({ "APU", "EngStartL", "EngStartR", "FuelPumpL", "FuelPumpR", "EngMasterL", "EngMasterR" }) do
+for _, c in ipairs({ "APU", "EngStartL", "EngStartR", "FuelPumpL", "FuelPumpR", "EngMasterL", "EngMasterR",
+                     "FireHandleL", "FireHandleR", "Crossfeed", "CrossfeedToggle", "FuelDump", "FuelDumpToggle", "Probe", "ProbeToggle" }) do
 	dev:listen_command(device_commands[c])
 end
 
@@ -33,6 +39,17 @@ function SetCommand(command, value)
 	elseif command == C.FuelPumpR then pumpR = on(value); set_arg(109, pumpR and 1 or 0)
 	elseif command == C.EngMasterL then masterL = on(value); set_arg(110, masterL and 1 or 0)
 	elseif command == C.EngMasterR then masterR = on(value); set_arg(111, masterR and 1 or 0)
+	elseif command == C.Crossfeed or command == C.CrossfeedToggle then
+		if command == C.Crossfeed then xfeed = on(value) elseif on(value) then xfeed = not xfeed end
+		set_arg(104, xfeed and 1 or 0)
+	elseif command == C.FuelDump or command == C.FuelDumpToggle then
+		if command == C.FuelDump then dump = on(value) elseif on(value) then dump = not dump end
+		set_arg(103, dump and 1 or 0)
+	elseif command == C.Probe or command == C.ProbeToggle then
+		if command == C.Probe then probe = on(value) elseif on(value) then probe = not probe end
+		set_arg(131, probe and 1 or 0)
+	elseif command == C.FireHandleL then fire.L = on(value); set_arg(112, fire.L and 1 or 0)
+	elseif command == C.FireHandleR then fire.R = on(value); set_arg(113, fire.R and 1 or 0)
 	elseif command == C.EngStartL then
 		set_arg(106, on(value) and 1 or 0)
 		if on(value) and masterL and dc_power() then start_pulse.L = 0.5 end
@@ -72,8 +89,13 @@ function update()
 	start_pulse.R = math.max(0, start_pulse.R - DT)
 	setp("ENG_PUMP_L", pumpL and 1 or 0)
 	setp("ENG_PUMP_R", pumpR and 1 or 0)
-	setp("ENG_FUEL_CUT_L", (pumpL and masterL) and 0 or 1)
-	setp("ENG_FUEL_CUT_R", (pumpR and masterR) and 0 or 1)
+	local feed_l, feed_r = pumpL or (xfeed and pumpR), pumpR or (xfeed and pumpL)
+	setp("ENG_FUEL_CUT_L", (feed_l and masterL) and 0 or 1)
+	setp("ENG_FUEL_CUT_R", (feed_r and masterR) and 0 or 1)
+	setp("ENG_XFEED", xfeed and 1 or 0)
+	setp("FIRE_HANDLE_L", fire.L and 1 or 0); setp("FIRE_HANDLE_R", fire.R and 1 or 0)
+	setp("FUEL_DUMP_CMD", (dump and dc_power()) and 1 or 0)
+	setp("PROBE_CMD", probe and 1 or 0)
 end
 
 need_to_be_closed = false

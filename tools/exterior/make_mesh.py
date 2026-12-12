@@ -180,7 +180,7 @@ def fin(side):
         if sgn * side < 0: G = G[:, ::-1]
         def uvf(pt, n):   # side-view island in the empty top-view area ahead of the wing tips
             h = (pt[1] - FIN["y"]) / np.cos(cant)
-            return (0.02 + (FIN["root_x_le"] - pt[0]) * 0.055, (0.01 if side > 0 else 0.38) + h * 0.045)
+            return (0.02 + (FIN["root_x_le"] - pt[0]) * 0.055 + (FIN_INNER_DU if sgn * side < 0 else 0), (0.01 if side > 0 else 0.38) + h * 0.045)
         p.quad_grid(G, uvf)
         rows_ = G if sgn * side > 0 else G[:, ::-1]
         if sgn == 1: top_tip, top_root = rows_[-1], rows_[0]

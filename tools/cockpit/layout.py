@@ -80,10 +80,11 @@ SUBPANELS = [
     ("lcon", 0.005, 0.185, 0.62, 0.715, "ЭЛЕКТРОПИТАНИЕ"),
     ("lcon", 0.005, 0.070, 0.28, 0.615, "ЗАПУСК"),
     ("lcon", 0.005, 0.185, 0.09, 0.275, "ДВИГАТЕЛИ / ТОПЛИВО"),
-    ("lcon", 0.005, 0.185, 0.005, 0.085, "КИСЛОРОД"),
-    ("rcon", 0.005, 0.185, 0.36, 0.555, "ПОДСВЕТ"),
-    ("rcon", 0.005, 0.185, 0.17, 0.355, "ШАССИ / ФОНАРЬ"),
-    ("rcon", 0.005, 0.185, 0.005, 0.165, "СВЯЗЬ"),
+    ("lcon", 0.005, 0.185, 0.005, 0.085, "О2 / ПОЖАРОТУШЕНИЕ"),
+    ("rcon", 0.005, 0.185, 0.46, 0.555, "ПОДСВЕТ"),
+    ("rcon", 0.005, 0.185, 0.36, 0.455, "АВТОПИЛОТ"),
+    ("rcon", 0.005, 0.185, 0.17, 0.355, "ШАССИ / ФОНАРЬ / ЗАПРАВКА"),
+    ("rcon", 0.005, 0.185, 0.005, 0.165, "РЭБ"),
     ("panel", 0.010, 0.700, 0.004, 0.075, "ВООРУЖЕНИЕ"),
     ("lwing", 0.006, 0.089, 0.205, 0.372, "ФАРЫ"),
     ("lwing", 0.006, 0.089, 0.010, 0.198, "ШАССИ"),
@@ -109,8 +110,29 @@ SWITCHES = {
     125: ("sw2", "lwing", 0.027, 0.245, "АНО"),
     126: ("sw2", "lwing", 0.068, 0.245, "МАЯК"),
     127: ("sw3", "lwing", 0.047, 0.320, "ФАРА"),
-    128: ("knob", "rcon", 0.060, 0.415, "СТРОЙ"),
-    129: ("knob", "rcon", 0.130, 0.415, "ПОДСВ"),
+    128: ("knob", "rcon", 0.040, 0.502, "СТРОЙ"),
+    129: ("knob", "rcon", 0.095, 0.502, "ПОДСВ"),
+    130: ("knob", "rcon", 0.150, 0.502, "ЗАЛИВ"),    # flood light
+    # fuel: crossfeed, dump; fire handles (pull = fuel off + extinguisher)
+    104: ("sw2", "lcon", 0.095, 0.225, "КОЛЬЦ"),
+    103: ("sw2", "lcon", 0.095, 0.140, "СЛИВ"),
+    112: ("sw2", "lcon", 0.110, 0.042, "ЛЕВ"),
+    113: ("sw2", "lcon", 0.155, 0.042, "ПРАВ"),
+    # autopilot (Systems/flight_aids.lua)
+    151: ("btn", "rcon", 0.034, 0.404, "СТАБ"),
+    152: ("btn", "rcon", 0.075, 0.404, "ВЫС"),
+    153: ("btn", "rcon", 0.116, 0.404, "ГОР"),
+    154: ("btn", "rcon", 0.157, 0.404, "ОТКЛ"),
+    # refuelling probe, drag chute
+    131: ("sw2", "rcon", 0.040, 0.215, "ШТАНГА"),
+    155: ("btn", "rcon", 0.095, 0.215, "ПАРАШ"),
+    # EW panel: receiver power and volume, jammer, program; bingo fuel, stopwatch
+    142: ("sw2", "rcon", 0.040, 0.112, "СПО"),
+    143: ("knob", "rcon", 0.095, 0.112, "ГРОМК"),
+    141: ("btn", "rcon", 0.150, 0.112, "ПОМЕХА"),
+    144: ("btn", "rcon", 0.040, 0.045, "ПРОГР"),
+    156: ("knob", "rcon", 0.095, 0.045, "ОСТАТ"),
+    157: ("btn", "rcon", 0.150, 0.045, "СЕК"),
     121: ("sw2", "rcon", 0.040, 0.300, "ТОРМ"),
     122: ("sw2", "rcon", 0.095, 0.300, "ФОНАРЬ"),
     123: ("sw2", "rcon", 0.150, 0.300, "АВАР ШАС"),
@@ -130,13 +152,19 @@ SWITCHES = {
     150: ("knob", "ufcp", 0.024, 0.025, "ТЧК"),     # steerpoint (Systems/nav.lua)
     120: ("gear", "lwing", 0.047, 0.090, ""),
 }
-GUARDED = {123, 138, 135}                       # red guard / red cap
+GUARDED = {123, 138, 135, 103, 112, 113}                       # red guard / red cap
 MFD = {"L": dict(u=-0.175, v=0.035), "R": dict(u=0.175, v=0.035)}
 MFD_SCREEN = (0.300, 0.225)     # w, h: ~15" 4:3 displays as in the Su-57 (photo)
 MFD_BEZEL = (0.340, 0.265)      # 20 mm frame carrying the keys
 MFD_KEYS = (9, 6)               # keys per top / bottom row, per side column
 MFD_KEY_OUT = 0.010             # key centres outside the screen edge
 MFD_PAGE_BTN = {"L": 145, "R": 146}             # bottom-centre bezel key on each display
+# direct page keys (roadmap AV-9), in the order of the page labels in MFI_pages.lua; args MFD_PAGE_ARG0 + index
+# (the up-front panel hides the inner half of both top rows from the pilot, so only outer top keys are used)
+_BOTTOM = ("B1", "B2", "B3", "B5", "B6", "B7")
+MFD_PAGE_KEYS = {"L": ("T2", "T3") + _BOTTOM, "R": ("T5", "T6") + _BOTTOM}
+MFD_PAGE_ARG0 = {"L": 170, "R": 178}
+FLOOD_ARG = 301                                 # flood light brightness (Systems/lights.lua)
 
 # ---------------------------------------------------------------- gauges: (surface, s, t, radius, arg, dial, label)
 # None: the Su-57 cockpit is all glass (photo); the standby data are on the MFI pages. Args 200 / 202 / 204 / 212

@@ -130,34 +130,43 @@ grime = np.clip(-H, 0, 1) * 0.35 + noise * 0.04
 col *= (1 - grime)[..., None]
 
 # insignia: red star with white/blue edge on fins and lower wings
-def star(cx, cy, r):
+def star(cx, cy, r, up=-1):
     pts = []
     for k in range(10):
         a = -np.pi / 2 + k * np.pi / 5; rr = r if k % 2 == 0 else r * 0.40
-        pts.append((cx + rr * np.cos(a), cy + rr * np.sin(a)))
+        pts.append((cx + rr * np.cos(a), cy - up * rr * np.sin(a)))
     return pts
 img = Image.fromarray(np.clip(col, 0, 255).astype(np.uint8)); d = ImageDraw.Draw(img)
-spots = [fin_px(-7.4, 1.2, 1), fin_px(-7.4, 1.2, -1)]
-for side in (1, -1): spots.append(px(-4.6, side * 5.4, True))
-for cx, cy in spots:
+# (x, y, direction of the star's top point in the image): the atlas v axis grows up the fins, so their stars point down
+spots = [(*fin_px(-6.85, 1.2, 1), 1), (*fin_px(-6.85, 1.2, -1), 1)]
+for side in (1, -1): spots.append((*px(-4.6, side * 5.4, True), -1))
+for cx, cy, up in spots:
     r = 0.022 * N
-    d.polygon(star(cx, cy, r * 1.22), fill=(40, 70, 150)); d.polygon(star(cx, cy, r * 1.10), fill=(235, 235, 235))
-    d.polygon(star(cx, cy, r), fill=(190, 30, 35))
+    d.polygon(star(cx, cy, r * 1.22, up), fill=(40, 70, 150)); d.polygon(star(cx, cy, r * 1.10, up), fill=(235, 235, 235))
+    d.polygon(star(cx, cy, r, up), fill=(190, 30, 35))
 col = np.asarray(img, np.float32)
 col = col * M[..., None] + 128 * (1 - M[..., None])          # neutral grey outside the islands
+
+def fin_inner(a):
+    """Copy the fins' outer-face islands to the inner-face ones (geometry.FIN_INNER_DU), which the base mesh uses."""
+    a = np.array(a); w, du = int(0.185 * N), int(round(FIN_INNER_DU * N))
+    for v0, v1 in ((0.0, 0.112), (0.372, 0.482)):
+        y0, y1 = int(v0 * N), int(v1 * N); a[y0:y1, du + int(0.01 * N):du + w + int(0.01 * N)] = a[y0:y1, int(0.01 * N):int(0.01 * N) + w]
+    return a
+col = fin_inner(col)
 
 # ---------------- RoughMet + AO + normal ----------------
 ao = np.clip(1 - ndimage.gaussian_filter(np.clip(-H, 0, 1), 4 * S) * 1.6, 0.35, 1)
 rough = np.clip(0.62 + (lab % 3 - 1) * 0.03 + np.clip(-H, 0, 1) * 0.15 + noise * 0.05, 0.3, 0.9)
 metal = np.zeros_like(rough)
-rm = np.stack([ao, rough, metal], -1)
+rm = fin_inner(np.stack([ao, rough, metal], -1))
 
 def normal_from_height(h, strength):
     gy, gx = np.gradient(h * strength)
     n = np.stack([-gx, gy, np.ones_like(h)], -1)              # OpenGL convention (+Y up)
     n /= np.linalg.norm(n, axis=-1, keepdims=True)
     return ((n * 0.5 + 0.5) * 255).astype(np.uint8)
-nrm = normal_from_height(H, 6.0 / S)
+nrm = fin_inner(normal_from_height(H, 6.0 / S))
 
 def save(name, arr, fmt):
     im = Image.fromarray(arr if arr.dtype == np.uint8 else np.clip(arr * 255, 0, 255).astype(np.uint8))
@@ -184,13 +193,13 @@ print("textures written:", OUT)
 # folder entry.lua mounts as a texture path. Same atlas, panel-line grime and insignia as the default.
 def insignia(col, low_vis=False):
     img = Image.fromarray(np.clip(col, 0, 255).astype(np.uint8)); d = ImageDraw.Draw(img)
-    for cx, cy in spots:
+    for cx, cy, up in spots:
         r = 0.022 * N
         if low_vis:   # grey outline star, as on low-visibility serial jets
-            d.polygon(star(cx, cy, r * 1.10), fill=(70, 74, 80)); d.polygon(star(cx, cy, r * 0.92), fill=(120, 126, 132))
+            d.polygon(star(cx, cy, r * 1.10, up), fill=(70, 74, 80)); d.polygon(star(cx, cy, r * 0.92, up), fill=(120, 126, 132))
         else:
-            d.polygon(star(cx, cy, r * 1.22), fill=(40, 70, 150)); d.polygon(star(cx, cy, r * 1.10), fill=(235, 235, 235))
-            d.polygon(star(cx, cy, r), fill=(190, 30, 35))
+            d.polygon(star(cx, cy, r * 1.22, up), fill=(40, 70, 150)); d.polygon(star(cx, cy, r * 1.10, up), fill=(235, 235, 235))
+            d.polygon(star(cx, cy, r, up), fill=(190, 30, 35))
     return np.asarray(img, np.float32)
 
 
@@ -204,10 +213,28 @@ def digital(cell, pal, thresholds, seed):
     return np.kron(pal[band], np.ones((cell, cell, 1), np.float32))[:N, :N]
 
 
-def write_livery(folder, title, col, low_vis=False, order=2):
+def bort_number(col, text, rgb):
+    """Side number on both faces of both fins, below the star."""
+    from PIL import ImageFont
+    try: font = ImageFont.truetype("arialbd.ttf", int(0.026 * N))
+    except OSError: font = ImageFont.load_default(int(0.026 * N))
+    img = Image.fromarray(np.clip(col, 0, 255).astype(np.uint8))
+    w = int(0.05 * N); tile = Image.new("L", (w, w), 0)
+    ImageDraw.Draw(tile).text((w / 2, w / 2), text, font=font, fill=255, anchor="mm")
+    for side, inner in ((1, 0), (-1, 0), (1, 1), (-1, 1)):
+        # atlas: u grows aft, v grows up the fin. Seen from outside, the right fin shows aft to the left, the left fin
+        # aft to the right, and the inner faces the other way round, so each needs its own flip.
+        t = tile.transpose(Image.ROTATE_180) if (side > 0) != bool(inner) else tile.transpose(Image.FLIP_TOP_BOTTOM)
+        x, y = fin_px(-6.05, 0.42, side); x += inner * FIN_INNER_DU * N
+        img.paste(Image.new("RGB", (w, w), rgb), (int(x - w / 2), int(y - w / 2)), t)
+    return np.asarray(img, np.float32)
+
+
+def write_livery(folder, title, col, low_vis=False, order=2, countries=("RUS",), bort=None, bort_rgb=(30, 60, 140)):
     col = col * (1 - grime)[..., None]
     col = insignia(col, low_vis)
-    col = col * M[..., None] + 128 * (1 - M[..., None])
+    col = fin_inner(col * M[..., None] + 128 * (1 - M[..., None]))
+    if bort: col = bort_number(col, bort, bort_rgb)
     out = os.path.join(os.path.dirname(OUT), folder)
     os.makedirs(out, exist_ok=True)
     Image.fromarray(np.clip(col, 0, 255).astype(np.uint8)).save(f"{out}/su57_airframe_diff.dds", pixel_format="DXT1")
@@ -220,7 +247,8 @@ def write_livery(folder, title, col, low_vis=False, order=2):
                  "livery = {\n"
                  '\t{ "SU57_Airframe", DIFFUSE, "su57_airframe_diff", false },   -- false = this livery folder (stock C-101 style)\n'
                  "}\n"
-                 f'name = "{title}"\ncountries = {{ "RUS" }}\norder = {order}\n')
+                 f'name = "{title}"\n' + (("countries = { " + ", ".join(f'"{c}"' for c in countries) + " }\n") if countries else "")
+                 + f"order = {order}\n")
     print("livery written:", out)
 
 
@@ -238,4 +266,14 @@ write_livery("dark_grey_lowvis", "Dark grey (low visibility)", np.where(vv2, dar
 lab3 = splinter(200, np.radians(52))
 arc = np.array([[226, 230, 232], [196, 202, 206], [160, 168, 174]], np.float32)[rng.choice(3, lab3.max() + 1, p=[0.5, 0.32, 0.18])][lab3]
 write_livery("arctic", "Arctic white-grey splinter", np.where(vv2, arc, np.float32([[[214, 218, 220]]])), order=4)
-
+# 4) first prototypes: white and grey-blue splinter in large fields, blue number
+lab4 = splinter(90, np.radians(-30))
+t50 = np.array([[222, 226, 228], [150, 166, 180], [112, 128, 144]], np.float32)[
+    np.random.default_rng(50).choice(3, lab4.max() + 1, p=[0.45, 0.35, 0.20])][lab4]
+write_livery("t50_prototype", "T-50 prototype, blue 51", np.where(vv2, t50, np.float32([[[206, 214, 220]]])), order=5, bort="51")
+# 5) aggressor: desert browns, for any country
+lab5 = splinter(150, np.radians(20))
+agg = np.array([[186, 160, 122], [128, 98, 70], [98, 104, 78]], np.float32)[
+    np.random.default_rng(64).choice(3, lab5.max() + 1, p=[0.45, 0.35, 0.20])][lab5]
+write_livery("aggressor_desert", "Aggressor, desert, red 64", np.where(vv2, agg, np.float32([[[168, 188, 200]]])), low_vis=True,
+             order=6, countries=None, bort="64", bort_rgb=(170, 30, 30))

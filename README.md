@@ -106,7 +106,11 @@ Which file to open for a typical change:
    robocopy SU57 "$env:USERPROFILE\Saved Games\DCS\Mods\aircraft\SU57" /MIR /XD Source
    ```
    (robocopy exit codes below 8 mean success). Only copy while DCS is closed.
-2. Start DCS. The Su-57 appears in the module list, in Instant Action, and in the Mission Editor (Russia).
+   Or unzip a release zip (`tools/release/make_release.py` builds `dist/SU57-<version>.zip`) into
+   `Saved Games\DCS\Mods\aircraft`. `tools/release/check_hashes.py <installed SU57 folder>` checks the copy.
+   What changed in each version: [CHANGELOG.md](CHANGELOG.md).
+2. Start DCS. The Su-57 appears in the module list, in Instant Action, in Training, and in the Mission Editor (Russia and
+   four more countries). How to fly it: [SU57/Docs/Manual.md](SU57/Docs/Manual.md).
 
 ---
 
@@ -147,17 +151,20 @@ Only run the steps whose inputs you changed. Each step lists what it writes.
 | 5 | `python tools/cockpit/make_textures.py` | `SU57/Cockpit/Textures/*.png` |
 | 6 | `blender --background --python tools/cockpit/build_cockpit.py -- SU57/Cockpit/Shape/Cockpit_Su-57.edm` | `Cockpit_Su-57.edm`, `Cockpit/Shape/Source/cockpit_su57.blend` |
 | 7 | `blender --background SU57/Shapes/Source/su57_edm_setup.blend --python tools/menu_art/render_menu_art.py` | `SU57/Shapes/Source/menu_*.png` |
-| 8 | `python tools/menu_art/make_menu_art.py` | `SU57/Skins/1/**` |
-| 9 | `python tools/missions/make_quickstart.py` | `SU57/Missions/QuickStart/*.miz` |
+| 8 | `python tools/menu_art/make_menu_art.py` | `SU57/Skins/1/**`, `SU57/ImagesGUI/Su-57.png` |
+| 9 | `python tools/missions/make_quickstart.py` | `SU57/Missions/QuickStart/*`, `SU57/Missions/Training/*` |
 | 10 | `SU57_EFM\build_mingw.bat` (UCRT64 g++ on PATH) or build `SU57_EFM` *Release / x64* in `SU57.sln` | `SU57/bin/SU57_EFM.dll` |
 | 11 | `python tools/kneeboard/make_kneeboard.py` | `SU57/Cockpit/KneeboardResources/*.dds`, `Cockpit/Scripts/KNEEBOARD/pages/*.lua` |
 | 12 | `python tools/sounds/make_sounds.py` | `SU57/Sounds/**` (audio, sdefs, sounder Lua) |
+| 13 | `python tools/l10n/make_l10n.py` (after renaming a control or key binding; names in `ru.txt`) | `SU57/l10n/ru/**` |
+| 14 | `python tools/manual/make_manual.py` (after changing a key; text in `manual.md`) | `SU57/Docs/Manual.md` |
 
 Checks that need no DCS:
 
 - **Gates (run before every DCS test):** `python tools/check/lua_check.py` (Lua syntax, 5.1 compatibility, file
   paths, command / device names), `python tools/check/args.py` (switches <-> clickables <-> key bindings),
-  `python tools/check/nav_test.py` (waypoint maths) and `python SU57_EFM/tools/fmsim/check.py` (rebuilds and runs
+  `python tools/check/nav_test.py` (waypoint maths), `ballistics_test.py` (bomb fall), `cockpit_test.py` (device logic
+  against stubs), `pages_test.py` (display pages; needs the DCS install) and `python SU57_EFM/tools/fmsim/check.py` (rebuilds and runs
   the offline flight model and compares it with `docs/DESIGN_REPORT.md` section 6). All print `PASS`.
 - **Flight model:** `sh SU57_EFM/tools/fmsim/build.sh` builds and runs the offline harness (stall speeds,
   roll rate, g limits, supercruise; results in `out/summary.txt`). Then
@@ -255,11 +262,11 @@ Larger items, roughly in order of impact. Details and background are in `docs/DE
 - [x] Exterior: two LODs (`Su-57_lod1/2.edm`, listed in `Su-57.lods`). Afterburner flames come from DCS's own effect
       (`engines_nozzles` in `SU57.lua`); a mesh flame in `build_exterior.py` (`MESH_FLAMES`) is switched off because
       the two doubled up in game.
-- [ ] Exterior: damage model geometry, open bays as real cavities. The model is procedural; an artist-made model
+- [ ] Exterior: simple damage marks exist (`DAMAGE` in `build_exterior.py`). The model is procedural; an artist-made model
       would be a big step up.
 - [x] Cockpit: panel backlighting. The painted legends glow on cockpit arg 300 (panel-lighting knob 129 x DC
       power, `Systems/lights.lua`); glow maps `*_glow.png` from `tools/cockpit/make_textures.py`. *Confirmed in DCS.*
-- [ ] Cockpit: normal maps, a flood light, more detailed side consoles.
+- [x] Cockpit: normal maps, a flood light, mirrors. *Not yet checked in DCS.*
 - [x] Liveries: default VKS splinter, digital grey, dark grey low-visibility, arctic (`make_textures.py`; extra
       liveries carry only a base-colour texture and share the default's other maps). *Confirmed in DCS.*
 
@@ -285,10 +292,12 @@ Larger items, roughly in order of impact. Details and background are in `docs/DE
       up-front panel, HUD steering tick. *Not yet checked in DCS.*
 - [x] Multiplayer animation sync (`net_animation` in `SU57.lua`). *Needs a second client to check.*
 - [ ] A cockpit EW control panel.
-- [ ] Radar (N036) and IRST, datalink, jamming. AI currently uses stock stand-ins. DCS reportedly lets mods use an
-      `avSimpleRadar` device, but no documented example could be found (the DCS forum blocks automated access),
-      so it has not been attempted blind.
-- [x] Kneeboard (4 pages: start-up, limits, keys, HUD; `tools/kneeboard/make_kneeboard.py`) and mission-editor
+- [x] Radar (N036) on DCS's `avSimpleRadar`: modes, cheek arrays, L-band IFF, lock, launch zones (`Systems/radar.lua`,
+      [docs/RADAR.md](docs/RADAR.md)). *Not yet checked in DCS.* No real data link (DCS has no API for it); IRST not started.
+- [x] Bombs: FAB-500 / FAB-250 with a CCIP pipper (`Systems/ballistics.lua`, `Systems/weapon_system.lua`), selective
+      jettison (LShift+W). *Not yet checked in DCS.*
+- [x] Mechanism sounds (`Systems/mech_sounds.lua`), clock and stopwatch (LAlt+T). *Not yet checked in DCS.*
+- [x] Kneeboard (8 pages, the last a route card filled in from the mission; `tools/kneeboard/make_kneeboard.py`) and mission-editor
       options (`AddPropAircraft`: countermeasures AUTO at start, panel lighting at start, radio channel at start). *Kneeboard confirmed in DCS; options not yet checked.*
 - [x] Radio presets: `panelRadio` (20 channels, editable in the mission editor's Radio tab), loaded by
       `Systems/radio_ctrl.lua`; RCtrl+H / RShift+H (as the A-4E-C's preset keys; LCtrl+PgUp/PgDn clash with DCS's
@@ -296,8 +305,9 @@ Larger items, roughly in order of impact. Details and background are in `docs/DE
       shown live on the up-front panel display (`UFCP/`, connectors `PNT_UFCP_*`) and the MFI footer. No right-Alt keys: on European keyboards it is AltGr (= LCtrl+RAlt) and never matches.
       *Knob and display confirmed in DCS; the keys not yet checked.*
 - [x] VR hand grips on the stick and throttle (`VR_config.lua`, connector `THROTTLE_HANDLE`).
-- [ ] Compared with the Community A-4E-C, still missing: a special-options page in DCS's Options menu (`Options/`),
-  working cockpit mirrors.
+- [x] Special-options page in DCS's Options menu (`Options/`, `tools/options/make_options.py`; 0.4.0, not yet
+  checked in DCS).
+- [ ] Compared with the Community A-4E-C, still missing: working cockpit mirrors.
 - [ ] Check in DCS: controls indicator (RCtrl+Enter), sensors (`Sensors` in `SU57.lua`), cockpit near clip (`Z_test`).
 
 **Weapons**
@@ -332,3 +342,5 @@ Larger items, roughly in order of impact. Details and background are in `docs/DE
 - The exterior shape is traced from "Sukhoi T-50 3-view.svg" by XaHyMaH (Wikimedia Commons, CC BY-SA 3.0); see
   `SU57/Docs/CREDITS.md`.
 - DCS World and the EDM format are by Eagle Dynamics. The `ed_api/` headers are from ED's EFM template.
+- The Community A-4E-C was used as a pattern reference only; no files are copied (audited 2026-12-11, see
+  `SU57/Docs/CREDITS.md`).

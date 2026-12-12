@@ -38,6 +38,7 @@ FcsOutput FCS::update(const FcsInput& in, double dt) {
     double nz_ref = cth * (cphi > 0.1 ? clamp(1.0 / cphi, 1.0, 2.0) : 1.0) + in.pitch_trim;
     double sp = in.stick_pitch;
     double nz_cmd = sp >= 0 ? nz_ref + sp * (nmax - nz_ref) : nz_ref + sp * (nz_ref - nz_min);
+    if (in.ap && !direct) nz_cmd = clamp(in.ap_nz, 0.0, 3.0);
     nzf_ += (nz_cmd - nzf_) * std::min(1.0, dt / 0.25);   // command prefilter limits g overshoot
     nz_cmd = nzf_; o.nz_cmd = nz_cmd;
 
@@ -58,6 +59,7 @@ FcsOutput FCS::update(const FcsInput& in, double dt) {
     double pmax = rad(270) * (1 - 0.75 * smoothstep(rad(15), rad(35), A)) * clamp(in.qbar / 9000.0, 0.35, 1.0);
     if (in.gear_down) pmax = std::min(pmax, rad(140));
     double p_cmd = (in.stick_roll + 0.2 * in.roll_trim) * pmax;
+    if (in.ap && !direct) p_cmd = clamp(in.ap_p, -rad(30), rad(30));
     double beta_cmd = -(in.pedals + 0.3 * in.yaw_trim) * rad(direct ? 12 : 6) * (1 - smoothstep(0.9, 1.4, in.mach) * 0.6);
     // Coordinated, stability-axis roll: solve beta-dot equation for the yaw rate that holds beta_cmd.
     double r_cmd = (in.p * sa + G0 / V * cth * std::sin(in.phi) + G0 * in.ny / V + 2.0 * (in.beta - beta_cmd)) / ca;
@@ -95,6 +97,7 @@ FcsOutput FCS::update(const FcsInput& in, double dt) {
         if (tvc_ok) tvc_p = clamp((Mreq.y - in.cp.M_dh * dh) / Mt, -tvc_max, tvc_max);
         // Roll: flaperons + differential stabs, residual to differential TVC.
         double Leff = in.cp.L_da + 0.5 * in.cp.L_dhd;
+        Mreq.x -= in.roll_per_dh * dh + in.roll_per_flap * o.flap * rad(20);   // one-sided surface damage
         da = clamp(Mreq.x / safe(Leff), rad(-20), rad(20)); dhd = 0.5 * da;
         if (tvc_ok) tvc_d = clamp((Mreq.x - Leff * da) / (Tsum * 1.55), -rad(8), rad(8));
         // Yaw: fins, residual to TVC yaw.
@@ -105,7 +108,7 @@ FcsOutput FCS::update(const FcsInput& in, double dt) {
     }
 
     // ---- Surface mixing + actuators ----
-    double rs = in.hydraulics ? 1.0 : 0.0, toe = o.airbrake * rad(20);
+    double rs = in.hydraulics ? in.hyd_rate : 0.0, toe = o.airbrake * rad(20);
     double flap_def = o.flap * rad(20);
     o.stab_L = stabL_.update(dh - dhd, dt, rs);
     o.stab_R = stabR_.update(dh + dhd, dt, rs);

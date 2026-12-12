@@ -6,6 +6,7 @@
 #include "../../src/Data.h"
 #include "../../src/FCS.h"
 #include "../../src/Params.h"
+#include "../../ed_api/FM/wHumanCustomPhysicsAPI.h"
 #include <cstdio>
 #include <cstdlib>
 #include <functional>
@@ -27,8 +28,15 @@ void ed_fm_hot_start_in_air();
 void ed_fm_unlimited_fuel(bool);
 void ed_fm_on_damage(int, double);
 void ed_fm_release();
+double ed_fm_get_param(unsigned);
+void ed_fm_on_planned_failure(const char*);
+void ed_fm_set_current_state(double, double, double, double, double, double, double, double, double, double, double,
+                             double, double, double, double, double, double, double, double);
 }
-namespace su57 { namespace offline { const AeroOutput& aero(); const FcsOutput& fcs(); double nz(); double thrust(int); } }
+namespace su57 { namespace offline { const AeroOutput& aero(); const FcsOutput& fcs(); double nz(); double thrust(int);
+                                     int apMode(); int chute(); double V(); double n2(int); int engState(int);
+                                     double hydAvail(); double gear(); double fuel(); bool fire(int); double oxygen(); double pedal(); double stickP();
+                                     double stickR(); } }
 using namespace su57;
 
 struct Quat { double w = 1, x = 0, y = 0, z = 0; };
@@ -76,6 +84,8 @@ struct Sim {
         double phi, th, psi; euler(q, phi, th, psi);
         // std -> DCS: v(x, -z, y); omega: wx=p, wy=-r, wz=q
         ed_fm_set_current_state_body_axis(0, 0, 0, vb.x, -vb.z, vb.y, 0, 0, 0, 0, 0, 0, w.x, -w.z, w.y, psi, th, phi, 0, 0);
+        Vec3 vn = rot(q, vb);                                // NED; DCS world vy = up
+        ed_fm_set_current_state(0, 0, 0, vn.x, -vn.z, vn.y, pos.x, -pos.z, pos.y, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1);
         ed_fm_simulate(dt);
         double fx, fy, fz, px, py, pz, mx, my, mz;
         ed_fm_add_local_force(fx, fy, fz, px, py, pz);
@@ -308,6 +318,136 @@ int main() {
         double phipk = 0, th, phi, psi;
         for (int k = 0; s.t < 30; ++k) { s.step(); euler(s.q, phi, th, psi); phipk = std::max(phipk, std::fabs(deg(phi))); }
         P("Respawn after wing + fin damage, hands-off 30 s: max bank %.1f deg\n", phipk);
+    }
+    // Autopilot (roadmap FM-7): AP_REQ_N counts requests, AP_REQ_MODE 1 attitude, 2 altitude, 3 level.
+    P("\n== Autopilot ==\n");
+    static double apn = 0;
+    auto apReq = [&](int m) { Param("AP_REQ_MODE").set(m); Param("AP_REQ_N").set(++apn); };
+    {
+        Sim s; s.init(6000, 910 / 3.6, rad(2)); ed_fm_set_internal_fuel(5200); throttle(0.8); setFcs(0);
+        cmd(2001, 0); cmd(2002, 0); cmd(2003, 0);
+        for (int k = 0; s.t < 1; ++k) s.step();
+        double h0 = s.alt(); apReq(2); double dev = 0;
+        for (int k = 0; s.t < 61; ++k) { s.step(); dev = std::max(dev, std::fabs(s.alt() - h0)); }
+        P("AP altitude hold M0.8 6 km, 60 s: max altitude error %.1f m  mode %d\n", dev, offline::apMode());
+        cmd(2001, 0.5f); for (int k = 0; k < 20; ++k) s.step(); cmd(2001, 0);
+        P("AP stick input disengages: mode %d\n", offline::apMode());
+    }
+    {
+        Sim s; s.init(5000, 700 / 3.6, rad(2), rad(120)); ed_fm_set_internal_fuel(5200); throttle(0.8); setFcs(0);
+        cmd(2001, 0); cmd(2002, 0); apReq(3);
+        double th, phi, psi, h_lvl = 0, dev = 0; bool lv = false;
+        for (int k = 0; s.t < 60; ++k) {
+            s.step(); euler(s.q, phi, th, psi);
+            if (!lv && offline::apMode() == 2) { lv = true; h_lvl = s.alt(); }
+            if (lv && s.t > 30) dev = std::max(dev, std::fabs(s.alt() - h_lvl));
+        }
+        P("AP return to level from 120 deg bank: end bank %.1f deg  end pitch %.1f deg  then altitude error %.1f m  mode %d\n",
+          deg(phi), deg(th), dev, offline::apMode());
+    }
+    apReq(0);
+    // Control-surface damage (roadmap FM-5): left stabilator shot off, full pull at 800 km/h.
+    P("\n== Damage and failures ==\n");
+    {
+        Sim s; s.init(3000, 800 / 3.6, rad(3)); setFcs(0); throttle(0.9);
+        ed_fm_on_damage(51, 0.0);
+        double nzpk = 0, phipk = 0, th, phi, psi;
+        for (int k = 0; s.t < 8; ++k) {
+            cmd(2001, s.t > 1 && s.t < 5 ? 1.0f : 0.0f); cmd(2002, 0); s.step(); euler(s.q, phi, th, psi);
+            nzpk = std::max(nzpk, offline::nz()); phipk = std::max(phipk, std::fabs(deg(s.w.x)));   // roll rate (the pull loops)
+        }
+        P("Left stabilator shot off, full pull 800 km/h: nz %.1f  max roll rate %.1f deg/s\n", nzpk, phipk);
+        ed_fm_release();
+    }
+    {
+        Sim s; s.init(6000, 250, rad(3)); throttle(0.8); setFcs(0);
+        ed_fm_on_planned_failure("ENG_L");
+        for (int k = 0; s.t < 6; ++k) s.step();
+        P("Failure ENG_L, 6 s: thrust L %.0f N  R %.0f N\n", offline::thrust(0), offline::thrust(1));
+        ed_fm_release();
+    }
+    // Windmilling (EN-6): both engines cut at 6 km / M0.8, then a windmill air start (no APU) low and fast.
+    {
+        Sim s; s.init(6000, 0.8 * 316, rad(2)); throttle(0.6); setFcs(0);
+        Param("ENG_FUEL_CUT_L").set(1); Param("ENG_FUEL_CUT_R").set(1);
+        for (int k = 0; s.t < 40; ++k) s.step();
+        P("Windmill both engines out, 6 km M0.8, 40 s: N2 %.0f %%  hydraulics %.2f\n", offline::n2(0) * 100, offline::hydAvail());
+        Param("ENG_FUEL_CUT_L").set(0); Param("ENG_FUEL_CUT_R").set(0);
+        ed_fm_release();
+        Sim a; a.init(1500, 0.85 * 336, rad(1)); throttle(0.3); setFcs(0);
+        Param("ENG_FUEL_CUT_L").set(1); for (int k = 0; a.t < 20; ++k) a.step();
+        Param("ENG_FUEL_CUT_L").set(0); Param("ENG_FUEL_CUT_R").set(1);     // right out too: no cross-bleed
+        for (int k = 0; a.t < 22; ++k) a.step();
+        cmd(311, 1); for (int k = 0; a.t < 60; ++k) a.step();
+        P("Windmill air start 1.5 km M0.85 (no APU, no cross-bleed): left engine state %d (3 = running)  N2 %.0f %%\n",
+          offline::engState(0), offline::n2(0) * 100);
+        Param("ENG_FUEL_CUT_R").set(0); ed_fm_release();
+    }
+    // Drag chute (roadmap FM-12): released at 250 km/h, then a second jet released at 400 km/h (torn off).
+    {
+        Sim s; s.init(1000, 250 / 3.6, rad(6)); throttle(0.0); setFcs(0);
+        for (int k = 0; s.t < 1; ++k) s.step();
+        double v0 = s.V(); for (int k = 0; s.t < 3; ++k) s.step(); double dv_clean = v0 - s.V();
+        ed_fm_release();
+        Sim c; c.init(1000, 250 / 3.6, rad(6)); throttle(0.0); setFcs(0);
+        for (int k = 0; c.t < 1; ++k) c.step();
+        Param("CHUTE_CMD").set(1); v0 = c.V(); for (int k = 0; c.t < 3; ++k) c.step(); double dv_chute = v0 - c.V();
+        P("Drag chute at 250 km/h: speed lost in 2 s %.1f m/s (no chute %.1f m/s)  state %d\n", dv_chute, dv_clean, offline::chute());
+        Param("CHUTE_CMD").set(0); ed_fm_release();
+        Sim t; t.init(1000, 400 / 3.6, rad(3)); throttle(0.0);
+        Param("CHUTE_CMD").set(1); for (int k = 0; t.t < 1; ++k) t.step();
+        P("Drag chute at 400 km/h: state %d (2 = torn off)\n", offline::chute());
+        Param("CHUTE_CMD").set(0); ed_fm_release();
+    }
+    // 0.7.0 systems: joystick axes, engine fire, fuel dump, hydraulic systems, emergency gear, probe
+    P("\n== Axes and systems ==\n");
+    {
+        Sim s; s.init(3000, 200, rad(3)); throttle(0.7); setFcs(0);
+        cmd(2001, 0.4f); cmd(2002, -0.3f); cmd(2003, 0.2f); s.step();
+        P("Axes: pitch %.2f  roll %.2f  yaw %.2f\n", offline::stickP(), offline::stickR(), offline::pedal());
+        cmd(2001, 0); cmd(2002, 0); cmd(2003, 0); cmd(3205, -1); cmd(3206, 1); s.step();
+        P("Split rudder axes, right pedal down: yaw %.2f\n", offline::pedal());
+        cmd(3202, 1); cmd(3203, -1);
+        P("Toe brake left: L %.2f  R %.2f\n", ed_fm_get_param(ED_FM_SUSPENSION_1_RELATIVE_BRAKE_MOMENT), ed_fm_get_param(ED_FM_SUSPENSION_2_RELATIVE_BRAKE_MOMENT));
+        ed_fm_release();
+    }
+    {
+        Sim s; s.init(6000, 250, rad(3)); throttle(0.8); setFcs(0); ed_fm_on_planned_failure("FIRE_L");
+        for (int k = 0; s.t < 5; ++k) s.step();
+        bool burning = offline::fire(0); Param("FIRE_HANDLE_L").set(1);
+        for (int k = 0; s.t < 30; ++k) s.step();
+        P("Fire L, handle at 5 s: burning before %d after %d  thrust L %.0f N  R %.0f N  hydraulics %.2f\n", burning, offline::fire(0),
+          offline::thrust(0), offline::thrust(1), offline::hydAvail());
+        Param("FIRE_HANDLE_L").set(0); ed_fm_release();
+        Sim n; n.init(6000, 250, rad(3)); throttle(0.8); ed_fm_on_planned_failure("FIRE_L");
+        for (int k = 0; n.t < 45; ++k) n.step();
+        P("Fire L ignored, 45 s: thrust L %.0f N\n", offline::thrust(0));
+        ed_fm_release();
+    }
+    {
+        Sim s; s.init(6000, 250, rad(3)); ed_fm_set_internal_fuel(4000); throttle(0.6); Param("FUEL_DUMP_CMD").set(1);
+        for (int k = 0; s.t < 20; ++k) s.step();
+        P("Fuel dump 20 s from 4000 kg: %.0f kg left\n", offline::fuel());
+        for (int k = 0; s.t < 90; ++k) s.step();
+        P("Fuel dump closes itself: %.0f kg left\n", offline::fuel());
+        Param("FUEL_DUMP_CMD").set(0); ed_fm_release();
+    }
+    {
+        Sim s; s.init(2000, 130, rad(6)); throttle(0.6); ed_fm_on_planned_failure("GEAR"); cmd(431, 1);
+        for (int k = 0; s.t < 10; ++k) s.step();
+        double jammed = offline::gear(); Param("GEAR_EMERG_CMD").set(1);
+        for (int k = 0; s.t < 21; ++k) s.step();
+        P("Gear jam: lever %.2f  emergency %.2f\n", jammed, offline::gear());
+        Param("GEAR_EMERG_CMD").set(0); ed_fm_release();
+        Sim h; h.init(6000, 250, rad(3)); throttle(0.8); ed_fm_on_planned_failure("HYD"); ed_fm_on_planned_failure("HYD2");
+        h.step(); P("Both hydraulic systems failed: rate %.2f\n", offline::hydAvail()); ed_fm_release();
+    }
+    {
+        Sim s; s.init(6000, 200, rad(3)); throttle(0.7); s.step();
+        double in = ed_fm_get_param(ED_FM_CAN_ACCEPT_FUEL_FROM_TANKER); Param("PROBE_CMD").set(1);
+        for (int k = 0; s.t < 6; ++k) s.step();
+        P("Probe: accepts fuel stowed %.0f  out %.0f\n", in, ed_fm_get_param(ED_FM_CAN_ACCEPT_FUEL_FROM_TANKER));
+        Param("PROBE_CMD").set(0); ed_fm_release();
     }
     setFcs(0);
     fclose(sum);

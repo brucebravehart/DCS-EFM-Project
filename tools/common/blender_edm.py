@@ -24,6 +24,7 @@ TODO = []   # manual follow-ups collected while building; print_todo() lists the
 EDM_NODE_TYPES = {
     "EDM_Default_Material": "EdmDefaultShaderNodeType",
     "EDM_Glass_Material": "EdmGlassShaderNodeType",
+    "EDM_Mirror_Material": "EdmMirrorShaderNodeType",
     "EDM_Fake_Omni_Material": "EdmFakeOmniShaderNodeType",
 }
 

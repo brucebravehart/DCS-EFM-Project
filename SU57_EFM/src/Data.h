@@ -111,6 +111,18 @@ constexpr double tvc_share = 0.3;     // share of the pitch / yaw moment demand 
 inline const Vec3 nozzle_L = {-8.60, -0.15, -1.55};
 inline const Vec3 nozzle_R = {-8.60, -0.15,  1.55};
 
+// ---- Drag chute (roadmap FM-12): estimates for a ~4.5 m cruciform landing chute in a tail container ----
+constexpr double chute_CdS = 14.0;           // m^2, drag area when fully open
+constexpr double fuel_dump_rate = 25, fuel_dump_floor = 2500;   // kg/s, kg left when the dump valve closes (est.)
+constexpr double chute_v_tear = 330 / 3.6;   // m/s TAS: above this the chute is torn off
+constexpr double chute_open_s = 1.2;         // s from release to fully open
+inline const Vec3 chute_attach = {-10.2, 0.25, 0.0};   // DCS frame, between the engine nozzles
+
+// ---- Autopilot (roadmap FM-7) ----
+constexpr double ap_alt_gain = 0.12;         // 1/s, altitude error -> vertical speed command
+constexpr double ap_vs_max = 12.0;           // m/s
+constexpr double ap_stick_out = 0.12;        // stick deflection that disengages the autopilot
+
 // ---- Fuel tanks (kg capacity, DCS-frame position). Sum = fuel_int. ----
 struct TankDef { const char* name; double cap; Vec3 pos; };
 inline const TankDef tanks[] = {

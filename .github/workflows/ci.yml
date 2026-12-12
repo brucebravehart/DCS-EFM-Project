@@ -1,0 +1,45 @@
+# Offline checks (roadmap T-9). Not run here: pages_test.py and the models, which need a DCS install or Blender.
+name: checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: windows-latest
+    env:
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: msys2/setup-msys2@v2
+        id: msys2
+        with:
+          msystem: UCRT64
+          install: mingw-w64-ucrt-x86_64-gcc
+      - name: Python packages
+        run: python -m pip install numpy lupa pillow
+      - name: Cockpit, input, mission and document checks
+        shell: bash
+        run: |
+          for t in lua_check args nav_test ballistics_test cockpit_test missions_test; do python tools/check/$t.py; done
+          python tools/l10n/make_l10n.py --check
+          python tools/manual/make_manual.py --check
+      - name: Flight model regression
+        shell: msys2 {0}
+        run: sh SU57_EFM/tools/fmsim/build.sh > /dev/null
+      - name: Flight model values
+        run: python SU57_EFM/tools/fmsim/check.py --no-build
+      - name: Build the DLL
+        shell: cmd
+        run: |
+          set PATH=${{ steps.msys2.outputs.msys2-location }}\ucrt64\bin;%PATH%
+          SU57_EFM\build_mingw.bat
+      - name: Generated text files are up to date
+        shell: bash
+        run: |
+          python tools/options/make_options.py
+          git diff --exit-code -- SU57/Options

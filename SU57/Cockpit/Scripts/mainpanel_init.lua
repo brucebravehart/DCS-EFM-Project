@@ -76,6 +76,24 @@ gauge(235, "FM_PEDAL",       { -1, 1 }, { -1, 1 })   -- rudder pedals (tools/coc
 
 need_to_be_closed = true
 
+-- Rear-view mirrors (roadmap CP-8): DCS renders one rear view and shows it on the model's mirror-shader surfaces
+-- (build_cockpit.py mirror_material). Mirror position in the cockpit frame; angles and clipping in our own layout.
+mirrors_data = {
+	center_point    = { 0.59, 0.32, 0.00 },       -- the middle mirror on the canopy bow
+	width           = 1.2,
+	aspect          = 2.5,
+	rotation        = math.rad(-8),
+	animation_speed = 2.0,
+	near_clip       = 0.1,
+	middle_clip     = 10,
+	far_clip        = 60000,
+}
+mirrors_draw            = CreateGauge()
+mirrors_draw.arg_number = 16
+mirrors_draw.input      = { 0, 1 }
+mirrors_draw.output     = { 1, 0 }
+mirrors_draw.controller = controllers.mirrors_draw
+
 -- Depth range of the cockpit render (m from the eye), as in the Community A-4E-C: the near plane at 5 cm keeps
 -- the HUD glass and panel close to the eye from being clipped.
 Z_test = {

@@ -28,4 +28,25 @@ device_commands = {
 	-- radio presets (Systems/radio_ctrl.lua); appended so earlier IDs stay the same
 	RadioChanUp = counter(), RadioChanDown = counter(), RadioChanKnob = counter(),
 	NavNext = counter(), NavPrev = counter(), NavKnob = counter(),
+	-- flight aids (Systems/flight_aids.lua): autopilot, drag chute, bingo; ECM on the weapon system
+	APAtt = counter(), APAlt = counter(), APLevel = counter(), APOff = counter(),
+	DragChute = counter(), BingoUp = counter(), BingoDown = counter(), ECM = counter(),
+	EjectHold = counter(), HMDToggle = counter(), MapRange = counter(),
+	RadarPower = counter(), RadarMode = counter(), RadarArrays = counter(), RadarLband = counter(),
+	RadarIFF = counter(), RadarLock = counter(), RadarNext = counter(), RadarRangeUp = counter(),
+	RadarRangeDown = counter(), RadarCurUp = counter(), RadarCurDown = counter(), RadarCurLeft = counter(),
+	RadarCurRight = counter(),
+	JettisonSel = counter(), Stopwatch = counter(),
+	-- 0.7.0: fire handles, crossfeed, fuel dump, refuelling probe, flood light, EW panel, direct MFI page keys
+	FireHandleL = counter(), FireHandleR = counter(), Crossfeed = counter(), FuelDump = counter(), Probe = counter(),
+	FloodLight = counter(), RWRPower = counter(), RWRVolume = counter(), CMProgram = counter(),
+	MFILSelect = counter(), MFIRSelect = counter(), TacanNext = counter(), TacanPrev = counter(),
+	BingoKnob = counter(), ProbeToggle = counter(), CrossfeedToggle = counter(), FuelDumpToggle = counter(),
+}
+
+-- Axes without a stock DCS command. They carry no cockpit device, so DCS passes them straight to the flight model
+-- (SU57_EFM/src/Inputs.h, the Axis* ids): keep both lists the same.
+axis_commands = {
+	BrakeBoth = 3201, BrakeLeft = 3202, BrakeRight = 3203, BrakeDiff = 3204,
+	RudderLeft = 3205, RudderRight = 3206, ThrottleSlew = 3207,
 }

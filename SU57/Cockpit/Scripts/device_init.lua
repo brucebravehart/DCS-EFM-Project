@@ -29,6 +29,14 @@ creators[devices.RWR]             = { "avSimpleRWR",            S .. "rwr.lua" }
 -- Radio presets from the mission editor (SU57.lua panelRadio), channel keys, tunes the R-862 (UHF_RADIO)
 creators[devices.RADIO_CTRL]      = { "avLuaDevice",            S .. "radio_ctrl.lua" }
 creators[devices.NAV]             = { "avLuaDevice",            S .. "nav.lua" }
+creators[devices.FLIGHT_AIDS]     = { "avLuaDevice",            S .. "flight_aids.lua" }
+creators[devices.HMD]             = { "avLuaDevice",            S .. "hmd.lua" }
+creators[devices.MAP]             = { "avLuaDevice",            S .. "map.lua" }
+-- N036 radar: DCS's simple radar does detection and the missile-guiding track (as the Su-35S community mod's
+-- custom-radar option); our Lua device runs the modes and displays
+creators[devices.RADAR]           = { "avSimpleRadar",          S .. "radar_n036.lua", { devices.ELECTRIC_SYSTEM } }
+creators[devices.RADAR_CTRL]      = { "avLuaDevice",            S .. "radar.lua" }
+creators[devices.MECH_SOUNDS]     = { "avLuaDevice",            S .. "mech_sounds.lua" }
 -- Developer probe devices (dev_flags.lua, roadmap AV-11): one per class, each logs its methods to dcs.log
 for id, cls in pairs(SU57_DUMP_NAMES or {}) do
 	creators[id] = { cls, S .. "dump_device.lua" }
@@ -46,6 +54,9 @@ if ENABLE_DISPLAYS then
 	indicators[#indicators + 1] = { "ccIndicator", LockOn_Options.script_path .. "UFCP/UFCP_init.lua", nil,
 		{ { "PNT_UFCP_CENTER", "PNT_UFCP_DOWN", "PNT_UFCP_RIGHT" } } }
 end
+-- Helmet-mounted display (HMD/HMD_init.lua): an indicator of type HELMET, drawn in front of the eyes, no connectors
+-- (as the Su-35S community mod's HMD). Its symbology hides while the pilot looks through the HUD (Systems/hmd.lua).
+indicators[#indicators + 1] = { "ccIndicator", LockOn_Options.script_path .. "HMD/HMD_init.lua", nil, nil }
 -- Controls indicator (RCtrl+Enter), screen space, no connectors: as in the Community A-4E-C device_init.lua
 indicators[#indicators + 1] = { "ccControlsIndicatorBase", LockOn_Options.script_path .. "ControlsIndicator/ControlsIndicator.lua", nil }
 

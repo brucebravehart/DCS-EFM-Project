@@ -13,7 +13,108 @@ make_default_activity(DT)
 local sensor = get_base_data and get_base_data() or nil
 
 local route, wp = {}, 1
-for _, c in ipairs({ "NavNext", "NavPrev", "NavKnob" }) do dev:listen_command(device_commands[c]) end
+
+-- Clock and stopwatch (roadmap AV-10), shown on the MFI NAV page and the up-front panel: CLOCK_H / _M / _S (mission
+-- time of day) and SW_VIS, SW_M, SW_S. One button: start, stop, reset.
+local sw_state, sw_time = 0, 0                   -- 0 off, 1 running, 2 stopped
+local function clock_update()
+	local ok, t = pcall(get_absolute_model_time)
+	t = ok and tonumber(t) or 0
+	setp("CLOCK_H", math.floor(t / 3600) % 24); setp("CLOCK_M", math.floor(t / 60) % 60); setp("CLOCK_S", math.floor(t) % 60)
+	if sw_state == 1 then sw_time = sw_time + DT end
+	setp("SW_VIS", sw_state > 0 and 1 or 0)
+	setp("SW_M", math.floor(sw_time / 60 + 1e-6) % 100); setp("SW_S", math.floor(sw_time + 1e-6) % 60)
+end
+local ils_locs, ils_gss, stations = {}, {}, {}
+
+-- INS alignment (roadmap AV-10): after a cold start the platform needs ALIGN_S seconds with DC power and the jet
+-- standing still; while it moves (taxi, flight) satellite aiding carries on at half speed. No steering until done.
+-- Hot and air starts begin aligned. Losing all DC power on the ground starts it again. INS_OK, INS_PCT.
+local ALIGN_S = 90
+local align = ALIGN_S
+local function ins_update(speed)
+	if not dc_power() then
+		if getp("FM_WOW") > 0.5 then align = 0 end
+	elseif align < ALIGN_S then align = math.min(ALIGN_S, align + (speed < 0.5 and 1 or 0.5) * DT) end
+	setp("INS_OK", align >= ALIGN_S and 1 or 0); setp("INS_PCT", math.floor(align / ALIGN_S * 100))
+	return align >= ALIGN_S
+end
+
+-- Radio beacons (roadmap AV-7): TACAN, VORTAC, VOR(/DME) and RSBN stations of the map. The nearest one is picked until
+-- the pilot steps through the list (nearest first) with the beacon keys. Line of sight limits the range.
+--   BCN_VALID, BCN_NAME (callsign), BCN_CH (TACAN channel or 0), BCN_BRG, BCN_REL, BCN_RANGE_KM
+local bcn, bcn_t = nil, 0
+local function beacon_list(n, alt, e)
+	local near = {}
+	for _, s in ipairs(stations) do
+		local brg, rng = NAV.bearing_range(n, e, s.x, s.z)
+		if rng < NAV.radio_horizon(alt, s.y) then near[#near + 1] = { s = s, d = rng } end
+	end
+	table.sort(near, function(a, b) return a.d < b.d end)
+	return near
+end
+local function beacon_step(dir)
+	if not sensor then return end
+	local near = beacon_list(sensor.getSelfCoordinates())
+	if #near == 0 then bcn = nil; return end
+	local i = dir > 0 and 0 or 2
+	for k, q in ipairs(near) do if q.s == bcn then i = k end end
+	bcn = near[NAV.step(math.max(1, i), #near, i == 0 and 0 or dir)].s
+end
+local function beacon_update(n, alt, e)
+	bcn_t = bcn_t - DT
+	if not bcn and bcn_t <= 0 then bcn_t = 2; local near = beacon_list(n, alt, e); bcn = near[1] and near[1].s end
+	if not bcn then setp("BCN_VALID", 0); return end
+	local brg, rng = NAV.bearing_range(n, e, bcn.x, bcn.z)
+	if rng > NAV.radio_horizon(alt, bcn.y) * 1.05 then setp("BCN_VALID", 0); bcn = nil; return end
+	setp("BCN_VALID", 1); setp("BCN_NAME", bcn.name); setp("BCN_CH", bcn.ch); setp("BCN_BRG", brg)
+	setp("BCN_REL", NAV.relative(brg, getp("FM_HEADING"))); setp("BCN_RANGE_KM", rng / 1000)
+end
+
+-- ILS beacons of the map (Mods/terrains/<map>/Beacons.lua, read as the Community A-4E-C Mission/beacons.lua does).
+-- The file uses the BEACON_TYPE_* globals and _() of Scripts/World/Radio/BeaconTypes.lua; define what it needs.
+local function load_ils()
+	BEACON_TYPE_ILS_LOCALIZER = BEACON_TYPE_ILS_LOCALIZER or 16640
+	BEACON_TYPE_ILS_GLIDESLOPE = BEACON_TYPE_ILS_GLIDESLOPE or 16896
+	BEACON_TYPE_VOR, BEACON_TYPE_VOR_DME, BEACON_TYPE_TACAN = 1, 3, 4
+	BEACON_TYPE_VORTAC, BEACON_TYPE_RSBN = 5, 128
+	local STATION = { [1] = true, [3] = true, [4] = true, [5] = true, [128] = true }
+	_ = _ or function(s) return s end
+	local ok = pcall(function()
+		local f = get_terrain_related_data("beacons") or get_terrain_related_data("beaconsFile")
+		if f then dofile(f) end
+	end)
+	for _, b in ipairs((ok and beacons) or {}) do
+		if b.position and STATION[b.type] then
+			stations[#stations + 1] = { x = b.position[1], y = b.position[2], z = b.position[3],
+			                            name = tostring(b.callsign or "?"), ch = tonumber(b.channel) or 0 }
+		end
+		if b.position and b.direction then
+			local r = { x = b.position[1], y = b.position[2], z = b.position[3], dir = b.direction, freq = b.frequency }
+			if b.type == BEACON_TYPE_ILS_LOCALIZER then ils_locs[#ils_locs + 1] = r
+			elseif b.type == BEACON_TYPE_ILS_GLIDESLOPE then ils_gss[#ils_gss + 1] = r end
+		end
+	end
+	dev_log("NAV ILS localizers=" .. #ils_locs .. " glideslopes=" .. #ils_gss .. " beacons=" .. #stations)
+end
+
+-- ILS steering for the HUD (gear down only): HUD_ILS_VIS, HUD_ILS_LOC (HUD units, + = course to the right,
+-- full scale 2.5 deg = 0.3), HUD_ILS_GS_VIS, HUD_ILS_GS (+ = glide path above, full scale 0.7 deg = 0.3),
+-- ILS_RANGE_KM, ILS_COURSE.
+local ils_t, ils_loc, ils_gs = 0, nil, nil
+local function ils_update(n, alt, e, hdg)
+	setp("HUD_ILS_VIS", 0); setp("HUD_ILS_GS_VIS", 0)
+	if getp("GEAR_STATE") < 1.5 or #ils_locs == 0 then ils_loc = nil; return end
+	ils_t = ils_t - DT
+	if ils_t <= 0 or not ils_loc then ils_t = 2; ils_loc, ils_gs = NAV.ils_select(n, alt, e, hdg, ils_locs, ils_gss) end
+	if not ils_loc then return end
+	local d, g, rng, course = NAV.ils(n, alt, e, hdg, ils_loc, ils_gs)
+	if not d then ils_loc = nil; return end
+	setp("HUD_ILS_VIS", 1); setp("HUD_ILS_LOC", math.max(-0.36, math.min(0.36, d / 2.5 * 0.3)))
+	setp("ILS_RANGE_KM", rng / 1000); setp("ILS_COURSE", course)
+	if g then setp("HUD_ILS_GS_VIS", 1); setp("HUD_ILS_GS", math.max(-0.36, math.min(0.36, -g / 0.7 * 0.3))) end
+end
+for _, c in ipairs({ "NavNext", "NavPrev", "NavKnob", "Stopwatch", "TacanNext", "TacanPrev" }) do dev:listen_command(device_commands[c]) end
 
 local function show_knob() set_arg(150, (wp - 1) * 0.05) end
 
@@ -21,12 +122,26 @@ function post_initialize()
 	local ok, r = pcall(get_mission_route)
 	route = (ok and type(r) == "table") and r or {}
 	wp = NAV.first(#route)
+	if LockOn_Options.init_conditions.birth_place == "GROUND_COLD" then align = 0 end
 	show_knob()
 	dev_log("NAV route points=" .. #route)
+	pcall(load_ils)
 end
 
 function SetCommand(command, value)
 	local C = device_commands
+	if command == C.TacanNext or command == C.TacanPrev then
+		if on(value) then beacon_step(command == C.TacanNext and 1 or -1) end
+		return
+	end
+	if command == C.Stopwatch then
+		set_arg(157, on(value) and 1 or 0)
+		if on(value) then
+			sw_state = (sw_state + 1) % 3
+			if sw_state == 0 then sw_time = 0 end
+		end
+		return
+	end
 	if #route == 0 then return end
 	if command == C.NavNext and on(value) then wp = NAV.step(wp, #route, 1)
 	elseif command == C.NavPrev and on(value) then wp = NAV.step(wp, #route, -1)
@@ -35,8 +150,18 @@ function SetCommand(command, value)
 end
 
 function update()
+	clock_update()
+	if sensor and dc_power() then
+		local n, alt, e = sensor.getSelfCoordinates()
+		ils_update(n, alt, e, getp("FM_HEADING"))
+		beacon_update(n, alt, e)
+	else setp("HUD_ILS_VIS", 0); setp("HUD_ILS_GS_VIS", 0); setp("BCN_VALID", 0) end
+	local gs = 0
+	if sensor then local a, _, b = sensor.getSelfVelocity(); gs = math.sqrt(a * a + b * b) end
+	local aligned = ins_update(gs)
+	setp("NAV_NOROUTE", #route == 0 and 1 or 0)
 	local p = route[wp]
-	if not (p and sensor and dc_power()) then setp("NAV_VALID", 0); setp("HUD_STEER_X", 0); return end
+	if not (p and sensor and dc_power() and aligned) then setp("NAV_VALID", 0); setp("HUD_STEER_X", 0); return end
 	local n, _, e = sensor.getSelfCoordinates()
 	local vn, _, ve = sensor.getSelfVelocity()
 	local brg, rng = NAV.bearing_range(n, e, p.x, p.y)

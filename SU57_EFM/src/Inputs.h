@@ -15,4 +15,8 @@ enum Cmd {
     AirBrake = 73, AirBrakeOn = 147, AirBrakeOff = 148,
     FlapsToggle = 72, FlapsUp = 145, FlapsDown = 146,
     Canopy = 71,
+    // Own axes (SU57/Cockpit/Scripts/command_defs.lua axis_commands). An axis binding without a cockpit device goes
+    // straight to ed_fm_set_command, as the Community A-4E-C does with its wheel-brake axes.
+    AxisBrakeBoth = 3201, AxisBrakeLeft = 3202, AxisBrakeRight = 3203, AxisBrakeDiff = 3204,
+    AxisRudderLeft = 3205, AxisRudderRight = 3206, AxisThrottleSlew = 3207,
 };
