@@ -8,7 +8,7 @@ declare_plugin(self_ID, {
 	dirName       = current_mod_path,
 	displayName   = _("Su-57"),
 	developerName = _("Robert"),
-	version       = "0.9.0",
+	version       = "0.10.0",
 	state         = "installed",
 	info          = _("Su-57 (T-50) with a custom external flight model: Goman-Khrabrov stall model, NDI fly-by-wire, 3D TVC, internal bays."),
 	binaries      = { 'SU57_EFM.dll' },
@@ -33,10 +33,10 @@ mount_vfs_texture_path (current_mod_path .. "/Cockpit/Textures")
 mount_vfs_texture_path (current_mod_path .. "/Textures")              -- gear and light textures (tools/exterior)
 mount_vfs_sound_path   (current_mod_path .. "/Sounds")                -- engine and switch sounds (tools/sounds)
 
--- Custom weapons (Weapons/SU57_Weapons.lua) are NOT loaded: they use DCS missile schemes without the
--- scheme sub-tables (seeker, autopilot, ...), which made DCS's db_scan fail at startup
--- ("utils.lua:4: bad argument #1 to 'pairs'"). SU57.lua uses stock DCS weapons as stand-ins until
--- the custom declarations are rewritten.
+-- Optional parts, each with its own switch (features.lua)
+dofile(current_mod_path .. '/features.lua')
+-- Own weapons (tools/weapons/gen_lua.py). Declared before the aircraft, whose pylons name them.
+if SU57_FEATURES.custom_missiles then dofile(current_mod_path .. '/Weapons/SU57_Weapons.lua') end
 dofile(current_mod_path .. '/Views.lua')
 dofile(current_mod_path .. '/SU57.lua')
 

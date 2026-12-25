@@ -161,6 +161,8 @@ local SU57_KEYS = {
 	{ combos = k("E", "LCtrl"), down = C.EjectHold, up = C.EjectHold, value_down = 1, value_up = 0, cockpit_device_id = D.FLIGHT_AIDS, name = _("Eject (hold)"), category = SYS },
 	{ combos = k("H", "LAlt"), down = C.HMDToggle, value_down = 1, cockpit_device_id = D.HMD, name = _("Helmet Display On/Off"), category = DSP },
 	{ down = C.MapRange, value_down = 1, cockpit_device_id = D.MAP, name = _("MFI Map Range Step"), category = DSP },
+	{ combos = k("D", "LCtrl"), down = C.DatalinkMode, value_down = 1, cockpit_device_id = D.SENSORS, name = _("Data Link: Send + Receive / Receive / Off"), category = RDR },
+	{ combos = k("O", "LCtrl"), down = C.IRSTToggle, value_down = 1, cockpit_device_id = D.SENSORS, name = _("IRST On/Off"), category = RDR },
 	-- N036 radar (Systems/radar.lua)
 	{ combos = k("I"),          down = C.RadarPower,  value_down = 1, cockpit_device_id = D.RADAR_CTRL, name = _("Radar Off / Standby / On"), category = RDR },
 	{ combos = k("I", "LShift"), down = C.RadarMode,  value_down = 1, cockpit_device_id = D.RADAR_CTRL, name = _("Radar Mode: Search / TWS / Ground"), category = RDR },

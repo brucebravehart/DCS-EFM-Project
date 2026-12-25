@@ -38,14 +38,13 @@ from Russian fighters (Su-27 / Su-35 abbreviations) and said so in the code.
   once. You can fire, keep the lock until the missile goes active, then lock the next target.
 - **Detection range follows DCS's radar model** (target RCS, aspect, clutter), the same for every radar in DCS.
   The L-band arrays cannot detect anything the X-band radar does not.
-- **Data link:** DCS gives a mod cockpit no way to receive other units' tracks: no AWACS or wingman feed. So the
-  S-111 page (ТАКТ, the tactical situation) fuses only our own sensors:
+- **Data link (0.10.0):** cockpit Lua cannot receive other units' tracks, but the flight-model DLL can use DCS's own
+  network (`SU57_EFM/src/Native.cpp`, not an interface ED documents). The S-111 page (ТАКТ) shows those tracks as outlined
+  symbols and does not repeat contacts our own radar already shows. It also fuses our own sensors:
   - radar tracks with IFF;
   - RWR emitters on their bearings;
   - the route and airfields.
-
-  A real network link would need DCS's built-in Flaming Cliffs avionics, as the Su-35S mod uses (it needs the
-  Su-33 installed). That replaces our own radar and systems logic.
+  - IRST bearings (dashed amber lines; heat gives a direction but no range).
 - **Interface details marked "(verify)"** in `radar.lua` come from the Su-35S mod, not from ED documentation:
   - the parameter names and units;
   - the lock commands (509 / 510);

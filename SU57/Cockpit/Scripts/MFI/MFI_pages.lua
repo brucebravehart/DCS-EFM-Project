@@ -119,7 +119,7 @@ row("hy1", eng, -0.70, -0.10, -0.50, "HYD 1", "ГИДРО 1", "%3.1f", "FM_HYD1"
 row("hy2", eng, -0.70, -0.10, -0.62, "HYD 2", "ГИДРО 2", "%3.1f", "FM_HYD2")
 row("oxy", eng, -0.70, -0.10, -0.74, "O2 %", "О2 %", "%3.0f", "FM_OXY_S")
 label(p .. "lowfuel", eng, -1.34, -0.86, "LOW FUEL", "LeftCenter", S * 0.85, FA, "LAMP_LOW_FUEL", 0.5, 1.5)
--- fuel: tank contents on the plan view
+-- fuel: tank contents on the plan view, drop tanks below
 box("fuel", eng, 0.02, -0.92, 1.38, 0.88, "FUEL KG", "ТОПЛИВО КГ")
 sprite(p .. "fuel_pl", eng, 0.70, -0.06, 1.215, 1.62, SPRITES.plan)
 for i, t in ipairs({ { "FWD", "FM_FUEL_FWD", 0.70, 0.22 }, { "CTR", "FM_FUEL_CENTER", 0.70, -0.08 }, { "AFT", "FM_FUEL_AFT", 0.70, -0.38 },
@@ -130,6 +130,9 @@ for i, t in ipairs({ { "FWD", "FM_FUEL_FWD", 0.70, 0.22 }, { "CTR", "FM_FUEL_CEN
 	text(p .. "tk_v" .. i, eng, t[3], t[4] - 0.035, "%4.0f", t[2], "CenterCenter", S * 0.95, FW)
 end
 text(p .. "fuel_tot", eng, 1.34, 0.72, "%5.0f", "FM_FUEL", "RightCenter", S * 1.2, FW)
+local xt = group(p .. "fuel_xg", "FM_FUEL_EXT", 0.5, 20000, eng)
+tlabel(p .. "fuel_xl", xt, 0.06, -0.84, "DROP TANKS", "ПТБ", "LeftCenter", S * 0.84, F)
+text(p .. "fuel_xv", xt, 1.34, -0.84, "%5.0f", "FM_FUEL_EXT", "RightCenter", S * 0.95, FW)
 label(p .. "xfeed", eng, 0.06, 0.72, "CROSSFEED", "LeftCenter", S * 0.75, FA, "ENG_XFEED", 0.5, 1.5)
 label(p .. "dump", eng, 0.06, 0.62, "DUMP", "LeftCenter", S * 0.75, FA, "FM_DUMPING", 0.5, 1.5)
 label(p .. "probe", eng, 0.06, 0.52, "PROBE", "LeftCenter", S * 0.75, FA, "FM_PROBE", 0.05, 1.5)
@@ -257,8 +260,10 @@ box("bay", sto, 0.62, 0.10, 1.38, 0.46, "BAY DOORS", "СТВОРКИ")
 row("bay_m", sto, 0.66, 1.34, 0.30, "MAIN", "ОСН", "%3.1f", "FM_BAY_MAIN")
 row("bay_s", sto, 0.66, 1.34, 0.19, "SIDE", "БОК", "%3.1f", "FM_BAY_SIDE")
 -- station boxes, left wing to right wing: wings outside, side bays, main bays in the middle
--- per-station inventory (roadmap W-4): WPN_ST<n>_TYPE 1 R-77, 2 R-73, 5 FAB-500, 6 FAB-250, 4 other
-local STORE = { [1] = { "R-77", "Р-77" }, [2] = { "R-73", "Р-73" }, [4] = { "*", "*" }, [5] = { "F500", "Ф500" }, [6] = { "F250", "Ф250" } }
+-- per-station inventory (roadmap W-4): WPN_ST<n>_TYPE 1 R-77, 2 R-73, 5 FAB-500, 6 FAB-250, 7 R-77M, 8 R-74M2,
+-- 9 R-37M, 10 Kh-58UShK, 11 drop tank, 4 other
+local STORE = { [1] = { "R-77", "Р-77" }, [2] = { "R-73", "Р-73" }, [4] = { "*", "*" }, [5] = { "F500", "Ф500" }, [6] = { "F250", "Ф250" },
+                [7] = { "R77M", "Р77М" }, [8] = { "R74M", "Р74М" }, [9] = { "R37M", "Р37М" }, [10] = { "KH58", "Х-58" }, [11] = { "TANK", "ПТБ" } }
 for n = 1, 12 do
 	local x = -1.265 + (n - 1) * 0.23
 	local st = "WPN_ST" .. n .. "_"
@@ -275,6 +280,11 @@ for n = 1, 12 do
 		lines(p .. "st_b" .. tag .. n, g, { { x - w, y0 }, { x - w, y1 }, { x, y1 + 2.6 * w }, { x + w, y1 }, { x + w, y0 }, { x - w, y0 } }, MW, 0.005)
 		for i, f in ipairs(fins) do for s = -1, 1, 2 do lines(p .. "st_f" .. tag .. n .. i .. s, g, { { x + s * w, f[1] }, { x + s * (w + f[3]), f[2] }, { x + s * (w + f[3]), f[2] - f[4] }, { x + s * w, f[2] - f[4] } }, MW, 0.005) end end
 	end
+	local AAM = { { -0.60, -0.63, 0.020, 0.030 }, { -0.70, -0.70, 0.026, 0.012 } }
+	body("m", 6.5, 7.5, 0.013, -0.73, -0.50, AAM); body("l", 8.5, 9.5, 0.019, -0.74, -0.50, AAM)
+	body("h", 7.5, 8.5, 0.010, -0.71, -0.54, { { -0.545, -0.56, 0.018, 0.012 }, { -0.66, -0.685, 0.028, 0.022 } })
+	body("k", 9.5, 10.5, 0.019, -0.74, -0.50, { { -0.62, -0.68, 0.034, 0.020 } })
+	body("t", 10.5, 11.5, 0.030, -0.74, -0.54, { { -0.70, -0.72, 0.012, 0.018 } })
 	body("r", 0.5, 1.5, 0.013, -0.73, -0.51, { { -0.60, -0.63, 0.020, 0.030 }, { -0.70, -0.70, 0.026, 0.012 } })
 	body("s", 1.5, 2.5, 0.010, -0.71, -0.54, { { -0.545, -0.56, 0.018, 0.012 }, { -0.66, -0.685, 0.028, 0.022 } })
 	body("b", 3.5, 6.5, 0.026, -0.70, -0.56, { { -0.66, -0.69, 0.012, 0.030 } })
@@ -318,6 +328,23 @@ row("cm_p", ew, 0.95, 1.35, 0.56, "PROG", "ПРОГР", "%1.0f", "CM_PROG")
 row("cm_c", ew, 0.95, 1.35, 0.42, "CHAFF", "ДО", "%3.0f", "CM_CHAFF", FW, S * 1.1)
 row("cm_f", ew, 0.95, 1.35, 0.28, "FLARE", "ЛТЦ", "%3.0f", "CM_FLARE", FW, S * 1.1)
 label(p .. "ew_ecm", ew, 1.15, -0.80, "ECM ON", "CenterCenter", S * 0.9, FA, "ECM_ON", 0.5, 1.5)
+-- State of a sensor of Systems/sensors.lua (SENS_*): off, on, not available (other DCS version / failed), receive only
+local function sensor_state(name, parent, x, y, prm, align, size)
+	for code, w in pairs({ [1] = { "OFF", "ВЫКЛ", F }, [2] = { "ON", "ВКЛ", FW }, [3] = { "N/A", "ОТКАЗ", FA }, [4] = { "RCV", "ПРМ", FW } }) do
+		tlabel(p .. name .. code, parent, x, y, w[1], w[2], align or "CenterCenter", S * (size or 0.84), w[3], prm, code - 0.5, code + 0.5)
+	end
+end
+-- missile approach warning: red arrowhead on the bearing, nearer the centre = less time to impact
+local mwb = group(p .. "ew_mb", "SENS_MWS", 0.5, 3.5, ew)
+box("ew_mw", mwb, -1.38, -0.92, -0.92, -0.62, "MISSILE WARN", "ОБН РАКЕТ")
+sensor_state("ew_mst", mwb, -1.15, -0.80, "SENS_MWS", nil, 1.0)
+label(p .. "ew_mwn", ew, 0.0, 0.42, "MISSILE", "CenterCenter", S * 1.4, FR, "MWS_WARN", 0.5, 1.5)
+for i = 1, 8 do
+	local t = "MWS_S" .. i .. "_"
+	local g = moving_group(p .. "ew_mg" .. i, offset_group(p .. "ew_mh" .. i, ew, 0.0, CY), t .. "VIS", t .. "X", t .. "Y", ER)
+	turn(fill_poly(p .. "ew_ms" .. i, g, { { -0.055, 0.065 }, { 0.055, 0.065 }, { 0, -0.065 } }, "SU57_RED"), t .. "DEG", math.rad(1))      -- points at us
+	param(circle(p .. "ew_mc" .. i, g, 0, 0, 0.105, "SU57_RED", 0.010, 24), "MWS_WARN", 0.5, 1.5)
+end
 
 ------------------------------------------------------------------ page 4: NAV (Systems/nav.lua)
 -- Compass rose turning with the heading, course needle to the steerpoint (cyan) and to the beacon (amber).
@@ -413,9 +440,16 @@ text(p .. "map_r", map, 1.20, 0.835, "%3.0f", "MAP_RANGE_KM", "RightCenter", S *
 tlabel(p .. "map_ru", map, 1.33, 0.835, "KM", "КМ", "RightCenter", S * 0.84, F)
 fill_rect(p .. "map_hb", map, -0.10, 0.800, 0.10, 0.895, "SU57_PLOT")
 text(p .. "map_hd", map, 0, 0.848, "%03.0f", "FM_HEADING", "CenterCenter", S * 1.0, FY)
-fill_rect(p .. "map_c0", map, X0, 0.69, -0.90, Y1, "SU57_PLOT")
+fill_rect(p .. "map_c0", map, X0, 0.60, -0.74, Y1, "SU57_PLOT")
 tlabel(p .. "map_src", map, -1.32, 0.835, "RDR+EW", "РЛС+РЭБ", "LeftCenter", S * 0.84, F)
-tlabel(p .. "map_src2", map, -1.32, 0.745, "DATALINK", "ОПС+НАВ", "LeftCenter", S * 0.84, F)
+tlabel(p .. "map_src2", map, -1.32, 0.745, "DATALINK", "ЛПД", "LeftCenter", S * 0.84, F)
+tlabel(p .. "map_src3", map, -1.32, 0.655, "IRST", "ОЛС", "LeftCenter", S * 0.84, F)
+sensor_state("map_dls", map, -0.77, 0.745, "SENS_DL", "RightCenter")
+sensor_state("map_irs", map, -0.77, 0.655, "SENS_IRST", "RightCenter")
+for i = 1, 16 do                                    -- IRST: bearing without range, a strobe from the centre
+	local g = group(p .. "map_ir" .. i, "IRST_S" .. i .. "_VIS", 0.5, 1.5, mc)
+	for k = 0, 3 do turn(lines(p .. "map_irl" .. i .. "_" .. k, g, { { 0, 0.20 + 0.17 * k }, { 0, 0.30 + 0.17 * k } }, "SU57_AMBER", 0.006), "IRST_S" .. i .. "_DEG", math.rad(1)) end
+end
 local mn = moving_group(p .. "map_n", mc, "HUD_ONE", "MAP_N_X", "MAP_N_Y", MK)
 tlabel(p .. "map_n_t", mn, 0, 0, "N", "С", "CenterCenter", S * 1.15, FA)
 for i = 1, 12 do
@@ -447,6 +481,15 @@ end
 for i = 1, 20 do
 	local t = "TAC_T" .. i .. "_"
 	iff_symbol(p .. "tac_s" .. i, moving_group(p .. "tac_t" .. i, mc, t .. "VIS", t .. "X", t .. "Y", MK), t .. "IFF")
+end
+-- data-link tracks: the same shapes as outlines, with a line along the reported course
+for i = 1, 24 do
+	local t = "DL_S" .. i .. "_"
+	local g = moving_group(p .. "dl_t" .. i, mc, t .. "VIS", t .. "X", t .. "Y", MK)
+	param(frame(p .. "dl_u" .. i, g, -0.024, -0.024, 0.024, 0.024, "SU57_AMBER", 0.006), t .. "IFF", -0.5, 0.5)
+	param(circle(p .. "dl_f" .. i, g, 0, 0, 0.030, M, 0.007, 16), t .. "IFF", 0.5, 1.5)
+	param(lines(p .. "dl_h" .. i, g, { { 0, 0.040 }, { 0.034, -0.022 }, { -0.034, -0.022 }, { 0, 0.040 } }, "SU57_RED", 0.007), t .. "IFF", 1.5, 2.5)
+	turn(lines(p .. "dl_d" .. i, g, { { 0, 0.042 }, { 0, 0.095 } }, MW, 0.005), t .. "DIR", math.rad(1))
 end
 for i = 1, 8 do                                     -- RWR emitters: rwr.lua X / Y are in ring units
 	local t = "RWR_T" .. i .. "_"

@@ -25,14 +25,16 @@ jobs:
       - name: Cockpit, input, mission and document checks
         shell: bash
         run: |
-          for t in lua_check args nav_test ballistics_test cockpit_test missions_test; do python tools/check/$t.py; done
+          for t in lua_check args nav_test ballistics_test cockpit_test missions_test weapons_test; do python tools/check/$t.py; done
           python tools/l10n/make_l10n.py --check
           python tools/manual/make_manual.py --check
       - name: Flight model regression
         shell: msys2 {0}
         run: sh SU57_EFM/tools/fmsim/build.sh > /dev/null
       - name: Flight model values
-        run: python SU57_EFM/tools/fmsim/check.py --no-build
+        run: |
+          python SU57_EFM/tools/fmsim/check.py --no-build
+          python tools/check/ai_sfm_test.py
       - name: Build the DLL
         shell: cmd
         run: |

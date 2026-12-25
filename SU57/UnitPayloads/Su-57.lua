@@ -1,7 +1,7 @@
 -- Default loadouts for the mission editor (scanned automatically from the mod's UnitPayloads folder,
--- like the stock aircraft). CLSIDs = stock R-77 / R-73 stand-ins from SU57.lua (SU57_STOCK).
+-- like the stock aircraft). CLSIDs: stock weapons from SU57.lua (SU57_STOCK), own ones from Weapons/SU57_Weapons.lua.
 -- Pylons: 1-3 / 10-12 wings, 4 / 9 side bays, 5-8 main bays. Task 11 = CAP (as in the stock F-15E A2A loadouts);
--- 31 = CAS, 32 = ground attack, 34 = runway attack. FAB-500 / FAB-250 as in the stock Su-34 payloads.
+-- 29 = SEAD, 31 = CAS, 32 = ground attack, 34 = runway attack. FAB-500 / FAB-250 as in the stock Su-34 payloads.
 local unitPayloads = {
 	["name"] = "Su-57",
 	["payloads"] = {
@@ -100,6 +100,91 @@ local unitPayloads = {
 				[12] = { ["CLSID"] = "{B4C01D60-A8A3-4237-BD72-CA7655BC0FE9}", ["num"] = 12 },
 			},
 			["tasks"] = { [1] = 31, [2] = 32, [3] = 34 },
+		},
+		-- Own weapons and drop tanks: offered only with custom_missiles / drop_tanks = true in features.lua
+		[8] = {
+			["name"] = "Internal: R-77M *4, R-74M2 *2 (stealth)",
+			["pylons"] = {
+				[1] = { ["CLSID"] = "{SU57_R74M2}", ["num"] = 4 },
+				[2] = { ["CLSID"] = "{SU57_R77M}", ["num"] = 5 },
+				[3] = { ["CLSID"] = "{SU57_R77M}", ["num"] = 6 },
+				[4] = { ["CLSID"] = "{SU57_R77M}", ["num"] = 7 },
+				[5] = { ["CLSID"] = "{SU57_R77M}", ["num"] = 8 },
+				[6] = { ["CLSID"] = "{SU57_R74M2}", ["num"] = 9 },
+			},
+			["tasks"] = { [1] = 11 },
+		},
+		[9] = {
+			["name"] = "Air superiority: R-77M *8, R-74M2 *4",
+			["pylons"] = {
+				[1] = { ["CLSID"] = "{SU57_R74M2}", ["num"] = 1 },
+				[2] = { ["CLSID"] = "{SU57_R77M}", ["num"] = 2 },
+				[3] = { ["CLSID"] = "{SU57_R77M}", ["num"] = 3 },
+				[4] = { ["CLSID"] = "{SU57_R74M2}", ["num"] = 4 },
+				[5] = { ["CLSID"] = "{SU57_R77M}", ["num"] = 5 },
+				[6] = { ["CLSID"] = "{SU57_R77M}", ["num"] = 6 },
+				[7] = { ["CLSID"] = "{SU57_R77M}", ["num"] = 7 },
+				[8] = { ["CLSID"] = "{SU57_R77M}", ["num"] = 8 },
+				[9] = { ["CLSID"] = "{SU57_R74M2}", ["num"] = 9 },
+				[10] = { ["CLSID"] = "{SU57_R77M}", ["num"] = 10 },
+				[11] = { ["CLSID"] = "{SU57_R77M}", ["num"] = 11 },
+				[12] = { ["CLSID"] = "{SU57_R74M2}", ["num"] = 12 },
+			},
+			["tasks"] = { [1] = 11 },
+		},
+		[10] = {
+			["name"] = "Long range: R-37M *2, R-77M *4, R-74M2 *2",
+			["pylons"] = {
+				[1] = { ["CLSID"] = "{SU57_R37M}", ["num"] = 3 },
+				[2] = { ["CLSID"] = "{SU57_R74M2}", ["num"] = 4 },
+				[3] = { ["CLSID"] = "{SU57_R77M}", ["num"] = 5 },
+				[4] = { ["CLSID"] = "{SU57_R77M}", ["num"] = 6 },
+				[5] = { ["CLSID"] = "{SU57_R77M}", ["num"] = 7 },
+				[6] = { ["CLSID"] = "{SU57_R77M}", ["num"] = 8 },
+				[7] = { ["CLSID"] = "{SU57_R74M2}", ["num"] = 9 },
+				[8] = { ["CLSID"] = "{SU57_R37M}", ["num"] = 10 },
+			},
+			["tasks"] = { [1] = 11 },
+		},
+		[11] = {
+			["name"] = "SEAD: Kh-58UShK *2, R-77M *4, R-74M2 *2",
+			["pylons"] = {
+				[1] = { ["CLSID"] = "{SU57_KH58USHK}", ["num"] = 3 },
+				[2] = { ["CLSID"] = "{SU57_R74M2}", ["num"] = 4 },
+				[3] = { ["CLSID"] = "{SU57_R77M}", ["num"] = 5 },
+				[4] = { ["CLSID"] = "{SU57_R77M}", ["num"] = 6 },
+				[5] = { ["CLSID"] = "{SU57_R77M}", ["num"] = 7 },
+				[6] = { ["CLSID"] = "{SU57_R77M}", ["num"] = 8 },
+				[7] = { ["CLSID"] = "{SU57_R74M2}", ["num"] = 9 },
+				[8] = { ["CLSID"] = "{SU57_KH58USHK}", ["num"] = 10 },
+			},
+			["tasks"] = { [1] = 29 },
+		},
+		[12] = {
+			["name"] = "Strike internal: own FAB-500 *4, R-74M2 *2",
+			["pylons"] = {
+				[1] = { ["CLSID"] = "{SU57_R74M2}", ["num"] = 4 },
+				[2] = { ["CLSID"] = "{SU57_FAB500}", ["num"] = 5 },
+				[3] = { ["CLSID"] = "{SU57_FAB500}", ["num"] = 6 },
+				[4] = { ["CLSID"] = "{SU57_FAB500}", ["num"] = 7 },
+				[5] = { ["CLSID"] = "{SU57_FAB500}", ["num"] = 8 },
+				[6] = { ["CLSID"] = "{SU57_R74M2}", ["num"] = 9 },
+			},
+			["tasks"] = { [1] = 31, [2] = 32, [3] = 34 },
+		},
+		[13] = {
+			["name"] = "Ferry: PTB-2000 *2, R-77 *4, R-73 *2",
+			["pylons"] = {
+				[1] = { ["CLSID"] = "{16602053-4A12-40A2-B214-AB60D481B20E}", ["num"] = 3 },
+				[2] = { ["CLSID"] = "{FBC29BFE-3D24-4C64-B81D-941239D12249}", ["num"] = 4 },
+				[3] = { ["CLSID"] = "{B4C01D60-A8A3-4237-BD72-CA7655BC0FE9}", ["num"] = 5 },
+				[4] = { ["CLSID"] = "{B4C01D60-A8A3-4237-BD72-CA7655BC0FE9}", ["num"] = 6 },
+				[5] = { ["CLSID"] = "{B4C01D60-A8A3-4237-BD72-CA7655BC0FE9}", ["num"] = 7 },
+				[6] = { ["CLSID"] = "{B4C01D60-A8A3-4237-BD72-CA7655BC0FE9}", ["num"] = 8 },
+				[7] = { ["CLSID"] = "{FBC29BFE-3D24-4C64-B81D-941239D12249}", ["num"] = 9 },
+				[8] = { ["CLSID"] = "{16602053-4A12-40A2-B214-AB60D481B20E}", ["num"] = 10 },
+			},
+			["tasks"] = { [1] = 11 },
 		},
 	},
 	["tasks"] = {},

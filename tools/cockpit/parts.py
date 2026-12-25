@@ -311,6 +311,27 @@ def dummies():
         r.lathe([(.003, .0024), (.012, .0025), (.0155, .0036), (.0165, .0042), (.026, .0046), (.028, .0040), (.0288, .0022)], ["steel"] * 3 + [tip] * 3, O + N * .006, unit(N - Y * .44), 14)
 
 
+def console_fittings():
+    """Small hardware of the consoles: scale ticks round the knobs, unlit status lamps, module pull handles, edge rails."""
+    r = Rec("Console_Fittings", dens=2.2)
+    for arg, (kind, sk, s, t, _) in L.SWITCHES.items():
+        if sk != "rcon": continue
+        O, X, Y, N = (np.array(v, float) for v in surf_frame(sk, s, t))
+        if kind == "knob":
+            for k in range(11):
+                a = rad(-135 + 27 * k + 90); d = X * math.cos(a) + Y * math.sin(a); big = k % 5 == 0
+                r.box(O + d * .0172 + N * .0003, (.0042 if big else .0026, .0009 if big else .0006, .0006), "white", (d, np.cross(N, d), N), .0001)
+        elif kind == "btn":
+            c = O + X * .0170 + Y * .0085; r.lathe([(0, .0036), (.0022, .0036), (.0028, .0028)], "steel", c, N, 14); r.lathe([(.0010, .0026), (.0030, .0024), (.0040, .0012)], "knobgrey", c, N, 12)
+    for t in (.7275, .4475, .1555):                                           # folding handles that pull a module out of the console
+        O, X, Y, N = (np.array(v, float) for v in surf_frame("rcon", .095, t))
+        for sx in (-1, 1): r.box(O + X * sx * .024 + N * .0018, (.0055, .0050, .0036), "steel", (X, Y, N), .0008)
+        r.tube([O - X * .024 + N * .0026, O - X * .021 - Y * .0062 + N * .0026, O + X * .021 - Y * .0062 + N * .0026, O + X * .024 + N * .0026], .0013, "steel", 8, 4)
+    for sk, L_ in (("rcon", .73), ("lcon", .30)):                            # bright worn edge strip on the pilot's side
+        S = L.SURFACES[sk]; W = S["W"]; inner = 0 if abs(L.point(S, 0, .1)[2]) < abs(L.point(S, W, .1)[2]) else W; sg = 1 if inner == 0 else -1
+        a, b = (np.array(L.point(S, inner + sg * .0022, t, .0006), float) for t in (.010, L_)); r.box((a + b) / 2, (np.linalg.norm(b - a), .0036, .0012), "alu", (b - a, S["R"], S["N"]), .0004)
+
+
 def lamp(arg, f, w, h, button=None):
     """Annunciator: black housing, unlit legend, and the lit legend that slides out in front of it at arg = 1."""
     O = np.array(f[0]); N = np.array(f[3]); btn = [(button, "loc", None, [(100, (0, 0, 0)), (200, (0, 0, -.003))])] if button else None
@@ -357,7 +378,16 @@ def stick():
     m.prism(rrect(.082, .062, .030, 8), .028, "grip", (C - N * .034, R, U, N), .008); m.prism([(.0, -.010), (.034, -.006), (.036, .006), (.0, .010)], .026, "grip", (base + (.010, .100, -.013), (1, 0, 0), (0, 1, 0), (0, 0, 1)), .004); head_buttons(m, C + N * .001, N, R, U)
     m.prism([(.040, .004), (.092, -.004), (.096, .002), (.094, .010), (.044, .018)], .010, "plastic", (C - N * .026, R, U, N), .002)       # paddles to the right and up (photo)
     m.prism([(.030, .030), (.040, .030), (.042, .062), (.038, .068), (.032, .066)], .010, "plastic", (C - N * .028, R, U, N), .002)
-    m.box(top + (.034, -.020, 0), (.012, .030, .014), "plastic", ((1, .3, 0), (-.3, 1, 0), (0, 0, 1)), .003); m.tube([P0 + (.020, .08, .010), P0 + (.030, .16, .014), P0 + (.022, .23, .012)], .0045, "rubber", 8)
+    # trigger: curved blade in a guard, thumb rest, grip half seam with its screws, cable clamp, collar bolts
+    m.tube([top + (.026, -.002, 0), top + (.036, -.012, 0), top + (.036, -.028, 0), top + (.029, -.040, 0)], (.0050, .0062, .0058, .0040), "red", 12, 5)
+    for sz in (-1, 1): m.tube([top + (.018, -.004, sz * .0125), top + (.046, -.010, sz * .0125), top + (.047, -.034, sz * .0125), top + (.018, -.046, sz * .0125)], .0020, "steel", 8, 5)
+    m.prism([(-.020, .118), (-.006, .114), (.010, .120), (.012, .127), (-.004, .131), (-.020, .128)], .012, "plastic", (base + (0, 0, .011), (1, 0, 0), (0, 1, 0), (0, 0, 1)), .003)
+    for sz in (-1, 1):
+        for h in (.030, .092, .150): m.screw(base + (.020 * math.sin(h / .225 * 2.6) + .002, h, sz * (.0118 + .0024 * math.sin(h / .225 * math.pi))), (0, 0, sz), .0026)
+    m.tube([base + (.0175 + .020 * math.sin(k * 2.6) - .006 * k + .0036 * math.sin(k * math.pi), .225 * k, 0) for k in np.linspace(.04, .52, 9)], .0010, "dark", 6, 2)
+    for h in (.085, .165): m.lathe([(0, .0185), (.001, .0195), (.007, .0195), (.008, .0185)], "alu", P0 + (-.002 * h / .1, h, 0), (0, 1, 0), 24); m.box(P0 + (.019, h + .004, .008), (.010, .007, .012), "alu", ch=.001)
+    for a in range(4): m.screw(P0 + (-.004 + .024 * math.cos(a * math.pi / 2 + .5), .2175, .024 * math.sin(a * math.pi / 2 + .5)), (math.cos(a * math.pi / 2 + .5), 0, math.sin(a * math.pi / 2 + .5)), .0030)
+    m.tube([P0 + (.020, .08, .010), P0 + (.030, .16, .014), P0 + (.022, .23, .012)], .0045, "rubber", 8)
 
 
 def throttle():
@@ -377,7 +407,23 @@ def throttle():
     m.lathe([(0, .0085), (.006, .0085), (.008, .0065)], "steel", b(-.010, -.010), (0, 0, 1), 18); m.lathe([(0, .0085), (.005, .0085), (.006, .007)], "plastic", b(.014, -.012), (0, 0, 1), 18, 9, .1); m.lathe([(0, .006), (.007, .006), (.008, .004)], "steel", b(-.016, .012), (0, 0, 1), 14)
     m.lathe([(0, .0075), (.006, .0075), (.007, .006)], "steel", G_ + (.012, .034, .045), (.25, 1, 0), 16)
     for y in (.110, .140): m.lathe([(0, .0085), (.004, .0085), (.0055, .007)], "plastic" if y < .12 else "steel", P0 + (.004, y, .010), (0, 0, 1), 18)
-    for a, h, q in ((.026, .004, .0042), (-.002, .027, .0045), (.022, .024, .0040), (-.024, .000, .0045), (.002, -.026, .0050)): m.lathe([(0, q + .0012), (.0025, q + .0012), (.0027, q), (.0075, q), (.0085, q * .7)], ["plastic", "plastic", "keycap", "keycap"], b(a, h), (0, 0, 1), 14)
+    for a, h, kr in ((.026, .004, .0042), (-.002, .027, .0045), (.022, .024, .0040), (-.024, .000, .0045), (.002, -.026, .0050)): m.lathe([(0, kr + .0012), (.0025, kr + .0012), (.0027, kr), (.0075, kr), (.0085, kr * .7)], ["plastic", "plastic", "keycap", "keycap"], b(a, h), (0, 0, 1), 14)
+    # face screws, castellated hat rim, thumb wheel in its slot, seam of the leather with its stitches, arm rivets and lightening recess
+    for a in range(6): m.screw(face + (.0325 * math.cos(a * math.pi / 3 + .35), .0325 * math.sin(a * math.pi / 3 + .35), .0082), (0, 0, 1), .0022)
+    for a in range(4): m.box(b(.008 + .0088 * math.cos(a * math.pi / 2), .014 + .0088 * math.sin(a * math.pi / 2), .0172), (.0030, .0030, .0030), "steel", ch=.0006)
+    m.box(b(-.0245, .0165, .0085), (.0060, .0180, .0030), "dark", ch=.0008); m.lathe([(0, .0068), (.0008, .0075), (.0036, .0075), (.0044, .0068)], "knobgrey", b(-.0267, .0165, .0080), (1, 0, 0), 24, 12, .08)
+    top_ = lambda z, r=.0360: G_ + (-.020, math.sqrt(r * r - .020 ** 2), z)
+    m.tube([top_(z, .0372) for z in np.linspace(-.026, .012, 6)], .0008, "dark", 6, 2)
+    for z in np.linspace(-.025, .011, 13):
+        for sx in (-1, 1): m.box(top_(z, .0373) + (sx * .0022, sx * .0012, 0), (.0028, .0005, .0007), "steel", ((.86, .5, 0), (-.5, .86, 0), (0, 0, 1)), .0001)
+    for a in np.linspace(0, 2 * math.pi, 41)[:-1]: m.box(G_ + (.0515 * math.cos(a), .0515 * math.sin(a), .0562), (.0040, .0018, .0016), "plastic", ((math.cos(a), math.sin(a), 0), (-math.sin(a), math.cos(a), 0), (0, 0, 1)), .0004)
+    for y, x in ((.030, 0), (.060, .001), (.188, -.012), (.188, .012)): m.screw(P0 + (x, y, .0100), (0, 0, 1), .0030)
+    m.prism(rrect(.010, .034, .004, 3, .001, .083), .0012, "dark", (P0 + (0, 0, .0094), (1, 0, 0), (0, 1, 0), (0, 0, 1)), .0002)
+    # detent lift: ribbed lever under the drum
+    m.tube([P0 + (.020, .150, .004), P0 + (.034, .158, .004), P0 + (.050, .160, .004)], .0040, "steel", 10); m.box(P0 + (.054, .1605, .004), (.018, .0075, .026), "plastic", ch=.002)
+    for x in (.0485, .0525, .0565, .0605): m.box(P0 + (x, .1648, .004), (.0014, .0012, .022), "plastic", ch=.0003)
+    # end stops and a scale beside the slot
+    for x in (-.118, .118): q.box((P0[0] + x, S["O"][1] + .003, z0), (.010, .008, .030), "alu", ch=.0015); q.screw((P0[0] + x, S["O"][1] + .007, z0 + .009), (0, 1, 0), .0026); q.screw((P0[0] + x, S["O"][1] + .007, z0 - .009), (0, 1, 0), .0026)
     m.box(P0 + (-.032, .165, .0), (.010, .050, .016), "plastic", ch=.003); global GRIP; GRIP = tuple(G_)
 
 
@@ -507,4 +553,4 @@ def connectors():
 
 
 def build():
-    tub(); sill_gear(); shroud(); hud(); ufcp(); panels(); display(); side_display(); switches(); dummies(); annunciators(); stick(); throttle(); loops(); seat(); pedals(); bows(); connectors()
+    tub(); sill_gear(); shroud(); hud(); ufcp(); panels(); display(); side_display(); switches(); dummies(); console_fittings(); annunciators(); stick(); throttle(); loops(); seat(); pedals(); bows(); connectors()

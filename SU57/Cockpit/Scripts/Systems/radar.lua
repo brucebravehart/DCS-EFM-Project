@@ -134,13 +134,17 @@ function post_initialize()
 	setp("RADAR_TDC_RANGE", range_m() / 2)
 end
 
--- Launch zone of the selected missile (HUD_WPN_TYPE: 1 R-77, 2 R-73) against the locked target, km.
+-- Launch zone of the selected missile (HUD_WPN_TYPE: 1 R-77, 2 R-73, 7 R-77M, 8 R-74M2, 9 R-37M) against the locked target, km.
 -- Head-on maximum range by launch altitude, scaled for target aspect and launch Mach. Our estimate from the
 -- published R-77 / R-73 figures and DCS's own launch-zone tables for missiles of the class (AIM-120B: 33 km at
 -- 5 km and 65 km at 10 km head-on); the HUD and MFI marks are an aid, not DCS's exact fly-out.
+-- The Su-57's own missiles: tools/weapons/flyout.py, the figures they are declared with, less 10 %.
 local ZONES = {
 	[1] = { alt = { 0, 5000, 10000, 15000 }, rmax = { 22, 40, 65, 80 }, tail = 0.30, rmin = 1.0, rne = 0.40 },
 	[2] = { alt = { 0, 5000, 10000, 15000 }, rmax = { 12, 20, 28, 30 }, tail = 0.35, rmin = 0.5, rne = 0.50 },
+	[7] = { alt = { 0, 1000, 5000, 10000, 15000 }, rmax = { 30, 36, 104, 134, 140 }, tail = 0.22, rmin = 1.0, rne = 0.35 },
+	[8] = { alt = { 0, 1000, 5000, 10000, 15000 }, rmax = { 13, 16, 23, 35, 36 }, tail = 0.32, rmin = 0.4, rne = 0.50 },
+	[9] = { alt = { 0, 1000, 5000, 10000, 15000 }, rmax = { 24, 26, 134, 234, 250 }, tail = 0.10, rmin = 3.0, rne = 0.30 },
 }
 local function interp(xs, ys, x)
 	if x <= xs[1] then return ys[1] end

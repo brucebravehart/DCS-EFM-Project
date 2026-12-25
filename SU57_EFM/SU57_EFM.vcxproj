@@ -39,12 +39,16 @@
     <ClCompile Include="src\Engine.cpp" />
     <ClCompile Include="src\FCS.cpp" />
     <ClCompile Include="src\EFM.cpp" />
+    <ClCompile Include="src\Host.cpp" />
+    <ClCompile Include="src\Native.cpp" />
+    <ClCompile Include="src\AiDoors.cpp" />
     <ClCompile Include="src\dllmain.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\Common.h" /><ClInclude Include="src\Data.h" /><ClInclude Include="src\Aero.h" />
     <ClInclude Include="src\Engine.h" /><ClInclude Include="src\FCS.h" /><ClInclude Include="src\Fuel.h" />
-    <ClInclude Include="src\Params.h" /><ClInclude Include="src\Inputs.h" />
+    <ClInclude Include="src\Params.h" /><ClInclude Include="src\Contacts.h" /><ClInclude Include="src\Host.h" />
+    <ClInclude Include="src\Native.h" /><ClInclude Include="src\DcsBuild.h" /><ClInclude Include="src\Inputs.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

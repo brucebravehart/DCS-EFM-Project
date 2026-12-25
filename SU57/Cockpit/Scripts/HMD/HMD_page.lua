@@ -28,9 +28,15 @@ text("hmd_m",    root,  0.55, -0.10, "M%1.2f", "FM_MACH", "LeftCenter", S * 0.85
 label("hmd_r77", root, 0.0, -0.45, "R-77", "CenterCenter", S * 0.85, F, "HUD_WPN_TYPE", 0.5, 1.5)
 label("hmd_r73", root, 0.0, -0.45, "R-73", "CenterCenter", S * 0.85, F, "HUD_WPN_TYPE", 1.5, 2.5)
 label("hmd_gun", root, 0.0, -0.45, "GUN",  "CenterCenter", S * 0.85, F, "HUD_WPN_TYPE", 2.5, 3.5)
+for code, n in pairs({ [7] = "R-77M", [8] = "R-74M2", [9] = "R-37M", [10] = "KH-58" }) do
+	label("hmd_wpn_c" .. code, root, 0.0, -0.45, n, "CenterCenter", S * 0.85, F, "HUD_WPN_TYPE", code - 0.5, code + 0.5)
+end
 label("hmd_arm", root, 0.0, -0.55, "ARM",  "CenterCenter", S * 0.75, F, "HUD_WPN_ARM", 0.5, 1.5)
 label("hmd_irlock", root, 0.0, 0.18, "IR LOCK", "CenterCenter", S, F, "HUD_IR_LOCK", 0.5, 1.5)
 label("hmd_launch", root, 0.0, 0.35, "LAUNCH", "CenterCenter", S * 1.2, F, "RWR_LAUNCH", 0.5, 1.5)
+local mw = group("hmd_mws", "MWS_WARN", 0.5, 1.5, root)
+label("hmd_mws_l", mw, -0.03, 0.10, "MISSILE", "CenterCenter", S * 1.2, F)
+text("hmd_mws_c", mw, 0.34, 0.10, "%2.0f", "MWS_CLOCK", "CenterCenter", S * 1.2, F)
 -- warnings and modes
 label("hmd_w_angle",  root, 0.0, -0.30, "ANGLE",  "CenterCenter", S, F, "HUD_WARN", 0.5, 1.5)
 label("hmd_w_limit",  root, 0.0, -0.30, "LIMIT",  "CenterCenter", S, F, "HUD_WARN", 1.5, 2.5)

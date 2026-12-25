@@ -9,6 +9,9 @@
 #include "Fuel.h"
 #include "Params.h"
 #include "Inputs.h"
+#ifndef SU57_OFFLINE
+#include "Native.h"
+#endif
 #include "../ed_api/FM/wHumanCustomPhysicsAPI.h"
 
 #ifdef _WIN32
@@ -84,7 +87,31 @@ Param x_ap("FM_AP_MODE"), x_chute("FM_CHUTE"), x_chute_arg("FM_CHUTE_ARG"),
       x_fail_gear("FM_FAIL_GEAR"), x_fail_pitot("FM_FAIL_PITOT"),
       x_agl("FM_AGL");   // height above terrain / objects (ed_fm_set_surface): radar altimeter (AV-5)
 Param x_pedal("FM_PEDAL"), x_trimP("FM_TRIM_P"), x_trimR("FM_TRIM_R"), x_trimY("FM_TRIM_Y"), x_auto("FM_AUTO_SEQ");
+Param x_fuel_ext("FM_FUEL_EXT"), p_tank_L("WPN_ST3_TYPE"), p_tank_R("WPN_ST10_TYPE");   // 11 = drop tank on the pylon
+// World state from ed_fm_set_current_state, for the sensors that need world directions (Native.cpp)
+Vec3 w_pos, w_vel; double w_q[4] = {0, 0, 0, 1};
 double autostop_t = 0;
+
+// Jettisoned drop tanks take their fuel along. DCS does not tell the flight model, the cockpit does.
+void dropTanks() {
+    for (auto& e : P.fuel.drops()) {
+        Fuel::Drop& d = e.second;
+        bool there = (d.pos.z < 0 ? p_tank_L : p_tank_R).get() > 10.5;
+        if (there) d.seen = true;
+        else if (d.seen && d.kg > 0) P.fuel.setExternal(e.first, 0, d.pos);
+    }
+}
+#ifndef SU57_OFFLINE
+void updateNative() {
+    native::Own o;
+    o.pos = {w_pos.x, w_pos.y, w_pos.z}; o.vel = {w_vel.x, w_vel.y, w_vel.z};
+    double x = w_q[0], y = w_q[1], z = w_q[2], w = w_q[3];
+    o.body = {{1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 2 * (x * z - w * y)},
+              {2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x)},
+              {2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y)}};
+    native::update(o);
+}
+#endif
 
 // Diagnostic trace (test reports 1b-3 / 2-7, 2026-12-11: hands-off air start rolls away in DCS, not in fmsim).
 // The first 20 s after each spawn go to Saved Games\DCS\Logs\su57_fm_trace.csv: what DCS hands the FM (mass, CG,
@@ -165,7 +192,7 @@ void exportParams() {
     x_egtL.set(P.eng[0].egt()); x_egtR.set(P.eng[1].egt());
     x_ffL.set(P.eng[0].fuelFlow() * 3600); x_ffR.set(P.eng[1].fuelFlow() * 3600);
     x_abL.set(P.eng[0].ab()); x_abR.set(P.eng[1].ab()); x_thr.set(0.5 * (P.thr[0] + P.thr[1]));
-    x_fuel.set(P.fuel.total());
+    x_fuel.set(P.fuel.total()); x_fuel_ext.set(P.fuel.external());
     for (int i = 0; i < data::n_tanks; ++i) x_tank[i].set(P.fuel.tank(i));
     x_gear.set(P.gear); x_flap.set(P.fo.flap); x_buffet.set(P.ao.buffet);
     x_stall.set(!P.wow && (P.alpha > P.fo.alpha_limit - rad(2) || P.ao.x_sep < 0.85) ? 1 : 0);
@@ -370,8 +397,8 @@ EFM_API void ed_fm_simulate(double dt) {
 
     // Fuel
     // Fuel dump (roadmap EN-7): airborne only, 25 kg/s, stops by itself at 2500 kg.
-    s.dumping = p_dump.get() > 0.5 && !s.wow && s.fuel.total() > data::fuel_dump_floor;
-    if (s.dumping) s.fuel.consume(std::min(data::fuel_dump_rate * dt, s.fuel.total() - data::fuel_dump_floor));
+    s.dumping = p_dump.get() > 0.5 && !s.wow && s.fuel.internal() > data::fuel_dump_floor;
+    if (s.dumping) s.fuel.consume(std::min(data::fuel_dump_rate * dt, s.fuel.internal() - data::fuel_dump_floor));
     if (!s.unlimited_fuel) s.fuel.consume((s.eng[0].fuelFlow() + s.eng[1].fuelFlow() + 0.02 * s.apu_rpm) * dt);
 
     // Head shake: separation buffet, high-q, gear/bays in the stream.
@@ -380,8 +407,12 @@ EFM_API void ed_fm_simulate(double dt) {
 
     s.F_dcs = std2dcs(F);
     s.M_dcs = std2dcs(M);
+    dropTanks();
     exportParams();
     trace.row(dt, (double)(int)fi.mode, hyd);
+#ifndef SU57_OFFLINE
+    updateNative();
+#endif
 }
 
 EFM_API void ed_fm_add_local_force(double& x, double& y, double& z, double& px, double& py, double& pz) {
@@ -402,9 +433,10 @@ EFM_API void ed_fm_set_current_mass_state(double mass, double cx, double cy, dou
     P.mass = mass; P.cg_dcs = {cx, cy, cz};
     P.inertia = {ix, iz, iy};                                   // DCS (roll, yaw, pitch) -> std (roll, pitch, yaw)
 }
-EFM_API void ed_fm_set_current_state(double, double, double, double, double vy, double, double, double, double,
-                                     double, double, double, double, double, double, double, double, double, double) {
+EFM_API void ed_fm_set_current_state(double, double, double, double vx, double vy, double vz, double px, double py, double pz,
+                                     double, double, double, double, double, double, double qx, double qy, double qz, double qw) {
     P.vvi = vy;
+    w_pos = {px, py, pz}; w_vel = {vx, vy, vz}; w_q[0] = qx; w_q[1] = qy; w_q[2] = qz; w_q[3] = qw;
 }
 EFM_API void ed_fm_set_current_state_body_axis(double, double, double, double vx, double vy, double vz,
                                                double wvx, double wvy, double wvz, double, double, double,
@@ -483,10 +515,10 @@ EFM_API bool ed_fm_change_mass(double& dm, double& x, double& y, double& z, doub
     return true;
 }
 EFM_API void ed_fm_set_internal_fuel(double fuel) { P.fuel.setTotal(fuel); }
-EFM_API double ed_fm_get_internal_fuel() { return P.fuel.total(); }
-EFM_API void ed_fm_refueling_add_fuel(double fuel) { P.fuel.setTotal(P.fuel.total() + fuel); }
-EFM_API void ed_fm_set_external_fuel(int, double, double, double, double) {}  // internal carriage only (stealth config)
-EFM_API double ed_fm_get_external_fuel() { return 0; }
+EFM_API double ed_fm_get_internal_fuel() { return P.fuel.internal(); }
+EFM_API void ed_fm_refueling_add_fuel(double fuel) { P.fuel.refuel(fuel); }
+EFM_API void ed_fm_set_external_fuel(int station, double fuel, double x, double y, double z) { P.fuel.setExternal(station, fuel, {x, y, z}); }
+EFM_API double ed_fm_get_external_fuel() { return P.fuel.external(); }
 EFM_API void ed_fm_unlimited_fuel(bool v) { P.unlimited_fuel = v; }
 EFM_API void ed_fm_set_easy_flight(bool v) { P.easy = v; }
 EFM_API void ed_fm_set_immortal(bool v) { P.immortal = v; }
@@ -510,6 +542,7 @@ EFM_API void ed_fm_set_draw_args_v2(float* a, size_t n) {
     a[89] = (float)s.eng[0].nozzleArea(); a[90] = (float)s.eng[1].nozzleArea();
     a[91] = nrm(f.tvc_pL, data::tvc_max); a[92] = nrm(f.tvc_pR, data::tvc_max);
     a[93] = nrm(f.tvc_yL, data::tvc_max); a[94] = nrm(f.tvc_yR, data::tvc_max);
+    a[337] = 1;                                                          // flown by this flight model (AiDoors.cpp)
     a[35] = (float)s.chute_arg;                                          // drag chute (FM-12)
 }
 
@@ -557,7 +590,8 @@ EFM_API double ed_fm_get_param(unsigned idx) {
     case ED_FM_SUSPENSION_2_GEAR_POST_STATE: case ED_FM_SUSPENSION_2_DOWN_LOCK: case ED_FM_SUSPENSION_2_UP_LOCK:
         return s.gear;
     case ED_FM_ANTI_SKID_ENABLE: return 1;
-    case ED_FM_FUEL_INTERNAL_FUEL: case ED_FM_FUEL_TOTAL_FUEL: return s.fuel.total();
+    case ED_FM_FUEL_INTERNAL_FUEL: return s.fuel.internal();
+    case ED_FM_FUEL_TOTAL_FUEL: return s.fuel.total();
     case ED_FM_FUEL_LOW_SIGNAL: return s.fuel.total() < 1500 ? 1 : 0;
     case ED_FM_OXYGEN_SUPPLY: return s.oxy_s > 0 ? 101000 : 0;
     case ED_FM_FLOW_VELOCITY: return s.V;
@@ -587,6 +621,9 @@ static void clearFailures() {
 // surface positions and the strut compressions carried over: test reports 1b-3 / 2-7 (2026-12-11), a hands-off
 // air start that rolled away on the 10th spawn of a DCS session and flew normally on a fresh start.
 static void resetSpawn() {
+#ifndef SU57_OFFLINE
+    native::release();
+#endif
     for (double& v : P.integrity) v = 1;
     applyDamage();
     P.fo = FcsOutput{}; P.ao = AeroOutput{};

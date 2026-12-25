@@ -70,7 +70,7 @@ local VOICE = {
 	{ "pullup",   function() local v = getp("FM_VVI"); return air() and gear_up() and v < -15 and ralt() / -v < 6 end, 2 },
 	{ "fire_l",   function() return conditions.FIRE_L() end, 6 },
 	{ "fire_r",   function() return conditions.FIRE_R() end, 6 },
-	{ "launch",   function() return getp("RWR_LAUNCH_RAW") > 0.5 end, 4 },
+	{ "launch",   function() return getp("RWR_LAUNCH_RAW") > 0.5 or getp("MWS_CLOSE") > 0.5 end, 4 },
 	{ "angle",    function() return air() and getp("FM_STALL_WARN") > 0.5 end, 3 },
 	{ "overg",    function() return getp("FM_NZ") > 9.3 end, 3 },
 	{ "eng_l",    function() return air() and (conditions.ENG_L() or getp("FM_ENG_STATE_L") == 4) end, nil },

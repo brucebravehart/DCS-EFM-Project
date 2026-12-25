@@ -18,6 +18,7 @@ MOD_TEXTURES = os.path.join(MOD, "Textures")                        # gear, ligh
 COCKPIT_SRC = os.path.join(MOD, "Cockpit", "Shape", "Source")       # cockpit .blend
 COCKPIT_TEX = os.path.join(MOD, "Cockpit", "Textures")              # cockpit textures
 SKIN = os.path.join(MOD, "Skins", "1")                              # module tile + main-menu art
+CAMPAIGN = os.path.join(MOD, "Missions", "Campaigns")               # campaign (.cmp + missions)
 TRAINING = os.path.join(MOD, "Missions", "Training")                # Training menu lessons
 QUICKSTART = os.path.join(MOD, "Missions", "QuickStart")            # Instant Action missions
 WEAPONS = os.path.join(MOD, "Weapons")                              # generated weapon declarations

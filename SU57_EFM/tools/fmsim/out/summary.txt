@@ -11,6 +11,12 @@ n   | clean NORMAL V_hold    | clean OVERRIDE V_break (sqrt-n law)  | landing NO
 Max Mach, MIL,   11 km : 1.31 (supercruise)
 Max Mach, MAX AB 11 km : 2.13
 Max Mach, MAX AB  SL   : 1.25
+Sustained turn 700 km/h 200 m: 7.16 g
+Sustained turn 700 km/h 5000 m: 4.77 g
+Sustained turn 900 km/h 200 m: 9.00 g
+Sustained turn 900 km/h 5000 m: 6.55 g
+Sustained turn 1100 km/h 200 m: 9.00 g
+Sustained turn 1100 km/h 5000 m: 7.12 g
 Roll rate 600 km/h 3 km: 233 deg/s
 Full pull 800 km/h NORMAL : nz 9.5  alpha 27.4
 Full pull 400 km/h NORMAL : nz 3.6  alpha 26.9
@@ -51,6 +57,10 @@ Fire L, handle at 5 s: burning before 1 after 0  thrust L -798 N  R 59780 N  hyd
 Fire L ignored, 45 s: thrust L -1004 N
 Fuel dump 20 s from 4000 kg: 3500 kg left
 Fuel dump closes itself: 2500 kg left
+Drop tanks: mass reported 3400 kg, at the pylons 3400 kg
+Drop tanks after 20 s: internal 5000 kg, burnt minus reported 0.00 kg
+Left tank jettisoned: share left 0.500
+Refuelled: 12000 kg
 Gear jam: lever 0.00  emergency 1.00
 Both hydraulic systems failed: rate 0.00
 Probe: accepts fuel stowed 0  out 1

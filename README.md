@@ -17,6 +17,7 @@ procedural placeholders. See [What is still open](#what-is-still-open) for ways 
 - [Build pipeline](#build-pipeline)
 - [Conventions you need to know](#conventions-you-need-to-know)
 - [How to contribute](#how-to-contribute)
+- [After a DCS update](#after-a-dcs-update)
 - [What is still open](#what-is-still-open)
 - [Credits and licence](#credits-and-licence)
 
@@ -50,7 +51,7 @@ SU57.sln                 Visual Studio solution (SU57_EFM project)
 | `Input/Su-57/` | Keyboard, joystick and mouse bindings |
 | `Missions/QuickStart/` | Instant Action missions (generated) |
 | `Skins/1/` | Module tile and main-menu art (generated) |
-| `Weapons/`, `UnitPayloads/` | Custom weapon declarations (generated, currently not loaded) and default payloads |
+| `Weapons/`, `UnitPayloads/` | Custom weapon declarations (generated; `features.lua` switches them) and default payloads |
 | `Encyclopedia/`, `Docs/CREDITS.md` | In-game encyclopedia entry and credits |
 | `bin/SU57_EFM.dll` | The compiled flight model |
 
@@ -78,7 +79,8 @@ SU57.sln                 Visual Studio solution (SU57_EFM project)
 | `exterior/` | `trace_3view.py` (three-view drawing -> `su57_outlines.py`), `geometry.py` (airframe shape), `make_mesh.py` (-> `su57_base.obj`), `make_textures.py` (-> livery DDS), `build_exterior.py` (Blender: scene, animation, collision, lights -> `Su-57.edm`), `render_preview.py`, `preview_uv.py` (checks) |
 | `cockpit/` | `layout.py` (where every panel, switch, gauge and lamp sits), `parts.py` / `meshlib.py` (geometry), `make_textures.py` (panel artwork from the layout), `bake.py` (materials), `build_cockpit.py` (Blender -> `Cockpit_Su-57.edm`), `make_display_art.py` (display pictures), `render_pages.py` / `render_photo.py` (previews) |
 | `menu_art/` | `render_menu_art.py` (Blender renders of the model), `make_menu_art.py` (module tile, menu background, loading screen) |
-| `missions/` | `make_quickstart.py` (writes the Instant Action `.miz` files from scratch) |
+| `missions/` | `make_quickstart.py` (writes the Instant Action, training and campaign missions from scratch) |
+| `native/` | `dcs_build.py` (checks that the native sensors fit the installed DCS version) |
 | `kneeboard/` | `make_kneeboard.py` (kneeboard pages from the mod's own data) |
 | `sounds/` | `make_sounds.py` (synthesised engine and switch sounds, sdefs, sounder) |
 | `weapons/` | `flyout.py` (missile flyout physics -> `weapons.json`), `gen_lua.py` (-> `SU57/Weapons/SU57_Weapons.lua`) |
@@ -250,6 +252,22 @@ Tips:
 
 ---
 
+## After a DCS update
+
+Missile warning, data link and IRST rely on places inside DCS's program files. When DCS updates, they switch off and the
+displays show N/A; the rest of the mod keeps working. To bring them back:
+
+```powershell
+.venv\Scripts\python.exe tools\native\dcs_build.py --update
+```
+
+```powershell
+cmd /c SU57_EFM\build_mingw.bat
+```
+
+The first command compares the functions we use with the ones we checked. If it reports a changed layout, do not use
+`--accept-layout` before someone has read the new code: a wrong layout can crash DCS.
+
 ## What is still open
 
 The full prioritised feature list, with test rounds, is in [docs/FEATURE_ROADMAP.md](docs/FEATURE_ROADMAP.md).
@@ -278,9 +296,9 @@ Larger items, roughly in order of impact. Details and background are in `docs/DE
 - [x] RWR (DCS simple RWR, `Systems/rwr.lua`) with an MFI **EW** page (threat ring, lock / launch, chaff
       and flare counts) and HUD LOCK / LAUNCH cues; countermeasure programs MAN / AUTO in
       `Systems/weapon_system.lua`. *Not yet checked in DCS; programs and symbology are estimates.*
-- [ ] Missile approach warning (the real jet has UV/IR missile warners): DCS's simple RWR only reports
-      radar-guided launches, and cockpit Lua cannot see missiles or aircraft (the A-4E-C's radar only reads terrain
-      height). No mod-accessible device for this was found, so it is not buildable as things stand.
+- [x] Missile approach warning, data link and IRST (`Systems/sensors.lua`, `Systems/mws_sensor.lua`,
+      `SU57_EFM/src/Native.cpp`). They call DCS's own code through interfaces that ED does not document, so they switch
+      themselves off on another DCS version. *Not yet checked in DCS.* See [After a DCS update](#after-a-dcs-update).
 - [x] RWR audio tones (new emitter, lock, launch) and R-73 seeker growl / lock tone (`tools/sounds/make_sounds.py`,
       `Systems/rwr.lua`, `Systems/weapon_system.lua`). *Not yet heard in DCS.*
 - [x] HUD pitch ladder, flight-path marker, weapon block, R-73 seeker circle, gun pipper, steering tick
@@ -291,9 +309,9 @@ Larger items, roughly in order of impact. Details and background are in `docs/DE
 - [x] Waypoint navigation: steerpoints from the mission route (`Systems/nav.lua`), MFI NAV page, ТЧК knob on the
       up-front panel, HUD steering tick. *Not yet checked in DCS.*
 - [x] Multiplayer animation sync (`net_animation` in `SU57.lua`). *Needs a second client to check.*
-- [ ] A cockpit EW control panel.
+- [x] EW control panel on the right console (RWR power and volume, jammer, countermeasure program). *Not yet checked in DCS.*
 - [x] Radar (N036) on DCS's `avSimpleRadar`: modes, cheek arrays, L-band IFF, lock, launch zones (`Systems/radar.lua`,
-      [docs/RADAR.md](docs/RADAR.md)). *Not yet checked in DCS.* No real data link (DCS has no API for it); IRST not started.
+      [docs/RADAR.md](docs/RADAR.md)). *Not yet checked in DCS.*
 - [x] Bombs: FAB-500 / FAB-250 with a CCIP pipper (`Systems/ballistics.lua`, `Systems/weapon_system.lua`), selective
       jettison (LShift+W). *Not yet checked in DCS.*
 - [x] Mechanism sounds (`Systems/mech_sounds.lua`), clock and stopwatch (LAlt+T). *Not yet checked in DCS.*
@@ -307,14 +325,15 @@ Larger items, roughly in order of impact. Details and background are in `docs/DE
 - [x] VR hand grips on the stick and throttle (`VR_config.lua`, connector `THROTTLE_HANDLE`).
 - [x] Special-options page in DCS's Options menu (`Options/`, `tools/options/make_options.py`; 0.4.0, not yet
   checked in DCS).
-- [ ] Compared with the Community A-4E-C, still missing: working cockpit mirrors.
+- [x] Working cockpit mirrors (M). *Not yet checked in DCS.*
 - [ ] Check in DCS: controls indicator (RCtrl+Enter), sensors (`Sensors` in `SU57.lua`), cockpit near clip (`Z_test`).
 
 **Weapons**
-- [ ] Custom weapons: `SU57/Weapons/SU57_Weapons.lua` (from `tools/weapons`) is **not loaded**. Its missile
-      declarations lack the scheme sub-tables DCS expects, which broke DCS's startup scan. Stock missile
-      declarations are packed (not readable) and the A-4E-C only declares bombs and tanks, so there is no working
-      pattern to follow yet. `SU57.lua` uses stock DCS weapons as stand-ins.
+- [x] Own missiles (`SU57/Weapons/SU57_Weapons.lua`, from `tools/weapons`): R-77M, R-74M2, R-37M, Kh-58UShK. They use
+      stock 3D shapes. *Not yet checked in DCS*; if DCS stops while loading, set `custom_missiles = false` in
+      `SU57/features.lua`.
+- [x] Drop tanks (PTB-2000), burnt first by the flight model (`Fuel.h`). *Not yet checked in DCS.*
+- [ ] Own 3D models for the missiles.
 
 **Verification**
 - [x] Instant Action missions work (confirmed). - [ ] Check the module tile / menu art in DCS.

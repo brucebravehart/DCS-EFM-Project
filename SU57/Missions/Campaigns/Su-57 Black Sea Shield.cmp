@@ -1,0 +1,104 @@
+campaign = 
+{
+	["description"] = "Five days in June. A foreign air wing tests the coast around Krymsk, first with a drone, then with fighters. You fly the Su-57 of the duty flight.\
+\
+Five missions. Each one opens the next when its task is done; otherwise it is flown again.",
+	["directory"] = "",
+	["fullPath"] = "",
+	["name"] = "Su-57 - Black Sea Shield",
+	["picture"] = "",
+	["stages"] = 
+	{
+		[1] = 
+		{
+			["missions"] = 
+			{
+				[1] = 
+				{
+					["description"] = "",
+					["file"] = "Su-57 Campaign 1.miz",
+					["fullpath"] = "Su-57 Campaign 1.miz",
+					["interval"] = 
+					{
+						[1] = 0,
+						[2] = 100,
+					},
+				},
+			},
+			["name"] = "Uninvited Guest",
+		},
+		[2] = 
+		{
+			["missions"] = 
+			{
+				[1] = 
+				{
+					["description"] = "",
+					["file"] = "Su-57 Campaign 2.miz",
+					["fullpath"] = "Su-57 Campaign 2.miz",
+					["interval"] = 
+					{
+						[1] = 0,
+						[2] = 100,
+					},
+				},
+			},
+			["name"] = "Answer",
+		},
+		[3] = 
+		{
+			["missions"] = 
+			{
+				[1] = 
+				{
+					["description"] = "",
+					["file"] = "Su-57 Campaign 3.miz",
+					["fullpath"] = "Su-57 Campaign 3.miz",
+					["interval"] = 
+					{
+						[1] = 0,
+						[2] = 100,
+					},
+				},
+			},
+			["name"] = "Supply Line",
+		},
+		[4] = 
+		{
+			["missions"] = 
+			{
+				[1] = 
+				{
+					["description"] = "",
+					["file"] = "Su-57 Campaign 4.miz",
+					["fullpath"] = "Su-57 Campaign 4.miz",
+					["interval"] = 
+					{
+						[1] = 0,
+						[2] = 100,
+					},
+				},
+			},
+			["name"] = "Lifeline",
+		},
+		[5] = 
+		{
+			["missions"] = 
+			{
+				[1] = 
+				{
+					["description"] = "",
+					["file"] = "Su-57 Campaign 5.miz",
+					["fullpath"] = "Su-57 Campaign 5.miz",
+					["interval"] = 
+					{
+						[1] = 0,
+						[2] = 100,
+					},
+				},
+			},
+			["name"] = "Open Sea",
+		},
+	},
+	["startStage"] = 1,
+}

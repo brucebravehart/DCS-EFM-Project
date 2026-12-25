@@ -68,6 +68,17 @@ label("hud_w_direct", root, 0.0, 0.30, "DIRECT", "CenterCenter", S * 1.3, F, "HU
 -- Radar warning (Systems/rwr.lua): blinking LAUNCH on a missile launch, LOCK while a radar tracks us
 label("hud_rwr_launch", root, 0.0, 0.45, "LAUNCH", "CenterCenter", S * 1.3, F, "RWR_LAUNCH", 0.5, 1.5)
 label("hud_rwr_lock",   full, 0.0, 0.56, "LOCKED ON",   "CenterCenter", S * 0.9, F, "RWR_LOCK", 0.5, 1.5)
+-- Missile approach warning (Systems/sensors.lua): blinking, with the clock position of the most urgent missile
+local mw = group("hud_mws", "MWS_WARN", 0.5, 1.5, root)
+label("hud_mws_l", mw, -0.03, 0.18, "MISSILE", "CenterCenter", S * 1.3, F)
+text("hud_mws_c", mw, 0.38, 0.18, "%2.0f", "MWS_CLOCK", "CenterCenter", S * 1.3, F)
+-- IRST contacts (bearings only): small crosses at their true place, clipped to the glass
+for i = 1, 16 do
+	local c = "IRST_S" .. i .. "_"
+	local g = moving_group("hud_ir_g" .. i, full, c .. "VIS", c .. "HX", c .. "HY")
+	clip(lines("hud_ir_a" .. i, g, { { -0.035, 0 }, { 0.035, 0 } }, M))
+	clip(lines("hud_ir_b" .. i, g, { { 0, -0.035 }, { 0, 0.035 } }, M))
+end
 
 -- Pitch ladder (roadmap HUD-2): rungs every 5 deg, conformal like the horizon line (rotate with roll, 1 deg per
 -- degree of pitch), clipped to the glass by the mask above. Rungs more than 15 deg from the current pitch are
@@ -146,6 +157,9 @@ label("hud_wpn_gun", full, 0.60, -0.56, "GUN",  "LeftCenter", S * 0.85, F, "HUD_
 label("hud_wpn_ag",  full, 0.60, -0.56, "A-G",  "LeftCenter", S * 0.85, F, "HUD_WPN_TYPE", 3.5, 4.5)
 label("hud_wpn_f5",  full, 0.56, -0.56, "FAB-500", "LeftCenter", S * 0.75, F, "HUD_WPN_TYPE", 4.5, 5.5)
 label("hud_wpn_f2",  full, 0.56, -0.56, "FAB-250", "LeftCenter", S * 0.75, F, "HUD_WPN_TYPE", 5.5, 6.5)
+for code, n in pairs({ [7] = "R-77M", [8] = "R-74M2", [9] = "R-37M", [10] = "KH-58" }) do
+	label("hud_wpn_c" .. code, full, 0.56, -0.56, n, "LeftCenter", S * 0.8, F, "HUD_WPN_TYPE", code - 0.5, code + 0.5)
+end
 text("hud_wpn_n",    full, 0.86, -0.56, "%1.0f", "HUD_WPN_COUNT", "RightCenter", S * 0.85, F)
 label("hud_wpn_arm",  full, 0.60, -0.68, "ARM",  "LeftCenter", S * 0.85, F, "HUD_WPN_ARM", 0.5, 1.5)
 label("hud_wpn_safe", full, 0.60, -0.68, "SAFE", "LeftCenter", S * 0.85, F, "HUD_WPN_ARM", -0.5, 0.5)

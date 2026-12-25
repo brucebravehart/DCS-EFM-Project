@@ -47,6 +47,13 @@ function aircraft_property(id)
 	return nil
 end
 
+-- Switch from SU57/features.lua. If the file cannot be read the optional parts stay off.
+function feature(name)
+	if SU57_FEATURES == nil then pcall(dofile, LockOn_Options.script_path .. "../../features.lua") end
+	if SU57_FEATURES == nil then SU57_FEATURES = {}; dev_log("features.lua not read") end
+	return SU57_FEATURES[name] == true
+end
+
 -- Player option from the Su-57 page of Options > Special (SU57/Options, roadmap PK-6), or default when unset.
 function plugin_option(name, default)
 	if get_plugin_option_value == nil then return default end

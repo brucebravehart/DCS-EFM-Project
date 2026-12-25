@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))) 
 from common import paths
 
 ROOT = paths.ROOT
-OUT, TRAINING = paths.QUICKSTART, paths.TRAINING
+OUT, TRAINING, CAMPAIGN = paths.QUICKSTART, paths.TRAINING, paths.CAMPAIGN
 
 # ---------------------------------------------------------------- Lua serializer
 def lua(v, ind=""):
@@ -65,11 +65,12 @@ class Mission:
         self.gid = self.uid = 0
         self.failures = {}
         self.steps = []
+        self.win = None            # campaign missions: ([groups to destroy], [groups to protect])
 
     def step(self, text, *conds, show=30, light=None):
         """One message of a lesson (roadmap ME-8). It appears once the previous step was shown and every condition holds:
         ("wait", s) seconds since the previous step, ("param", name, lo, hi) cockpit parameter, ("arg", n, lo, hi)
-        cockpit draw argument, ("below", alt_m) player lower than that. light = argument of a control to highlight."""
+        cockpit draw argument, ("below", alt_m) player lower than that, ("dead", group id), ("alive", group id). light = argument of a control to highlight."""
         self.steps.append((text, conds or (("wait", 2),), show, light))
 
     def triggers(self, dict_):
@@ -92,6 +93,7 @@ class Mission:
                 elif c[0] == "arg":
                     code.append(f'c_argument_in_range({c[1]}, {c[2]}, {c[3]}, "")')
                     rule("c_argument_in_range", argument=c[1], _min=c[2], _max=c[3], COCKPIT_ADDITIONAL_PLUGIN="")
+                elif c[0] in ("dead", "alive"): code.append(f"c_group_{c[0]}({c[1]})"); rule(f"c_group_{c[0]}", group=c[1])
                 elif c[0] == "below":
                     uid = next(u["unitId"] for g in self.red for u in g["units"] if u["skill"] == "Player")
                     code.append(f"c_unit_altitude_lower({uid}, {c[1]})"); rule("c_unit_altitude_lower", unit=uid, altitude=c[1])
@@ -112,6 +114,25 @@ class Mission:
             trig["flag"][i] = True
             rules[i] = {"predicate": "triggerOnce", "comment": f"Step {i}", "eventlist": "", "rules": rr, "actions": ra}
         return trig, rules
+
+    def result(self):
+        """mission.result and mission.goals. A campaign counts 50 points for flying the mission and 50 more once the task is
+        done; 100 moves on to the next stage, 50 repeats this one."""
+        res = {"total": 0, **{k: {"conditions": {}, "actions": {}, "func": {}} for k in ("offline", "blue", "red")}}
+        if not self.win: return res, {}
+        dead, alive = self.win
+        sets = [("Start", ["c_time_after(5)"], [{"predicate": "c_time_after", "seconds": 5}]),
+                ("Task done", [f"c_group_dead({g})" for g in dead] + [f"c_group_alive({g})" for g in alive],
+                 [{"predicate": "c_group_dead", "group": g} for g in dead] + [{"predicate": "c_group_alive", "group": g} for g in alive])]
+        goals = {}
+        for i, (name, code, rules) in enumerate(sets, 1):
+            o = res["offline"]
+            o["conditions"][i] = "return(" + " and ".join(code) + " )"; o["actions"][i] = "a_set_mission_result(50)"
+            o["func"][i] = f"if mission.result.offline.conditions[{i}]() then mission.result.offline.actions[{i}]() end"
+            goals[i] = {"rules": [{"coalitionlist": "red", "zone": "", **r} for r in rules], "side": "OFFLINE", "comment": name,
+                        "predicate": "score", "score": 50}
+        res["total"] = len(sets)
+        return res, goals
 
     def fail(self, fid, after_min, window_min=1):
         """Player failure (SU57.lua Failures id), 100 % between after_min and after_min + window_min minutes."""
@@ -146,6 +167,7 @@ class Mission:
              "tasks": {}, "radioSet": False}
         g["route"]["points"][0]["ETA_locked"] = True
         (self.red if side == "red" else self.blue).append(g)
+        return g["groupId"]
 
     def player(self, start, payload=LOAD_BAYS, fuel=7000, x=None, y=None, alt=None, hdg=0.0, speed_kmh=0.0,
                route=None, props=None, radio=None, skill="Player"):
@@ -183,7 +205,7 @@ class Mission:
                       "params": {"targetTypes": {1: "Air"}, "priority": 0}}}
         p0 = self.point(x, y, alt, v, tasks=engage)
         p1 = self.point(x + 60000 * math.cos(hdg), y + 60000 * math.sin(hdg), alt, v)
-        self.group("blue", name, "CAP", units, [p0, p1], freq=251)
+        return self.group("blue", name, "CAP", units, [p0, p1], freq=251)
 
     def air(self, side, name, typ, task, x, y, alt, hdg, speed_kmh, payload=None, fuel=5000, skill="High",
             tasks=None, leg_m=80000):
@@ -193,7 +215,7 @@ class Mission:
                       extra={"callsign": {1: 1, 2: 1, 3: 1, "name": name}})
         p0 = self.point(x, y, alt, v, tasks=tasks)
         p1 = self.point(x + leg_m * math.cos(hdg), y + leg_m * math.sin(hdg), alt, v)
-        self.group(side, name, task, [u], [p0, p1], freq=251)
+        return self.group(side, name, task, [u], [p0, p1], freq=251)
 
     def ground(self, side, name, units, x, y, hdg=0.0):
         """Static-ish ground group: units = [(type, dx, dy)], all 'Excellent', weapons free."""
@@ -209,6 +231,7 @@ class Mission:
                                    "speed_locked": True, "formation_template": "",
                                    "task": {"id": "ComboTask", "params": {"tasks": {}}}}]}}
         (self.red_veh if side == "red" else self.blue_veh).append(g)
+        return g["groupId"]
 
     # ------------------------------------------------------------ files
     def files(self, centre):
@@ -221,6 +244,7 @@ class Mission:
             if veh: c["vehicle"] = {"group": list(veh)}
             return {"name": name, "bullseye": {"x": bull[0], "y": bull[1]}, "nav_points": {}, "country": [c]}
         trig, trigrules = self.triggers(dict_)
+        result, goals = self.result()
         nobody = {"neutrals": 0, "blue": 0, "red": 0}
         m = {
             "theatre": "Caucasus", "version": 23, "currentKey": 10, "maxDictId": 100 + len(self.steps),
@@ -248,9 +272,8 @@ class Mission:
                                                             "forward_observer")},
                               "roles": {k: dict(nobody) for k in ("artillery_commander", "instructor", "observer",
                                                                   "forward_observer")}},
-            "result": {"total": 0, **{k: {"conditions": {}, "actions": {}, "func": {}}
-                                      for k in ("offline", "blue", "red")}},
-            "trig": trig, "trigrules": trigrules, "triggers": {"zones": {}}, "goals": {}, "failures": self.failures, "forcedOptions": {},
+            "result": result,
+            "trig": trig, "trigrules": trigrules, "triggers": {"zones": {}}, "goals": goals, "failures": self.failures, "forcedOptions": {},
             "requiredModules": {}, "pictureFileNameR": {}, "pictureFileNameB": {}, "pictureFileNameN": {},
             "pictureFileNameServer": {},
         }
@@ -287,12 +310,13 @@ class Mission:
                 info = zipfile.ZipInfo(name, (2024, 6, 15, 0, 0, 0)); info.compress_type = zipfile.ZIP_DEFLATED   # fixed date: same input, same file
                 z.writestr(info, text.encode("utf-8"))
         print("wrote", os.path.relpath(path, ROOT))
+        if out == CAMPAIGN: STAGES.append((self.title, fname)); return
         if out == TRAINING: LESSONS.append((self.title, fname, self.brief.split("\n")[0])); return
         SAVED.append((self.title.replace("Su-57 ", "", 1), fname))
 
 # DCS does not scan Missions/QuickStart for .miz files: the Instant Action menu lists only what
 # Missions/QuickStart/quickstart.lua names (same layout as the stock F-14 and Community A-4E-C).
-SAVED, LESSONS = [], []
+SAVED, LESSONS, STAGES = [], [], []
 
 def write_index():
     lines = ["-- Instant Action menu for the Su-57. Generated by tools/missions/make_quickstart.py.", "planes = {"]
@@ -365,6 +389,7 @@ def build():
     build_training()
     build_tests()
     build_lessons()
+    build_campaign()
     write_index()
     write_lessons()
 
@@ -577,6 +602,84 @@ def build_tests():
     m.bandits("Eagle", 1, 30000, 215000, 7000, math.pi, 900, {1: AIM120C, 3: AIM9M, 9: AIM9M, 11: AIM120C})
     m.player("hot")
     m.save("Su-57 Test AI vs AI.miz", (5000, 215000))
+
+
+# ---------------------------------------------------------------- campaign (roadmap ME-9)
+def build_campaign():
+    """Five fighter sorties from Krymsk against a carrier group's air wing over the Black Sea. Stock weapons only, so the
+    campaign also works with the custom missiles switched off."""
+    kr = RWY04_MID
+    amraam = {1: AIM120C, 3: AIM9M, 4: AIM120C, 5: AIM120C, 7: AIM120C, 8: AIM120C, 9: AIM9M, 11: AIM120C}
+    south = math.radians(150)                                   # from the sea towards Krymsk
+    def home(*pts):
+        """Route: the given points, then back to land at Krymsk."""
+        return [Mission.point(x, y, alt, 250.0) for x, y, alt in pts] + \
+               [Mission.point(kr[0], kr[1], KRYMSK_ELEV, 75.0, "Land", "Landing", airdrome=KRYMSK)]
+    def finish(m, dead, alive=(), text="Task done. Return to Krymsk and land."):
+        m.win = (list(dead), list(alive))
+        m.step(text, *([("dead", g) for g in dead] + [("alive", g) for g in alive]))
+
+    m = Mission("Black Sea Shield 1 - Uninvited Guest",
+                "15 June, 06:30. A foreign MQ-1 drone has been circling off the coast north-west of Anapa since midnight and is "
+                "recording our radars. It ignored every call.\n\nTASK: take off from Krymsk, find the drone at 4000 m near "
+                "waypoint 1 and shoot it down. No escort is reported.\nLOAD: 4 R-77, 2 R-73, gun.", "CAP", start_time=6 * 3600 + 1800)
+    m.player("hot", route=home((20000, 235000, 5000)))
+    g = m.air("blue", "Drone", "MQ-1A Predator", "Reconnaissance", 25000, 232000, 4000, math.radians(180), 180, fuel=300, skill="Average")
+    finish(m, [g]); m.save("Su-57 Campaign 1.miz", kr, CAMPAIGN)
+
+    m = Mission("Black Sea Shield 2 - Answer",
+                "16 June, 10:00. After the loss of the drone two F-15C are heading for the coast. Ground radar sees them 90 km out "
+                "at 8000 m.\n\nTASK: stop both before they reach the coast. They carry AIM-120: fire first, then turn away and "
+                "use your low signature.\nLOAD: 4 R-77, 2 R-73, gun.", "CAP", start_time=10 * 3600)
+    m.player("air", fuel=8000, x=-15000, y=280000, alt=6000, hdg=math.radians(290), speed_kmh=850, route=home((20000, 215000, 8000)))
+    g = m.bandits("Eagle", 2, 40000, 200000, 8000, math.radians(120), 900, amraam, skill="High")
+    finish(m, [g]); m.save("Su-57 Campaign 2.miz", kr, CAMPAIGN)
+
+    m = Mission("Black Sea Shield 3 - Supply Line",
+                "17 June, 05:30. Landing craft put a supply column ashore north of Krymsk during the night. A Shilka-type gun and "
+                "shoulder-launched missiles guard it.\n\nTASK: destroy the trucks at waypoint 1 with your four FAB-500. The guns "
+                "do not count. Stay above 3500 m until the dive and leave fast.\nLOAD: 4 FAB-500, 2 R-73, gun.",
+                "Ground Attack", start_time=5 * 3600 + 1800)
+    m.player("hot", payload=LOAD_STRIKE, route=home((12000, 300000, 4500)))
+    g = m.ground("blue", "Column", [("Ural-375", 25 * (i // 2), 25 * (i % 2)) for i in range(4)], 12000, 300000)
+    m.ground("blue", "Guard", [("Vulcan", 700, 0), ("Soldier stinger", 60, 250)], 12000, 300000)
+    finish(m, [g]); m.save("Su-57 Campaign 3.miz", kr, CAMPAIGN)
+
+    m = Mission("Black Sea Shield 4 - Lifeline",
+                "18 June, 14:00. Our IL-78M tanker supports the patrols over the coast. Two F-15C have broken away from their patrol "
+                "and are running straight at it.\n\nTASK: protect the tanker. Destroy both fighters while it still flies.\n"
+                "LOAD: 4 R-77, 2 R-73, gun. The tanker gives fuel if you need it.", "CAP", start_time=14 * 3600)
+    tanker = {1: {"number": 1, "auto": True, "id": "Tanker", "enabled": True, "params": {}}}
+    t = m.air("red", "Tanker", "IL-78M", "Refueling", -25000, 270000, 7000, math.radians(90), 550, fuel=80000, tasks=tanker, leg_m=200000)
+    m.player("air", fuel=6000, x=-22000, y=262000, alt=7500, hdg=math.radians(300), speed_kmh=850, route=home((0, 225000, 8000)))
+    g = m.bandits("Hunter", 2, 30000, 195000, 9000, math.radians(125), 1000, amraam, skill="High")
+    finish(m, [g], [t], "Both fighters are down and the tanker is safe. Return to Krymsk and land.")
+    m.save("Su-57 Campaign 4.miz", kr, CAMPAIGN)
+
+    m = Mission("Black Sea Shield 5 - Open Sea",
+                "19 June, 20:00. The last push: four F-15C in two pairs come in at dusk, the second pair 40 km behind the first. "
+                "A second Su-57 flies with you.\n\nTASK: destroy both pairs. Save missiles for the second one.\n"
+                "LOAD: 4 R-77 and 2 R-73 in the bays, 4 more R-77 under the wings (they show on radar until fired).", "CAP", start_time=20 * 3600)
+    heavy = dict(LOAD_BAYS); heavy.update({2: R77, 3: R77, 10: R77, 11: R77})
+    m.player("air", payload=heavy, fuel=9000, x=-20000, y=275000, alt=8000, hdg=math.radians(290), speed_kmh=900, route=home((25000, 205000, 9000)))
+    engage = {1: {"enabled": True, "auto": True, "key": "CAP", "id": "EngageTargets", "number": 1,
+                  "params": {"targetTypes": {1: "Air"}, "priority": 0}}}
+    w = m.unit("Su-57", "Sokol 2", -23000, 273000, 8000, math.radians(290), 250, "Excellent", heavy, 9000, "default", {"callsign": 102})
+    m.group("red", "Sokol 2", "CAP", [w], [Mission.point(-23000, 273000, 8000, 250, tasks=engage), Mission.point(25000, 203000, 8000, 250)])
+    a = m.bandits("Eagle", 2, 40000, 190000, 9000, math.radians(125), 950, amraam, skill="High")
+    b = m.bandits("Viper", 2, 62000, 157000, 9500, math.radians(125), 950, amraam, skill="Excellent")
+    m.step("First pair destroyed. The second pair is coming in behind them.", ("dead", a))
+    finish(m, [a, b], (), "Both pairs are down. The sky is ours. Return to Krymsk and land.")
+    m.save("Su-57 Campaign 5.miz", kr, CAMPAIGN)
+
+    stages = {i: {"name": title.split(" - ")[1], "missions": {1: {"file": f, "fullpath": f, "description": "", "interval": {1: 0, 2: 100}}}}
+              for i, (title, f) in enumerate(STAGES, 1)}
+    text = lua({"name": "Su-57 - Black Sea Shield", "startStage": 1, "picture": "", "directory": "", "fullPath": "", "stages": stages,
+                "description": "Five days in June. A foreign air wing tests the coast around Krymsk, first with a drone, then with fighters. "
+                               "You fly the Su-57 of the duty flight.\n\nFive missions. Each one opens the next when its task is done; "
+                               "otherwise it is flown again."})
+    with open(os.path.join(CAMPAIGN, "Su-57 Black Sea Shield.cmp"), "w", encoding="utf-8", newline="\n") as f: f.write("campaign = " + text + "\n")
+
 
 if __name__ == "__main__":
     build()

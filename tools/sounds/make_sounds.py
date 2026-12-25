@@ -257,7 +257,11 @@ def alert_sounds():
     write("su57_rwr_lock", tone(L, 1000, [(1, 1.0), (3, 0.1)]) * (0.75 + 0.25 * np.sign(np.sin(2 * np.pi * 4 * t))))
     f = 1100 + 300 * np.sign(np.sin(2 * np.pi * 8 * t))                            # 8 Hz two-tone warble
     write("su57_rwr_launch", np.sin(2 * np.pi * np.cumsum(f) / SR))
-    for name in ("su57_ir_seek", "su57_ir_lock", "su57_rwr_new", "su57_rwr_lock", "su57_rwr_launch"):
+    # missile approach warning (Systems/sensors.lua): two rising sweeps a second, unlike every radar warning tone
+    ph = (t * 2) % 1.0
+    sweep = np.sin(2 * np.pi * np.cumsum(700 + 1100 * ph) / SR) * np.minimum(1, np.minimum(ph, 1 - ph) / 0.04)
+    write("su57_mws", sweep)
+    for name in ("su57_ir_seek", "su57_ir_lock", "su57_rwr_new", "su57_rwr_lock", "su57_rwr_launch", "su57_mws"):
         sdef(name, name, gain=0.7, detached=True)
     # Warning-system tones (Systems/warning_system.lua, roadmap SN-4), original synthesis:
     # warning = loop of two alternating tones (800 / 600 Hz, 0.25 s each); caution = one soft two-note chime;

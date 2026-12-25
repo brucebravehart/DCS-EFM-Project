@@ -34,6 +34,9 @@ the items below. `tools/release/make_release.py` builds release zips from this f
   devices, sounders, HUD stencil clipping, ILS beacon loading and the hash-check idea. A file-by-file hash
   comparison on 2026-12-11 found no A-4E-C file in this folder. Its sounds are under their own licence and are
   not used.
+- **Community F-22A mod** (https://github.com/grinnellidesigns/f-22a, GPL-3.0): showed that a mod can use DCS's missile
+  detector, data-link network and infrared sensor from its flight-model DLL, and documents their function names and memory
+  layouts. We used those facts and checked them against the installed DCS. The code is our own; nothing is copied.
 - **DCS stock aircraft scripts** (F/A-18C HUD, `Damage.lua` cell list): read for conventions only.
 - **Codename Flanker Su-35S community mod** (v2.0.37b, examined 2026-12-11): no licence, so read only for
   conventions (ILS beacon direction) and feature ideas. No files, code, sounds or textures are copied.

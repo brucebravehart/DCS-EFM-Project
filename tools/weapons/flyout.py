@@ -24,9 +24,10 @@ def interp(x, xs, ys):
             return ys[i-1] + (ys[i] - ys[i-1]) * (x - xs[i-1]) / (xs[i] - xs[i-1])
     return ys[-1]
 
-# Body+fins zero-lift drag on body cross-section, generic slender missile (L/D ~ 18-20).
+# Zero-lift drag on the body cross-section, motor off: slender body (L/D ~ 18-20) plus tail fins and wings, which add
+# about half of the body's own drag. Body alone (0.32 ... 0.27) gave 111 km at 1 km height for the R-77M, far too much.
 M_TAB = [0, 0.8, 1.0, 1.2, 2.0, 3.0, 4.0, 5.0]
-CD_OFF = [0.32, 0.34, 0.58, 0.60, 0.46, 0.36, 0.30, 0.27]
+CD_OFF = [0.48, 0.50, 0.82, 0.90, 0.71, 0.55, 0.44, 0.37]
 BASE = [0.10, 0.10, 0.14, 0.13, 0.09, 0.06, 0.04, 0.03]   # base drag removed while motor burns
 
 # name: mass kg, dia m, stages [(propellant kg, burn s, Isp s, ignite_at s or None=after prev)], g_max, CLa(/rad,
@@ -81,26 +82,40 @@ def fly(w, h0, M0, R0, ht, Mt, loft=True, dt=0.02):
         if y < 0 or v < 150: return dict(hit=False, t=t, v=v, M=M)
     return dict(hit=False, t=t, v=v, M=0)
 
-def max_range(w, h0, M0, ht, Mt, vmin=280):
-    lo, hi = 1000, 400000
-    for _ in range(30):
+def max_range(w, h0, M0, ht, Mt, vmin=280, dt=0.02):
+    """Largest range with a hit above vmin. Hits are not monotonic in range (the loft only starts beyond 25 km), so
+    scan down from the far end before bisecting between the last miss and the first hit."""
+    ok = lambda R: (lambda r: r["hit"] and r["v"] > vmin)(fly(w, h0, M0, R, ht, Mt, dt=dt))
+    grid = [1000 * 1.13 ** i for i in range(50)]                       # 1 .. 400 km
+    i = next((k for k in reversed(range(len(grid))) if ok(grid[k])), 0)
+    lo, hi = grid[i], grid[min(i + 1, len(grid) - 1)]
+    for _ in range(9):
         mid = (lo + hi) / 2
-        r = fly(w, h0, M0, mid, ht, Mt)
-        lo, hi = (mid, hi) if r["hit"] and r["v"] > vmin else (lo, mid)
-    return lo, fly(w, h0, M0, lo, ht, Mt)
+        lo, hi = (mid, hi) if ok(mid) else (lo, mid)
+    return lo, fly(w, h0, M0, lo, ht, Mt, dt=dt)
+
+
+CASES = {"aa": [("10 km M1.2 head-on M0.9", 10000, 1.2, 10000, 0.9), ("1 km M0.8 head-on M0.8", 1000, 0.8, 1000, 0.8)],
+         "ag": [("10 km M1.0 vs ground radar", 10000, 1.0, 0, 0.0)]}
+
+
+def one(job):
+    name, (lab, h0, M0, ht, Mt) = job
+    w = WEAPONS[name]
+    R, r = max_range(w, h0, M0, ht, Mt, vmin=280 if w["kind"] == "aa" else 200)
+    return name, lab, dict(R=R, tof=r["t"], v=r["v"])
+
 
 if __name__ == "__main__":
-    out = {}
+    from concurrent.futures import ProcessPoolExecutor
+    with ProcessPoolExecutor() as ex:
+        done = list(ex.map(one, [(n, c) for n, w in WEAPONS.items() for c in CASES[w["kind"]]]))
     print(f"{'weapon':9} {'case':28} {'Rmax km':>8} {'ToF s':>6} {'Vimp':>6}")
+    for name, lab, r in done:
+        print(f"{name:9} {lab:28} {r['R']/1000:8.1f} {r['tof']:6.1f} {r['v']:6.0f}")
+    out = {}
     for name, w in WEAPONS.items():
-        cases = [("10 km M1.2 head-on M0.9", 10000, 1.2, 10000, 0.9), ("1 km M0.8 head-on M0.8", 1000, 0.8, 1000, 0.8)]
-        if w["kind"] == "ag":
-            cases = [("10 km M1.0 vs ground radar", 10000, 1.0, 0, 0.0)]
-        res = {}
-        for lab, h0, M0, ht, Mt in cases:
-            R, r = max_range(w, h0, M0, ht, Mt, vmin=280 if w["kind"] == "aa" else 200)
-            res[lab] = dict(R=R, tof=r["t"], v=r["v"])
-            print(f"{name:9} {lab:28} {R/1000:8.1f} {r['t']:6.1f} {r['v']:6.0f}")
         s = w["stages"]
-        out[name] = dict(w, results=res, total_burn=sum(st[1] for st in s), impulse=sum(st[0] * st[2] * G for st in s))
+        out[name] = dict(w, results={lab: r for n, lab, r in done if n == name}, total_burn=sum(st[1] for st in s),
+                         impulse=sum(st[0] * st[2] * G for st in s))
     json.dump(out, open(os.path.join(HERE, "weapons.json"), "w"), indent=1)

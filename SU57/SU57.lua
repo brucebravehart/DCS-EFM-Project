@@ -13,13 +13,13 @@ end
 -- Store pushed off by an ejector although the pylon is a rail (Type = 1 per launcher, as the stock Su-34 / J-11A do)
 local function ejected(clsid) return { CLSID = clsid, Type = 1 } end
 
--- Stock DCS weapons as stand-ins (CLSIDs as used by the Su-34 / MiG-29 in this DCS install).
--- The custom Su-57 weapons in Weapons/SU57_Weapons.lua are not loaded yet (see entry.lua).
+-- Stock DCS weapons (CLSIDs as used by the Su-34 / MiG-29 in this DCS install). Always available, also with
+-- custom_missiles = false in features.lua.
 SU57_STOCK = {
-	R77  = "{B4C01D60-A8A3-4237-BD72-CA7655BC0FE9}",   -- R-77      (stand-in for R-77M / R-37M)
-	R73  = "{FBC29BFE-3D24-4C64-B81D-941239D12249}",   -- R-73      (stand-in for R-74M2)
+	R77  = "{B4C01D60-A8A3-4237-BD72-CA7655BC0FE9}",   -- R-77
+	R73  = "{FBC29BFE-3D24-4C64-B81D-941239D12249}",   -- R-73
 	-- Free-fall bombs: pylon stores of the stock J-11A (CoreMods/aircraft/ChinaAssetPack) and Su-34 payloads
-	FAB500 = "{37DCC01E-9E02-432F-B61D-10C166CA2798}", -- FAB-500 M62 (stand-in for KAB-500 class bombs)
+	FAB500 = "{37DCC01E-9E02-432F-B61D-10C166CA2798}", -- FAB-500 M62
 	FAB250 = "{3C612111-C7AD-476E-8A8E-2485812F4E5C}", -- FAB-250
 	-- Guided missiles left out: "{X-31P}" etc. need adapter pylons and made db_scan assert here (db_units.lua:34).
 }
@@ -31,6 +31,21 @@ local WING_IN     = wing_store({ ejected(W.R77), W.R73, ejected(W.FAB500), eject
 local MAIN_BAY    = wing_store({ W.R77, W.FAB500, W.FAB250 })
 local SIDE_BAY    = wing_store({ W.R73 })
 
+-- Own weapons (Weapons/SU57_Weapons.lua). The R-37M and the Kh-58UShK hang on ejectors under the wing: the stock
+-- shapes have fixed fins and are too long for the bays (the real Kh-58UShK folds its fins).
+local FEATURES = SU57_FEATURES or {}
+local function add(list, ...) for _, e in ipairs({ ... }) do list[#list + 1] = (type(e) == "table") and e or { CLSID = e } end end
+if FEATURES.custom_missiles then
+	local R77M, R74M2, R37M, KH58 = "{SU57_R77M}", "{SU57_R74M2}", "{SU57_R37M}", "{SU57_KH58USHK}"
+	add(AA_WING_OUT, ejected(R77M), R74M2)
+	add(WING_MID, ejected(R77M), R74M2, ejected(R37M), ejected(KH58), ejected("{SU57_FAB500}"))
+	add(WING_IN, ejected(R77M), R74M2, ejected(R37M), ejected(KH58), ejected("{SU57_FAB500}"))
+	add(MAIN_BAY, R77M, "{SU57_FAB500}")
+	add(SIDE_BAY, R74M2)
+end
+-- PTB-2000 drop tank (stock, the Su-24M's), burnt first by the EFM (Fuel.h)
+if FEATURES.drop_tanks then add(WING_IN, ejected("{16602053-4A12-40A2-B214-AB60D481B20E}")) end
+
 -- pylon(number, type, x, y, z, params, launchers). Positions in the model frame (x fwd, y up, z right).
 -- type 0 = rail launch (the missile fires off the rail at once); type 1 = ejector: the store is pushed away along
 -- eject_dir, falls clear and then lights its motor. Stock DCS uses 1 on every ejector station (F-14B Phoenix and
@@ -41,6 +56,9 @@ local EJECT_DOWN = { 0, -1, 0 }
 local function st(n, x, y, z, launchers, eject_dir)
 	local params = { use_full_connector_position = true, connector = "Pylon" .. n }
 	if eject_dir then params.eject_dir = eject_dir end
+	-- Bay stations report "loaded" on a draw argument no part of the model uses (331 .. 336). The DLL opens the bay
+	-- doors of an AI Su-57 when one of them changes (SU57_EFM/src/AiDoors.cpp).
+	if FEATURES.ai_bay_doors and n >= 4 and n <= 9 then params.arg, params.arg_value = 327 + n, 1 end
 	return pylon(n, eject_dir and 1 or 0, x, y, z, params, launchers)
 end
 
@@ -265,7 +283,7 @@ SU57 = {
 	},
 
 	-- Only tasks that have a payload in UnitPayloads/Su-57.lua: air-to-air, and free-fall bombs (roadmap W-2).
-	-- SEAD / antiship / pinpoint strike need guided weapons and stay out.
+	-- SEAD comes with the Kh-58UShK. Antiship / pinpoint strike need weapons with target coordinates and stay out.
 	Tasks = {
 		aircraft_task(CAP), aircraft_task(Escort), aircraft_task(FighterSweep), aircraft_task(Intercept),
 		aircraft_task(CAS), aircraft_task(GroundAttack), aircraft_task(RunwayAttack),
@@ -296,7 +314,7 @@ SU57 = {
 		},
 		engine = {
 			Nmg = 66, MinRUD = 0, MaxRUD = 1, MaksRUD = 0.8, ForsRUD = 0.82, typeng = 1,
-			hMaxEng = 20, dcx_eng = 0.0124, cemax = 0.69, cefor = 1.9, dpdh_m = 5800, dpdh_f = 9000,
+			hMaxEng = 20, dcx_eng = 0.0124, cemax = 0.69, cefor = 1.9, dpdh_m = 7200, dpdh_f = 9000,
 			table_data = {
 			--   M    Pmax    Pfor   (N, both engines, sea level)
 				{0.0, 176600, 284400},
@@ -389,5 +407,7 @@ SU57 = {
 		},
 	},
 }
+
+if FEATURES.custom_missiles then SU57.Tasks[#SU57.Tasks + 1] = aircraft_task(SEAD) end
 
 add_aircraft(SU57)

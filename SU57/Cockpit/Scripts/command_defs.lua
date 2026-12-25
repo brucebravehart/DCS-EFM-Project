@@ -42,6 +42,8 @@ device_commands = {
 	FloodLight = counter(), RWRPower = counter(), RWRVolume = counter(), CMProgram = counter(),
 	MFILSelect = counter(), MFIRSelect = counter(), TacanNext = counter(), TacanPrev = counter(),
 	BingoKnob = counter(), ProbeToggle = counter(), CrossfeedToggle = counter(), FuelDumpToggle = counter(),
+	-- 0.10.0: data link and IRST (Systems/sensors.lua)
+	DatalinkMode = counter(), IRSTToggle = counter(),
 }
 
 -- Axes without a stock DCS command. They carry no cockpit device, so DCS passes them straight to the flight model

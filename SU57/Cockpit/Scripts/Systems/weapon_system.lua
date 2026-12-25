@@ -17,18 +17,23 @@ local MODE_AA, MODE_AG, MODE_GUN = 0, 1, 2
 
 -- CLSID -> weapon mode (AA / AG) and per-store drag on a wing station
 local KIND = {
-	-- stock stand-ins currently on the pylons (SU57.lua, SU57_STOCK)
+	-- stock weapons (SU57.lua, SU57_STOCK)
 	["{B4C01D60-A8A3-4237-BD72-CA7655BC0FE9}"] = MODE_AA, ["{FBC29BFE-3D24-4C64-B81D-941239D12249}"] = MODE_AA,
 	["{37DCC01E-9E02-432F-B61D-10C166CA2798}"] = MODE_AG, ["{3C612111-C7AD-476E-8A8E-2485812F4E5C}"] = MODE_AG,
-	-- custom Su-57 weapons (Weapons/SU57_Weapons.lua, not loaded yet)
+	-- own weapons (Weapons/SU57_Weapons.lua)
 	["{SU57_R77M}"] = MODE_AA, ["{SU57_R74M2}"] = MODE_AA, ["{SU57_R37M}"] = MODE_AA,
-	["{SU57_KH58USHK}"] = MODE_AG, ["{SU57_KH59MK2}"] = MODE_AG, ["{SU57_KH69}"] = MODE_AG, ["{SU57_KAB500S}"] = MODE_AG,
+	["{SU57_KH58USHK}"] = MODE_AG, ["{SU57_FAB500}"] = MODE_AG,
 }
+-- Drag of one store on a wing station (on the wing area); heavier stores have their own value. The drop tank has no
+-- weapon mode, so it is never selected for release: the jettison button drops it with everything else under the wings.
+local TANK = "{16602053-4A12-40A2-B214-AB60D481B20E}"
 local CD_STORE = 0.0012
+local CD_BIG = { ["{SU57_R37M}"] = 0.0020, ["{SU57_KH58USHK}"] = 0.0024, [TANK] = 0.0030 }
 
 -- Countermeasure programs: { time s, chaff, flares } per salvo. The real Su-57 programs are not public;
 -- these are plausible estimates. CM mode switch (arg 139): 0 OFF, 1 MAN (dispense button runs PROG_MAN),
--- 2 AUTO (as MAN, plus PROG_AUTO runs by itself when the RWR reports a missile launch).
+-- 2 AUTO (as MAN, plus PROG_AUTO runs by itself when the RWR reports a missile launch, PROG_MWS when the missile
+-- approach warning has one close).
 local PROG_MAN  = { { 0.0, 1, 2 }, { 0.3, 1, 2 } }
 -- Player-set manual program (Options > Special > Su-57, roadmap EW-6): salvos, interval, chaff / flare mix.
 do
@@ -43,6 +48,7 @@ local PROGS = { PROG_MAN, { { 0.0, 2, 0 }, { 0.3, 2, 0 }, { 0.6, 2, 0 } }, { { 0
                 { { 0.0, 1, 1 }, { 0.5, 1, 1 }, { 1.0, 1, 1 }, { 1.5, 1, 1 } } }
 local prog_n = 1
 local PROG_AUTO = { { 0.0, 2, 1 }, { 0.25, 2, 1 }, { 0.5, 2, 1 }, { 0.75, 2, 1 } }   -- radar threat: chaff-heavy
+local PROG_MWS = { { 0.0, 1, 2 }, { 0.3, 1, 2 }, { 0.6, 1, 2 }, { 0.9, 1, 2 } }       -- missile warning: seeker type unknown
 local AUTO_REPEAT = 2.0          -- s between AUTO programs while the launch warning lasts
 
 local master_arm, mode, selected = false, MODE_AA, 0
@@ -90,9 +96,11 @@ end
 -- for the HUD in HUD units (1 = 130 mrad, HUD_page.lua UNIT).
 local R77, R73 = "{B4C01D60-A8A3-4237-BD72-CA7655BC0FE9}", "{FBC29BFE-3D24-4C64-B81D-941239D12249}"
 local FAB500, FAB250 = "{37DCC01E-9E02-432F-B61D-10C166CA2798}", "{3C612111-C7AD-476E-8A8E-2485812F4E5C}"
-local BOMB = { [FAB500] = BALL.BOMBS.FAB500, [FAB250] = BALL.BOMBS.FAB250 }
+local BOMB = { [FAB500] = BALL.BOMBS.FAB500, ["{SU57_FAB500}"] = BALL.BOMBS.FAB500, [FAB250] = BALL.BOMBS.FAB250 }
 -- store code for the HUD weapon block (HUD_WPN_TYPE; 3 = gun) and the MFI stores page (WPN_ST<n>_TYPE)
-local CODE = { [R77] = 1, [R73] = 2, [FAB500] = 5, [FAB250] = 6 }
+local CODE = { [R77] = 1, [R73] = 2, [FAB500] = 5, [FAB250] = 6, ["{SU57_FAB500}"] = 5, ["{SU57_R77M}"] = 7,
+               ["{SU57_R74M2}"] = 8, ["{SU57_R37M}"] = 9, ["{SU57_KH58USHK}"] = 10, [TANK] = 11 }
+local IR = { [R73] = true, ["{SU57_R74M2}"] = true }       -- heat-seeking missiles
 local GUN_RANGE = 500                          -- m, gun sight range
 local GUN_FALLBACK_Y = -0.27                   -- fixed pipper (35 mrad below the waterline) if DCS gives no pipper
 local HUD_RAD = 1000 / 130                     -- radians -> HUD units
@@ -119,8 +127,8 @@ local function hud_weapons()
 	setp("GUN_ROUNDS", math.floor(gun_rounds + 0.5))
 	setp("HUD_WPN_TYPE", typ); setp("HUD_WPN_COUNT", total); setp("HUD_WPN_ARM", master_arm and 1 or 0)
 
-	-- R-73: the seeker runs while the station is selected (A-4E-C check_sidewinder); lock from the weapon system
-	local ir = master_arm and mode == MODE_AA and cl == R73
+	-- R-73 / R-74M2: the seeker runs while the station is selected (A-4E-C check_sidewinder); lock from the weapon system
+	local ir = master_arm and mode == MODE_AA and IR[cl] or false
 	if ir and ir_station ~= selected then try(dev, "select_station", selected - 1); ir_station = selected end
 	if not ir then ir_station = 0 end
 	local lock = ir and getp("WS_IR_MISSILE_LOCK") > 0.5
@@ -304,6 +312,8 @@ function update()
 	auto_wait = math.max(0, auto_wait - DT)
 	if cm_mode == 2 and getp("RWR_LAUNCH_RAW") > 0.5 and auto_wait <= 0 and #program == 0 then
 		start_program(PROG_AUTO); auto_wait = AUTO_REPEAT
+	elseif cm_mode == 2 and getp("MWS_CLOSE") > 0.5 and auto_wait <= 0 and #program == 0 then
+		start_program(PROG_MWS); auto_wait = AUTO_REPEAT             -- a missile is near (Systems/mws.lua)
 	end
 	setp("CM_MODE", cm_mode); setp("CM_PROG", prog_n)
 	setp("CM_CHAFF", try(dev, "get_chaff_count") or 0)
@@ -324,7 +334,7 @@ function update()
 	end
 	-- external store drag
 	local cd = 0
-	for _, n in ipairs(WING) do if count(n) > 0 then cd = cd + CD_STORE end end
+	for _, n in ipairs(WING) do if count(n) > 0 then cd = cd + (CD_BIG[clsid(n)] or CD_STORE) end end
 	setp("WPN_STORES_CD", cd)
 	-- data for MFI stores page / HUD
 	for n = 1, N_ST do

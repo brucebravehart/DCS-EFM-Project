@@ -59,6 +59,7 @@ Autopilot: attitude hold `A`, altitude hold `H`, return to level `Backspace`, of
 - **Crossfeed** (КОЛЬЦ) feeds both engines when one pump has failed.
 - **Dump** (СЛИВ, `LAlt+R`) throws fuel overboard down to a reserve. It works only in flight and needs electrical power.
 - **Bingo** (ОСТАТ knob) sets the fuel level for the warning.
+- **Drop tanks** (PTB-2000, wing stations 3 and 10) empty first. The engine page shows what is left in them.
 - **Refuelling**: extend the probe (`LCtrl+R`, about 4 seconds) before contact. The tanker gives no fuel with the probe in.
 
 ## 5. Displays
@@ -66,6 +67,11 @@ Autopilot: attitude hold `A`, altitude hold `H`, return to level `Backspace`, of
 The two displays have eight pages: radar, tactical, engines, flight, stores, EW, navigation and cautions. Click the key on the
 bezel next to a page name to open it, or the middle bottom key to step through. Options > Special > Su-57 sets
 Russian or English labels and metric or imperial units.
+
+The tactical page puts everything on one map: radar contacts (filled symbols), data-link tracks from friendly aircraft
+(outlined), radar warnings, IRST bearings (dashed lines, no range) and your route. `LCtrl+D` steps the data link through
+send and receive, receive only, and off. `LCtrl+O` switches the IRST. **N/A** means that DCS has a version these
+sensors were not made for.
 
 The navigation page also shows the nearest radio beacon within line of sight; step with the beacon key bindings.
 
@@ -77,7 +83,16 @@ The navigation page also shows the nearest radio beacon within line of sight; st
 4. When the HUD shows **ПР** (in range), press `Space`. The bay opens, the missile drops and then lights.
 5. Hold the lock until the missile is close (about 15 km).
 
-An R-73 needs no radar lock: put the target in the seeker circle and wait for the steady tone.
+| Missile | Use | Longest range, head-on at 10 km | Where |
+|---|---|---|---|
+| R-77 / R-77M | radar-guided | R-77M: about 155 km | main bays, wings |
+| R-37M | radar-guided, against large or distant aircraft | about 285 km | wings |
+| R-73 / R-74M2 | heat-seeking, close in | R-74M2: about 40 km | side bays, wings |
+| Kh-58UShK | against radars on the ground | about 150 km | wings |
+
+Real shots are shorter: a target that turns away halves the range or worse. Missiles under the wings show on enemy radar.
+
+An R-73 or R-74M2 needs no radar lock: put the target in the seeker circle and wait for the steady tone.
 
 ## 7. Bombs and gun
 
@@ -89,7 +104,10 @@ An R-73 needs no radar lock: put the target in the seeker circle and wait for th
 
 The EW page shows radars that see you. A letter gives the type, a single red ring means locked, a double red ring
 means a missile launch. The countermeasure switch (ЛТЦ) has OFF, MAN and AUTO; four programs are selected with ПРОГР.
-`Insert` drops chaff, `Delete` flares, `E` toggles the jammer.
+The missile warning sees the rocket motor of any missile, including heat-seeking ones that give no radar warning. The HUD
+shows **MISSILE** (РАКЕТА) and its clock position, you hear a rising tone, and the EW page shows a red arrowhead that moves
+inwards as the time runs out. In AUTO, chaff and flares leave about 12 seconds before impact. A missile whose motor has
+burnt out is harder to see, so do not rely on it alone. `Insert` drops chaff, `Delete` flares, `E` toggles the jammer.
 
 ## 9. Emergencies
 

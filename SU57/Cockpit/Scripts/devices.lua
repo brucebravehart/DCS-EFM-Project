@@ -26,6 +26,8 @@ devices["MAP"]             = counter()  -- 19 MFI situation map (Systems/map.lua
 devices["RADAR"]           = counter()  -- 20 N036 radar, DCS detection and track (Systems/radar_n036.lua)
 devices["RADAR_CTRL"]      = counter()  -- 21 N036 modes, arrays, lock, IFF, launch zones (Systems/radar.lua)
 devices["MECH_SOUNDS"]     = counter()  -- 22 gear, bay door, canopy, airbrake and release sounds (Systems/mech_sounds.lua)
+devices["SENSORS"]         = counter()  -- 23 missile warning, data link, IRST: switches and displays (Systems/sensors.lua)
+devices["MWS"]             = counter()  -- 24 missile approach warning, DCS optical detector (Systems/mws_sensor.lua)
 
 -- Developer probe devices (roadmap AV-11), only with SU57_DEV_DUMP in dev_flags.lua. Last, so normal IDs never move.
 if LockOn_Options and LockOn_Options.script_path and SU57_DEV_DUMP == nil then

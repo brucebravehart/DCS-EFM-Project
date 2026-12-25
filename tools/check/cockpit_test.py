@@ -227,7 +227,33 @@ def test_mech_sounds():
     d("PV.FM_IAS = 200; PV.FM_TAS = 200; PV.FM_WOW = 1; steps(60)"); check("ground roll: wheels only", (L[wind], L[roll], L[buf]), (None, True, None))
 
 
-for t in (test_warning, test_eject, test_hmd, test_radar, test_mission_route, test_weapons, test_systems, test_inputs, test_mech_sounds):
+def test_sensors():
+    on = "PV.ELEC_AC = 1; PV.MAP_RANGE_KM = 40; PV.NAT_MWS_STATE = 1; PV.NAT_DL_STATE = 1; PV.NAT_IRST_STATE = 1;"
+    snd = "Aircrafts/SU57/su57_mws"
+    d = Dev("sensors.lua", on); d("steps(3)")
+    check("sensors on at start", [d.p("NAT_MWS"), d.p("NAT_DL"), d.p("NAT_IRST")], [1, 2, 1])
+    check("quiet without a missile", (d.p("MWS_CLOSE"), d.lua.globals().looping[snd]), (0, None))
+    d("PV.MWS_T1_VIS = 1; PV.MWS_T1_REL = math.rad(90); PV.MWS_T1_TGO = 20; steps(1)")
+    check("missile from the right: 3 o'clock, right side", (d.p("MWS_CLOCK"), d.p("MWS_S1_X") > 0.5), (3, True))
+    check("20 s away: alarm, no flares yet", (d.lua.globals().looping[snd], d.p("MWS_CLOSE")), (True, 0))
+    d("PV.MWS_T1_REL = math.rad(-2); PV.MWS_T1_TGO = 8; steps(1)")
+    check("8 s away from ahead: 12 o'clock, dispense", (d.p("MWS_CLOCK"), d.p("MWS_CLOSE")), (12, 1))
+    d("PV.MWS_T1_VIS = 0; steps(1)"); check("missile gone: silent", (d.lua.globals().looping[snd], d.p("MWS_CLOSE")), (None, 0))
+    d("PV.RWR_OFF = 1; steps(1)"); check("warning suite switched off", (d.p("NAT_MWS"), d.p("SENS_MWS")), (0, 1))
+    d("PV.DL_T1_VIS = 1; PV.DL_T1_N = 20000; PV.DL_T1_E = 0; PV.DL_T1_IFF = 1; PV.DL_T1_HDG = math.pi / 2; PV.FM_HEADING = 0; steps(1)")
+    check("link track 20 km north at half scale", d.p("DL_S1_Y"), 0.36, 0.01); check("flying east", d.p("DL_S1_DIR"), 90, 0.1)
+    d("PV.RDR_C1_VIS = 1; PV.RDR_C1_R = 20500; PV.RDR_C1_AZ = 0.02; steps(1)"); check("own radar sees it too: drawn once", d.p("DL_S1_VIS"), 0)
+    d("press('DatalinkMode'); steps(1)"); check("data link receive only", (d.p("NAT_DL"), d.p("SENS_DL")), (1, 4))
+    d("PV.IRST_T1_VIS = 1; PV.IRST_T1_AZ = 0.065; PV.IRST_T1_EL = -0.013; steps(1)")
+    check("IRST contact on the HUD", d.p("IRST_S1_HX"), 0.5, 1e-6); check("IRST strobe", d.p("IRST_S1_DEG"), 3.724, 0.01)
+    d("PV.NAT_IRST_STATE = 2; steps(100)"); check("other DCS version: N/A, one message", (d.p("SENS_IRST"), len(d.list("msgs"))), (3, 1))
+    d("PV.ELEC_AC = 0; steps(1)"); check("no power: all off", [d.p("NAT_MWS"), d.p("NAT_DL"), d.p("NAT_IRST")], [0, 0, 0])
+    d = Dev("sensors.lua", "SU57_FEATURES = {};" + on); d("steps(3)")
+    check("switched off in features.lua", [d.p("NAT_MWS"), d.p("NAT_DL"), d.p("NAT_IRST"), d.p("SENS_DL")], [0, 0, 0, 0])
+    d = Dev("weapon_system.lua", "PV.ELEC_DC = 1; PV.ELEC_AC = 1"); d("steps(5)")
+
+
+for t in (test_sensors, test_warning, test_eject, test_hmd, test_radar, test_mission_route, test_weapons, test_systems, test_inputs, test_mech_sounds):
     print(f"-- {t.__name__[5:]}"); t()
 print("cockpit test:", "PASS" if not fails else f"{fails} FAILED")
 sys.exit(bool(fails))

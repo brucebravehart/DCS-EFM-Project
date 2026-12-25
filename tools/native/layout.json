@@ -1,0 +1,28 @@
+{
+ "checked": "2.9.34.31370",
+ "functions": {
+  "?get_contacts@avMLWS@": "c4a66890a182c292",
+  "??1avMLWS@cockpit@@UEAA": "6d04dc915c9621af",
+  "?ClearThreats@avMLWS@": "25bd64b9fd039b37",
+  "?findByID@avMLWS@": "0e0b0f715b195cbc",
+  "?get_spike_world@avMLWS@": "1bd85b3c6e6ab37e",
+  "?update@avMLWS@": "29c6cb037212a910",
+  "??0MWS_Threat@cockpit@@QEAA@XZ": "11db4101bf094bfe",
+  "??0avIRSensor@cockpit@@QEAA@XZ": "dcfaed07371c39cb",
+  "?search@avIRSensor@": "3436c074331913fe",
+  "?setElecPower@avIRSensor@cockpit@@UEAA": "3476195986f39d24",
+  "?setPlatformInitialLocalPosition@avPlatform@": "7ec759b051859139",
+  "?c_LA@cockpit@@": "2a9f777e1423c02f",
+  "??0wDatalinkCommunicator@@QEAA@V?$cPointer": "951e8d3275b006a7",
+  "??0wTransiverOwner@@QEAA@_N": "465c31097792af22",
+  "??1wTransiverOwner@@UEAA": "0ba0880adafeda82",
+  "??0DlinkNetSendTransiverStatusCmn@@QEAA@W4": "1204cf620df75e27",
+  "?get_msgs_gueue@": "36c7db74d96c87e8",
+  "?getCommunicator@wDatalinkCommunicator@": "f7930ffe06dc5b16",
+  "?send_msg@wDatalinkCommunicator@": "0242bfbff322127c",
+  "?packAirPPLI@": "6210ec4a3f9f5263",
+  "?unpackAirPPLI@": "63f4927d4826a80b",
+  "?unpackAirTrack@": "cdbe85cae6723e21",
+  "?setEnabledReceiverBits@wDatalinkCommunicator@": "402fd695bf4af58d"
+ }
+}

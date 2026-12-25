@@ -139,6 +139,33 @@ If a key does nothing, check Options > Controls > Su-57 for a clash with a key y
 | 3-10 | BFM | Get a stabilator shot (or note any hit) | The jet stays controllable; CAUT page / damage behaves sensibly. Report what you see |
 | 3-11 | ME start options | Additional Properties: TVC OFF, HUD declutter | At spawn the TVC switch is off and the HUD is decluttered |
 
+## Round 10: 0.10.0 missiles, sensors, tanks, campaign (about 60 minutes)
+
+This round contains the riskiest parts of the mod, so test **one feature at a time**. The switches are in
+`Saved Games\DCS\Mods\aircraft\SU57\features.lua`. First set all six to `false`, start DCS and see that the jet still flies.
+Then set one more to `true` for each start, in the order of the table. If DCS crashes or stops loading, set the last one
+back to `false` and send `dcs.log` (copy it before the next start).
+
+New keys: LCtrl+D data link mode, LCtrl+O IRST on / off.
+
+| ID | Switch | Do this | Pass when |
+|---|---|---|---|
+| 10-0 | all `false` | Start DCS, Free Flight | Everything as in 0.9.0. The tactical page shows no DATALINK or IRST state |
+| 10-1 | `custom_missiles` | Start DCS, open the mission editor, Su-57 payloads | DCS starts. The list has R-77M, R-74M2, R-37M, Kh-58UShK. **This is the step most likely to stop DCS while loading** |
+| 10-2 | " | Give the jet R-77M in the BVR mission, lock, fire | It drops, lights, flies to the target. Tell me the range at launch and whether it hits |
+| 10-3 | " | R-74M2 against the BFM F-15C; Kh-58UShK in Test - SAM Lane | Seeker tone and hit; the Kh-58UShK needs an emitting radar on the EW page |
+| 10-4 | `drop_tanks` | Two PTB-2000 on stations 3 and 10, fly, look at the engine page | DROP TANKS counts down first and the inner tanks stay full. Drop them: the total falls, the jet does not roll or jump |
+| 10-5 | `ai_bay_doors` | Test - AI vs AI, F2 on the AI Su-57 | Its bays open for each launch and close about 2 s later |
+| 10-6 | `missile_warning` | SAM Lane, and BFM (heat-seeking AIM-9: no radar warning) | MISSILE with the right clock position, tone, red arrowhead on the EW page. In CM AUTO flares and chaff leave late, not at launch |
+| 10-7 | " | Fire your own missile | **No** warning for it |
+| 10-8 | `datalink` | A mission with a friendly A-50 and enemies beyond your radar | Outlined symbols on the tactical page at the right place (compare with F10). LCtrl+D: ON, OFF, RCV |
+| 10-9 | `irst` | BVR mission, radar off | Dashed amber lines towards the F-15s and crosses on the HUD that sit on them. If a cross is off, tell me by how much |
+| 10-10 | all `true` | Campaign menu: Su-57 - Black Sea Shield, mission 1 | Listed and it starts. After the drone is down: message "Task done", and quitting gives 100 and opens mission 2 |
+| 10-11 | " | Test - AI vs AI in Tacview | AI top speed and turn rate look like yours (roadmap ME-4) |
+| 10-12 | " | Look at throttle, stick and consoles | Nothing floats, flickers or blocks a switch |
+
+If the pages show N/A for data link, IRST or missile warning, DCS has been updated: tell me the version number.
+
 ## Round 9: 0.9.0 cockpit and displays (about 20 minutes)
 
 | # | Mission | Do | Pass when |
@@ -279,6 +306,18 @@ These run before each round, so a typo never wastes a DCS start.
 
 ```powershell
 .venv\Scripts\python.exe tools\check\missions_test.py
+```
+
+```powershell
+.venv\Scripts\python.exe tools\check\weapons_test.py
+```
+
+```powershell
+.venv\Scripts\python.exe tools\check\ai_sfm_test.py
+```
+
+```powershell
+.venv\Scripts\python.exe tools\check\native_test.py
 ```
 
 All must print `PASS`.

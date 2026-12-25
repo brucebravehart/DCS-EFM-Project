@@ -20,9 +20,14 @@ Max range: 3,500 km
 Service ceiling: 20,000 m
 Thrust (2 engines): 2 x 88.3 kN dry, 2 x 142.2 kN afterburner
 
-Armament (mod stand-ins for stock DCS weapons):
-- R-77 medium-range air-to-air missiles (main and side bays, wing pylons)
-- R-73 short-range air-to-air missiles
+Armament:
+- R-77, R-77M medium-range air-to-air missiles (main bays, wing pylons)
+- R-73, R-74M2 short-range air-to-air missiles (side bays, wing pylons)
+- R-37M long-range air-to-air missiles (wing pylons)
+- Kh-58UShK anti-radiation missiles (wing pylons)
+- FAB-500, FAB-250 bombs
+- PTB-2000 drop tanks (wing pylons)
+- GSh-30-1 cannon, 150 rounds
 
 Fifth-generation twin-engine fighter with internal weapon bays and 3D thrust vectoring.
 This mod uses a custom external flight model (Goman-Khrabrov stall model, NDI fly-by-wire).

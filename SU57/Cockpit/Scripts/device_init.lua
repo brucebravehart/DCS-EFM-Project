@@ -37,6 +37,12 @@ creators[devices.MAP]             = { "avLuaDevice",            S .. "map.lua" }
 creators[devices.RADAR]           = { "avSimpleRadar",          S .. "radar_n036.lua", { devices.ELECTRIC_SYSTEM } }
 creators[devices.RADAR_CTRL]      = { "avLuaDevice",            S .. "radar.lua" }
 creators[devices.MECH_SOUNDS]     = { "avLuaDevice",            S .. "mech_sounds.lua" }
+-- Missile warning, data link, IRST (SU57_EFM.dll runs the DCS sensors; each has a switch in SU57/features.lua)
+pcall(dofile, LockOn_Options.script_path .. "../../features.lua")
+creators[devices.SENSORS]         = { "avLuaDevice",            S .. "sensors.lua" }
+if SU57_FEATURES and SU57_FEATURES.missile_warning then
+	creators[devices.MWS]         = { "avMLWS",                 S .. "mws_sensor.lua" }
+end
 -- Developer probe devices (dev_flags.lua, roadmap AV-11): one per class, each logs its methods to dcs.log
 for id, cls in pairs(SU57_DUMP_NAMES or {}) do
 	creators[id] = { cls, S .. "dump_device.lua" }

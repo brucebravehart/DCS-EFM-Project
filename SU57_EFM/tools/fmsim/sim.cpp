@@ -29,6 +29,10 @@ void ed_fm_unlimited_fuel(bool);
 void ed_fm_on_damage(int, double);
 void ed_fm_release();
 double ed_fm_get_param(unsigned);
+void ed_fm_set_external_fuel(int, double, double, double, double);
+double ed_fm_get_external_fuel();
+void ed_fm_refueling_add_fuel(double);
+bool ed_fm_change_mass(double&, double&, double&, double&, double&, double&, double&);
 void ed_fm_on_planned_failure(const char*);
 void ed_fm_set_current_state(double, double, double, double, double, double, double, double, double, double, double,
                              double, double, double, double, double, double, double, double);
@@ -179,6 +183,23 @@ double topSpeed(double h, double thr, double V0, double tmax, const char* name) 
     return M;
 }
 
+// Sustained level turn at max afterburner: the load factor at which speed and altitude both hold.
+double sustainedTurn(double h, double Vkmh) {
+    const double V0 = Vkmh / 3.6; Sim s; s.init(h, V0, rad(4), rad(75)); setFcs(0); cmd(430, 0); throttle(1.0);
+    double n = 4, ei = 0, sum = 0, cnt = 0, Vf = V0;
+    for (int k = 0; s.t < 90; ++k) {
+        double phi, th, psi; euler(s.q, phi, th, psi);
+        double vz = -rot(s.q, s.vb).z, acc = (s.V() - Vf) / 0.5; Vf += (s.V() - Vf) * s.dt / 0.5;
+        n = clamp(n + (0.02 * (s.V() - V0) + 0.12 * acc) * s.dt, 1.2, 9.0);                     // too fast: pull harder
+        double phi_ref = acos(clamp((1 + clamp(0.002 * (h - s.alt()) - 0.02 * vz, -0.5, 0.5)) / n, -1, 1));
+        double e = n - offline::nz(); ei = clamp(ei + e * s.dt, -4, 4);
+        cmd(2001, (float)clamp(0.15 * e + 0.25 * ei, -1, 1)); cmd(2002, (float)clamp(1.5 * (phi_ref - phi) - 0.3 * s.w.x, -1, 1));
+        s.step();
+        if (s.t > 70) { sum += offline::nz(); cnt += 1; }
+    }
+    return n > 8.9 || std::fabs(s.V() - V0) < 5 && std::fabs(s.alt() - h) < 150 ? sum / cnt : -(sum / cnt);
+}
+
 // Full-stick roll at given speed, returns peak roll rate deg/s.
 double rollRate(double Vkmh, double h, const char* name) {
     Sim s; s.init(h, Vkmh / 3.6, rad(3)); setFcs(0); throttle(0.75);
@@ -262,6 +283,7 @@ int main() {
     P("Max Mach, MIL,   11 km : %.2f (supercruise)\n", topSpeed(11000, 0.80, 330, 600, "top_mil_11km"));
     P("Max Mach, MAX AB 11 km : %.2f\n", topSpeed(11000, 1.00, 450, 600, "top_ab_11km"));
     P("Max Mach, MAX AB  SL   : %.2f\n", topSpeed(200, 1.00, 300, 300, "top_ab_sl"));
+    for (double v : {700.0, 900.0, 1100.0}) for (double h : {200.0, 5000.0}) P("Sustained turn %.0f km/h %.0f m: %.2f g\n", v, h, sustainedTurn(h, v));
     P("Roll rate 600 km/h 3 km: %.0f deg/s\n", rollRate(600, 3000, "roll_600"));
     double nz, a;
     pitchPull(800, 3000, 0, "pull_800_normal", nz, a);  P("Full pull 800 km/h NORMAL : nz %.1f  alpha %.1f\n", nz, a);
@@ -431,6 +453,22 @@ int main() {
         for (int k = 0; s.t < 90; ++k) s.step();
         P("Fuel dump closes itself: %.0f kg left\n", offline::fuel());
         Param("FUEL_DUMP_CMD").set(0); ed_fm_release();
+    }
+    // drop tanks: burnt before the internal fuel, mass reported to DCS where the tank hangs, gone when jettisoned
+    {
+        Sim s; s.init(6000, 250, rad(3)); ed_fm_unlimited_fuel(false); throttle(0.8);
+        auto drain = [](double& out) { double d, x, y, z, a, b, c, t = 0; out = 0; while (ed_fm_change_mass(d, x, y, z, a, b, c)) { t += d; if (std::fabs(z) > 3) out += d; } return t; };
+        double out; ed_fm_set_internal_fuel(5000); drain(out);
+        ed_fm_set_external_fuel(2, 1700, 0, -0.4, -3.2); ed_fm_set_external_fuel(9, 1700, 0, -0.4, 3.2);
+        double in = drain(out); P("Drop tanks: mass reported %.0f kg, at the pylons %.0f kg\n", in, out);
+        Param("WPN_ST3_TYPE").set(11); Param("WPN_ST10_TYPE").set(11);
+        for (int k = 0; s.t < 20; ++k) s.step();
+        double burnt = 3400 - ed_fm_get_external_fuel(), rep = drain(out);
+        P("Drop tanks after 20 s: internal %.0f kg, burnt minus reported %.2f kg\n", offline::fuel() - ed_fm_get_external_fuel(), burnt + rep);
+        Param("WPN_ST3_TYPE").set(0); double before = ed_fm_get_external_fuel(); s.step();
+        P("Left tank jettisoned: share left %.3f\n", ed_fm_get_external_fuel() / before);
+        ed_fm_refueling_add_fuel(20000); P("Refuelled: %.0f kg\n", offline::fuel());
+        Param("WPN_ST10_TYPE").set(0); ed_fm_release(); ed_fm_unlimited_fuel(true);
     }
     {
         Sim s; s.init(2000, 130, rad(6)); throttle(0.6); ed_fm_on_planned_failure("GEAR"); cmd(431, 1);

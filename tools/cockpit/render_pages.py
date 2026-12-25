@@ -18,12 +18,17 @@ P = dict(ELEC_DC=1, COCKPIT_LANG_EN=0, HUD_ONE=1, UNITS_IMP=0, DISP_IAS=865, DIS
          FM_FF_L=4120, FM_FF_R=4180, FM_AB_L=0, FM_AB_R=0, FM_ENG_STATE_L=2, FM_ENG_STATE_R=2, APU_PCT=0, FM_FUEL_FWD=1620, FM_FUEL_CENTER=2650, FM_FUEL_AFT=1480, FM_FUEL_WING_L=800, FM_FUEL_WING_R=800, FM_HYD1=1, FM_HYD2=1, FM_OXY_S=100, FCS_MODE=0, GEAR_STATE=0, FM_FLAP=0,
          FM_TRIM_P=.12, FM_TRIM_R=0, FM_TRIM_Y=-.02, LAMP_MASTER_ARM=1, WPN_MODE=0, WPN_SELECTED=5, GUN_ROUNDS=150, FM_BAY_MAIN=0, FM_BAY_SIDE=0, RWR_OFF=0, CM_MODE=2, CM_PROG=1, CM_CHAFF=64, CM_FLARE=48, NAV_VALID=1, NAV_NOROUTE=0, NAV_WP=3, NAV_COUNT=7, NAV_BRG=71, NAV_REL=23, DISP_NAV_RANGE=46.2, NAV_RANGE_KM=46.2, NAV_ETE_MIN=3.4,
          INS_OK=1, INS_PCT=100, CLOCK_H=11, CLOCK_M=42, CLOCK_S=17, SW_VIS=0, BCN_VALID=1, BCN_CH=31, BCN_BRG=122, BCN_REL=74, DISP_BCN_RANGE=88.4, BCN_NAME="KRY", CAUT_COUNT=0, AP_MODE=2, ECM_ON=0, BINGO_KG=2500, MAP_RANGE_KM=160, MAP_N_X=-.48, MAP_N_Y=.43, RADIO_CHAN=5, RADIO_FREQ=251.0,
-         RDR_POWER=2, RDR_WIDE=0, RDR_MODE=2, RDR_IFF_ACTIVE=1, RDR_RANGE_KM=160, RDR_COUNT=4, RDR_LOCK=1, RDR_L_RANGE=71.3, RDR_L_ALT=8200, RDR_L_SPD=910, RDR_L_VC=520, RDR_L_ASPECT=24, RDR_SHOOT=1, RDR_CUR_X=.22, RDR_CUR_Y=.05, RDR_CUR_RANGE_KM=100, FM_TGT=0)
+         RDR_POWER=2, RDR_WIDE=0, RDR_MODE=2, RDR_IFF_ACTIVE=1, RDR_RANGE_KM=160, RDR_COUNT=4, RDR_LOCK=1, RDR_L_RANGE=71.3, RDR_L_ALT=8200, RDR_L_SPD=910, RDR_L_VC=520, RDR_L_ASPECT=24, RDR_SHOOT=1, RDR_CUR_X=.22, RDR_CUR_Y=.05, RDR_CUR_RANGE_KM=100, FM_TGT=0,
+         SENS_MWS=2, SENS_DL=2, SENS_IRST=2, FM_FUEL_EXT=0)
 for n, (t, c) in enumerate([(1, 0), (2, 1), (2, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (2, 1), (2, 1), (1, 0)], 1): P[f"WPN_ST{n}_TYPE"] = t; P[f"WPN_ST{n}_COUNT"] = c
 for i, (x, y) in enumerate([(-.22, -.30), (-.05, .02), (.16, .30), (.30, .52), (.05, .60)], 1): P.update({f"MAP_WP{i}_X": x, f"MAP_WP{i}_Y": y, f"MAP_WP{i}_VIS": 0 if i == 3 else 1, f"MAP_WP{i}_SP": 1 if i == 3 else 0})
 for i, (x, y) in enumerate([(-.40, -.18), (.45, -.35)], 1): P.update({f"MAP_AF{i}_X": x, f"MAP_AF{i}_Y": y, f"MAP_AF{i}_VIS": 1})
 for i, (x, y, f, vx, vy, h) in enumerate([(.20, .44, 2, .22, .05, 200), (.27, .47, 2, .34, .10, 205), (-.15, .52, 0, -.20, .18, 150), (-.34, .25, 1, -.52, -.30, 20)], 1): P.update({f"TAC_T{i}_X": x, f"TAC_T{i}_Y": y, f"TAC_T{i}_IFF": f, f"TAC_T{i}_VIS": 1, f"RDR_C{i}_X": vx, f"RDR_C{i}_Y": vy, f"RDR_C{i}_IFF": f, f"RDR_C{i}_VIS": 1, f"RDR_C{i}_LOCK": int(i == 1), f"RDR_C{i}_VV": 1, f"RDR_C{i}_HDG": math.radians(h), f"RDR_C{i}_ALT": 8.2 - i, f"RDR_C{i}_NUM": i})
 for i, (x, y, t, sg) in enumerate([(.5, .62, 2, 1), (-.70, .40, 0, 1), (.33, .30, 1, 2)], 1): P.update({f"RWR_T{i}_X": x, f"RWR_T{i}_Y": y, f"RWR_T{i}_TYPE": t, f"RWR_T{i}_SIG": sg, f"RWR_T{i}_VIS": 1})
+
+for i, (x, y, f, h) in enumerate([(-.42, .38, 1, 80), (-.30, -.42, 1, 10), (.42, .12, 2, 230), (.05, .66, 0, 200)], 1): P.update({f"DL_S{i}_X": x, f"DL_S{i}_Y": y, f"DL_S{i}_IFF": f, f"DL_S{i}_DIR": h, f"DL_S{i}_VIS": 1})
+for i, a in enumerate((-38, 24), 1): P.update({f"IRST_S{i}_VIS": 1, f"IRST_S{i}_DEG": a})
+if os.environ.get("PAGES_SET"): P.update({k: float(v) for k, v in (q.split("=") for q in os.environ["PAGES_SET"].split(","))})      # e.g. PAGES_SET="FM_FUEL_EXT=3200"
 
 
 def glyphs():

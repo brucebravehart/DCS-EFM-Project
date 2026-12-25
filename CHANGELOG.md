@@ -7,6 +7,30 @@ Version policy (roadmap PK-2): `SU57/entry.lua` `version` is the mod version.
 Release zips come from `tools/release/make_release.py` (`dist/SU57-<version>.zip`).
 "Built-untested" means the code is in and the offline checks pass, but it has not been flown in DCS yet.
 
+## 0.10.0 (2026-12-25, built-untested)
+
+Every block below can be switched off on its own in `SU57/features.lua`, to find out which one causes a problem.
+
+Weapons
+- Own missiles: R-77M, R-74M2, R-37M, Kh-58UShK, with payloads for them. They keep DCS's stock 3D shapes.
+- PTB-2000 drop tanks on wing stations 3 and 10. The engines burn them first; the tanker fills them; their fuel goes with
+  them when they are dropped. The engine page shows what is left in them.
+
+Sensors (these use DCS's own program code and only run on the DCS version they were checked for: 2.9.34.31370)
+- Missile approach warning: sees the motor of any missile, also heat-seeking ones that give no radar warning. MISSILE with
+  the clock position on the HUD and helmet, red arrowheads on the EW page, its own tone, and flares and chaff in CM AUTO
+  when impact is less than 12 s away.
+- Data link: tracks from friendly AWACS and fighters on the tactical page (LCtrl+D: send and receive / receive / off).
+- IRST: heat bearings without range as strobes on the tactical page and crosses on the HUD (LCtrl+O on/off).
+
+Missions and AI
+- Campaign "Black Sea Shield": five missions from Krymsk.
+- AI Su-57s open their weapon bays when they launch.
+- The AI flight model was compared with the player's; its supercruise was 17 % too fast and is now within 7 %.
+
+Cockpit
+- More detail on the throttle, the stick and the consoles (trigger, seams, screws, scale marks, handles).
+
 ## 0.9.0 (2026-12-25, built-untested)
 
 - Cockpit model rebuilt against two photos of the real cockpit: panels, consoles, glareshield, HUD frame, up-front unit,
