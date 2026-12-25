@@ -10,7 +10,7 @@ A *surface* is a flat, textured plate: origin O = its lower-left corner as the p
 """
 import math
 
-EYE = (0.05, 0.10, 0.0)
+EYE = (0.05, 0.19, 0.0)      # level with the HUD centre (Views.lua EYE_UP)
 
 # ---------------------------------------------------------------- vector helpers (tuples)
 def add(*v): return tuple(sum(c) for c in zip(*v))
@@ -36,15 +36,19 @@ P_C = (0.75, -0.28, 0.0)
 P_V = (math.sin(TILT), math.cos(TILT), 0.0)     # up along the panel
 P_U = (0.0, 0.0, 1.0)                           # right
 P_N = (-math.cos(TILT), math.sin(TILT), 0.0)    # out of the panel, towards the pilot
-PANEL_HALF_U = 0.355         # two ~15" displays edge to edge, as in the Su-57 (photo: Dubai 2025)
-PANEL_V = (-0.20, 0.18)
-WING_W, WING_ANG = 0.095, math.radians(25.0)    # outer edge stays inside the wall (WALL_Z)
+# Positions below were measured on two cockpit photos (Dubai 2025 and a night shot): both cameras were solved against
+# the display, which has the proportion 2.7 : 1 in both, i.e. one panoramic screen shared by the two MFI halves.
+PANEL_HALF_U = 0.345
+WING_V = (-0.115, 0.160)
+WING_W, WING_ANG, WING_OFF = 0.096, math.radians(25.0), 0.030    # outer edge stays inside the wall (WALL_Z)
+STRIP_V = (0.186, 0.268)     # panels between the display and the shroud
 
 def ppos(u, v, off=0.0): return add(P_C, mul(P_U, u), mul(P_V, v), mul(P_N, off))
 
 # glareshield hood and HUD (HUD_X / HUD_Y / connector sizes keep the HUD symbology calibration)
-HOOD_X, HOOD_TOP = 0.66, -0.03
-HUD_X, HUD_Y, HUD_HALF = 0.62, 0.098, 0.075
+HOOD_X, HOOD_TOP = 0.60, 0.078
+UFCP_SCREEN = dict(s=0.145, t=0.056, w=0.152, h=0.086)      # live display on the surface "ufcp"
+HUD_X, HUD_Y, HUD_HALF = 0.62, 0.188, 0.075
 
 # ---------------------------------------------------------------- surfaces
 def _surface(name, O, R, U, W, H, tex=None):
@@ -60,109 +64,120 @@ def point(S, s, t, off=0.0):
 SURF_Y = CONSOLE_Y + PLATE_T
 _wl = add(mul(P_U, -math.cos(WING_ANG)), mul(P_N, math.sin(WING_ANG)))     # left wing, hinge -> outer edge
 _wr = add(mul(P_U, math.cos(WING_ANG)), mul(P_N, math.sin(WING_ANG)))
-_hinge_l, _hinge_r = ppos(-PANEL_HALF_U, PANEL_V[0]), ppos(PANEL_HALF_U, PANEL_V[0])
-PANEL_H = PANEL_V[1] - PANEL_V[0]
+_hinge_l, _hinge_r = ppos(-PANEL_HALF_U, WING_V[0], WING_OFF), ppos(PANEL_HALF_U, WING_V[0], WING_OFF)
+WING_H = WING_V[1] - WING_V[0]
+_slope = lambda x0, y0, x1, y1: ((x1 - x0, y1 - y0, 0), math.hypot(x1 - x0, y1 - y0))
+_lf, _lfh = _slope(0.375, -0.388, 0.655, -0.338)       # forward left console, sloping up to the wing (photo)
+_rf, _rfh = _slope(0.375, -0.388, 0.600, -0.340)       # forward right console with the portrait display
+_kn, _knh = _slope(0.655, -0.505, 0.705, -0.395)       # knee panel under the display
 SURFACES = {
     "lcon": _surface("lcon", (CON_X[0] + 0.02, SURF_Y, -WALL_Z + 0.01), (0, 0, 1), (1, 0, 0),
                      WALL_Z - 0.01 - CON_IN, CON_X[1] - CON_X[0] - 0.04),
     "rcon": _surface("rcon", (CON_X[0] + 0.02, SURF_Y, CON_IN), (0, 0, 1), (1, 0, 0),
                      WALL_Z - 0.01 - CON_IN, CON_X[1] - CON_X[0] - 0.04),
-    "panel": _surface("panel", ppos(-PANEL_HALF_U, PANEL_V[0], 0.0005), P_U, P_V, 2 * PANEL_HALF_U, PANEL_H),
-    "lwing": _surface("lwing", add(_hinge_l, mul(_wl, WING_W)), mul(_wl, -1), P_V, WING_W, PANEL_H),
-    "rwing": _surface("rwing", _hinge_r, _wr, P_V, WING_W, PANEL_H),
-    # up-front control panel under the HUD: small display with knobs either side (photo)
-    "ufcp": _surface("ufcp", (0.598, -0.085, -0.13), (0, 0, 1), (math.sin(math.radians(12)), math.cos(math.radians(12)), 0),
-                     0.26, 0.095),
+    "lfwd": _surface("lfwd", (0.375, -0.388, -WALL_Z + 0.012), (0, 0, 1), _lf, 0.190, _lfh),
+    "rfwd": _surface("rfwd", (0.375, -0.388, CON_IN + 0.004), (0, 0, 1), _rf, 0.186, _rfh),
+    "knee": _surface("knee", (0.655, -0.505, -0.095), (0, 0, 1), _kn, 0.190, _knh),
+    "lwing": _surface("lwing", add(_hinge_l, mul(_wl, WING_W)), mul(_wl, -1), P_V, WING_W, WING_H),
+    "rwing": _surface("rwing", _hinge_r, _wr, P_V, WING_W, WING_H),
+    "lstrip": _surface("lstrip", ppos(-0.340, STRIP_V[0], 0.012), P_U, P_V, 0.200, STRIP_V[1] - STRIP_V[0]),
+    "rstrip": _surface("rstrip", ppos(0.100, STRIP_V[0], 0.012), P_U, P_V, 0.240, STRIP_V[1] - STRIP_V[0]),
+    # up-front control unit under the HUD: display with a knob block either side, 25 mm left of centre (photo)
+    "ufcp": _surface("ufcp", (0.606, -0.018, -0.170), (0, 0, 1), (math.sin(math.radians(12)), math.cos(math.radians(12)), 0),
+                     0.290, 0.118),
 }
 
 # ---------------------------------------------------------------- sub-panels (painted): surface, s0, s1, t0, t1, title
 SUBPANELS = [
-    ("lcon", 0.005, 0.185, 0.62, 0.715, "ЭЛЕКТРОПИТАНИЕ"),
-    ("lcon", 0.005, 0.070, 0.28, 0.615, "ЗАПУСК"),
-    ("lcon", 0.005, 0.185, 0.09, 0.275, "ДВИГАТЕЛИ / ТОПЛИВО"),
-    ("lcon", 0.005, 0.185, 0.005, 0.085, "О2 / ПОЖАРОТУШЕНИЕ"),
-    ("rcon", 0.005, 0.185, 0.46, 0.555, "ПОДСВЕТ"),
-    ("rcon", 0.005, 0.185, 0.36, 0.455, "АВТОПИЛОТ"),
-    ("rcon", 0.005, 0.185, 0.17, 0.355, "ШАССИ / ФОНАРЬ / ЗАПРАВКА"),
-    ("rcon", 0.005, 0.185, 0.005, 0.165, "РЭБ"),
-    ("panel", 0.010, 0.700, 0.004, 0.075, "ВООРУЖЕНИЕ"),
-    ("lwing", 0.006, 0.089, 0.205, 0.372, "ФАРЫ"),
-    ("lwing", 0.006, 0.089, 0.010, 0.198, "ШАССИ"),
-    ("rwing", 0.006, 0.089, 0.190, 0.372, "ТАБЛО"),
-    ("rwing", 0.006, 0.089, 0.040, 0.183, "СДУ"),
+    ("lcon", 0.005, 0.070, 0.405, 0.735, "ЗАПУСК"),
+    ("lcon", 0.005, 0.185, 0.290, 0.400, "ЭЛЕКТРОПИТАНИЕ"),
+    ("lcon", 0.005, 0.185, 0.095, 0.285, "ДВИГАТЕЛИ / ТОПЛИВО"),
+    ("lcon", 0.005, 0.185, 0.005, 0.090, "КИСЛОРОД"),
+    ("rcon", 0.005, 0.185, 0.565, 0.735, "РЭБ"),
+    ("rcon", 0.005, 0.185, 0.460, 0.560, "ОСВЕЩЕНИЕ"),
+    ("rcon", 0.005, 0.185, 0.360, 0.455, "АВТОПИЛОТ"),
+    ("rcon", 0.005, 0.185, 0.170, 0.355, "ШАССИ / ФОНАРЬ"),
+    ("rcon", 0.005, 0.185, 0.005, 0.165, "СВЯЗЬ"),
+    ("lfwd", 0.005, 0.185, 0.006, 0.276, ""),
+    ("knee", 0.006, 0.184, 0.004, 0.117, "ДОЗАПРАВКА"),
+    ("lwing", 0.005, 0.091, 0.165, 0.268, ""),
+    ("lwing", 0.005, 0.091, 0.012, 0.158, "ШАССИ"),
+    ("rwing", 0.005, 0.091, 0.150, 0.268, "СДУ"),
+    ("rwing", 0.005, 0.091, 0.012, 0.143, "ТАБЛО"),
 ]
-THROTTLE = dict(surface="lcon", s=(0.078, 0.182), t=(0.30, 0.60), pivot_st=(0.13, 0.44))   # quadrant slot
-RC_DISPLAY = dict(surface="rcon", s=0.095, t=0.645, w=0.15, h=0.11)
+THROTTLE = dict(surface="lcon", s=(0.078, 0.182), t=(0.470, 0.735), pivot_st=(0.130, 0.625))   # quadrant slot
+RC_DISPLAY = dict(surface="rfwd", s=0.100, t=0.105, w=0.112, h=0.158)      # portrait display, right forward console
 
 # ---------------------------------------------------------------- switches: arg -> (kind, surface, s, t, label)
 # Kinds as in clickabledata.lua: sw2 toggle, sw3 three-position, btn push button, knob rotary 0..1, gear lever.
 SWITCHES = {
-    100: ("sw2", "lcon", 0.040, 0.665, "АКК"),
-    101: ("sw2", "lcon", 0.095, 0.665, "ГЕН Л"),
-    102: ("sw2", "lcon", 0.150, 0.665, "ГЕН П"),
-    105: ("sw2", "lcon", 0.0375, 0.555, "ВСУ"),
-    106: ("btn", "lcon", 0.0375, 0.455, "ЗАП Л"),
-    107: ("btn", "lcon", 0.0375, 0.355, "ЗАП П"),
-    108: ("sw2", "lcon", 0.050, 0.225, "НАСОС Л"),
-    109: ("sw2", "lcon", 0.140, 0.225, "НАСОС П"),
-    110: ("sw2", "lcon", 0.050, 0.140, "ДВ Л"),
-    111: ("sw2", "lcon", 0.140, 0.140, "ДВ П"),
-    125: ("sw2", "lwing", 0.027, 0.245, "АНО"),
-    126: ("sw2", "lwing", 0.068, 0.245, "МАЯК"),
-    127: ("sw3", "lwing", 0.047, 0.320, "ФАРА"),
-    128: ("knob", "rcon", 0.040, 0.502, "СТРОЙ"),
-    129: ("knob", "rcon", 0.095, 0.502, "ПОДСВ"),
-    130: ("knob", "rcon", 0.150, 0.502, "ЗАЛИВ"),    # flood light
+    100: ("sw2", "lcon", 0.0400, 0.340, "АКК"),
+    101: ("sw2", "lcon", 0.0950, 0.340, "ГЕН Л"),
+    102: ("sw2", "lcon", 0.1500, 0.340, "ГЕН П"),
+    105: ("sw2", "lcon", 0.0375, 0.675, "ВСУ"),
+    106: ("btn", "lcon", 0.0375, 0.575, "ЗАП Л"),
+    107: ("btn", "lcon", 0.0375, 0.475, "ЗАП П"),
+    108: ("sw2", "lcon", 0.0500, 0.235, "НАСОС Л"),
+    109: ("sw2", "lcon", 0.1400, 0.235, "НАСОС П"),
+    110: ("sw2", "lcon", 0.0500, 0.148, "ДВ Л"),
+    111: ("sw2", "lcon", 0.1400, 0.148, "ДВ П"),
+    125: ("sw2", "lwing", 0.0260, 0.198, "АНО"),
+    126: ("sw2", "lwing", 0.0680, 0.198, "МАЯК"),
+    127: ("sw3", "lwing", 0.0470, 0.238, "ФАРА"),
+    128: ("knob", "rcon", 0.0400, 0.507, "СТРОЙ"),
+    129: ("knob", "rcon", 0.0950, 0.507, "ПОДСВ"),
+    130: ("knob", "rcon", 0.1500, 0.507, "ЗАЛИВ"),    # flood light
     # fuel: crossfeed, dump; fire handles (pull = fuel off + extinguisher)
-    104: ("sw2", "lcon", 0.095, 0.225, "КОЛЬЦ"),
-    103: ("sw2", "lcon", 0.095, 0.140, "СЛИВ"),
-    112: ("sw2", "lcon", 0.110, 0.042, "ЛЕВ"),
-    113: ("sw2", "lcon", 0.155, 0.042, "ПРАВ"),
+    104: ("sw2", "lcon", 0.0950, 0.235, "КОЛЬЦ"),
+    103: ("sw2", "knee", 0.1140, 0.052, "СЛИВ"),
+    112: ("sw2", "lstrip", 0.0750, 0.040, "ЛЕВ"),
+    113: ("sw2", "rstrip", 0.1780, 0.040, "ПРАВ"),
     # autopilot (Systems/flight_aids.lua)
     151: ("btn", "rcon", 0.034, 0.404, "СТАБ"),
     152: ("btn", "rcon", 0.075, 0.404, "ВЫС"),
     153: ("btn", "rcon", 0.116, 0.404, "ГОР"),
     154: ("btn", "rcon", 0.157, 0.404, "ОТКЛ"),
     # refuelling probe, drag chute
-    131: ("sw2", "rcon", 0.040, 0.215, "ШТАНГА"),
-    155: ("btn", "rcon", 0.095, 0.215, "ПАРАШ"),
+    131: ("sw2", "knee", 0.0250, 0.052, "ШТАНГА"),
+    155: ("btn", "knee", 0.1620, 0.052, "ПАРАШ"),
     # EW panel: receiver power and volume, jammer, program; bingo fuel, stopwatch
-    142: ("sw2", "rcon", 0.040, 0.112, "СПО"),
-    143: ("knob", "rcon", 0.095, 0.112, "ГРОМК"),
-    141: ("btn", "rcon", 0.150, 0.112, "ПОМЕХА"),
-    144: ("btn", "rcon", 0.040, 0.045, "ПРОГР"),
-    156: ("knob", "rcon", 0.095, 0.045, "ОСТАТ"),
-    157: ("btn", "rcon", 0.150, 0.045, "СЕК"),
-    121: ("sw2", "rcon", 0.040, 0.300, "ТОРМ"),
-    122: ("sw2", "rcon", 0.095, 0.300, "ФОНАРЬ"),
-    123: ("sw2", "rcon", 0.150, 0.300, "АВАР ШАС"),
-    135: ("sw2", "panel", 0.060, 0.030, "ГЛ ВЫКЛ"),
-    136: ("sw3", "panel", 0.178, 0.030, "РЕЖИМ"),
-    137: ("btn", "panel", 0.296, 0.030, "ТОЧКА"),
-    138: ("btn", "panel", 0.414, 0.030, "СБРОС"),
-    139: ("sw3", "panel", 0.532, 0.030, "ЛТЦ"),
-    140: ("btn", "panel", 0.650, 0.030, "ОТСТР"),
-    161: ("btn", "rwing", 0.027, 0.150, "КОНТР"),
-    115: ("sw3", "rwing", 0.068, 0.150, "РЕЖ"),
-    116: ("btn", "rwing", 0.027, 0.080, "СБРОС"),
-    117: ("sw2", "rwing", 0.068, 0.080, "УВТ"),
-    147: ("knob", "ufcp", 0.024, 0.062, "ЯРК"),
-    148: ("btn", "ufcp", 0.236, 0.062, "РЕЖ"),
-    149: ("knob", "ufcp", 0.236, 0.025, "КАН"),     # radio channel 1-20 (Systems/radio_ctrl.lua)
-    150: ("knob", "ufcp", 0.024, 0.025, "ТЧК"),     # steerpoint (Systems/nav.lua)
-    120: ("gear", "lwing", 0.047, 0.090, ""),
+    142: ("sw2", "rcon", 0.0400, 0.690, "СПО"),
+    143: ("knob", "rcon", 0.0950, 0.690, "ГРОМК"),
+    141: ("btn", "rcon", 0.1500, 0.690, "ПОМЕХА"),
+    144: ("btn", "rcon", 0.0400, 0.612, "ПРОГР"),
+    156: ("knob", "rcon", 0.0950, 0.612, "ОСТАТ"),
+    157: ("btn", "rcon", 0.1500, 0.612, "СЕК"),
+    121: ("sw2", "rcon", 0.0950, 0.300, "ТОРМ"),
+    122: ("sw2", "rcon", 0.0400, 0.300, "ФОНАРЬ"),
+    123: ("sw2", "rcon", 0.1500, 0.300, "АВАР ШАС"),
+    135: ("sw2", "lfwd", 0.0340, 0.214, "ГЛ ВЫКЛ"),
+    136: ("sw3", "lfwd", 0.0830, 0.148, "РЕЖИМ"),
+    137: ("btn", "lfwd", 0.1680, 0.140, "ТОЧКА"),
+    138: ("btn", "lfwd", 0.0340, 0.140, "СБРОС"),
+    139: ("sw3", "lfwd", 0.1220, 0.148, "ЛТЦ"),
+    140: ("btn", "lfwd", 0.1680, 0.100, "ОТСТР"),
+    161: ("btn", "rwing", 0.0270, 0.232, "КОНТР"),
+    115: ("sw3", "rwing", 0.0680, 0.232, "РЕЖ"),
+    116: ("btn", "rwing", 0.0270, 0.185, "СБРОС"),
+    117: ("sw2", "rwing", 0.0680, 0.185, "УВТ"),
+    147: ("knob", "ufcp", 0.0240, 0.082, "ЯРК"),
+    148: ("btn", "ufcp", 0.2660, 0.082, "РЕЖ"),
+    149: ("knob", "ufcp", 0.2660, 0.038, "КАН"),     # radio channel 1-20 (Systems/radio_ctrl.lua)
+    150: ("knob", "ufcp", 0.0240, 0.038, "ТЧК"),     # steerpoint (Systems/nav.lua)
+    120: ("gear", "lwing", 0.0470, 0.082, ""),
 }
 GUARDED = {123, 138, 135, 103, 112, 113}                       # red guard / red cap
-MFD = {"L": dict(u=-0.175, v=0.035), "R": dict(u=0.175, v=0.035)}
+MFD = {"L": dict(u=-0.150, v=0.035), "R": dict(u=0.150, v=0.035)}   # halves of the one panoramic screen
 MFD_SCREEN = (0.300, 0.225)     # w, h: ~15" 4:3 displays as in the Su-57 (photo)
-MFD_BEZEL = (0.340, 0.265)      # 20 mm frame carrying the keys
-MFD_KEYS = (9, 6)               # keys per top / bottom row, per side column
-MFD_KEY_OUT = 0.010             # key centres outside the screen edge
+MFD_BEZEL = (0.664, 0.281)      # one frame round both halves, carrying the keys
+MFD_OFF = 0.020                 # screen glass in front of the panel plane
+MFD_KEYS = (12, 12)             # keys per half in the top / bottom row, in the outer side column (photo: 11-12)
+MFD_KEY_OUT = 0.0135            # key centres outside the screen edge
 MFD_PAGE_BTN = {"L": 145, "R": 146}             # bottom-centre bezel key on each display
 # direct page keys (roadmap AV-9), in the order of the page labels in MFI_pages.lua; args MFD_PAGE_ARG0 + index
-# (the up-front panel hides the inner half of both top rows from the pilot, so only outer top keys are used)
-_BOTTOM = ("B1", "B2", "B3", "B5", "B6", "B7")
-MFD_PAGE_KEYS = {"L": ("T2", "T3") + _BOTTOM, "R": ("T5", "T6") + _BOTTOM}
+# (one row along the bottom of each half; the knob between them, on the middle, belongs to no page)
+MFD_PAGE_KEYS = {"L": ("B1", "B2", "B3", "B4", "B6", "B7", "B8", "B9"), "R": ("B2", "B3", "B4", "B5", "B7", "B8", "B9", "B10")}
+MFD_PAGE_STEP = {"L": "B5", "R": "B6"}          # steps to the next page
 MFD_PAGE_ARG0 = {"L": 170, "R": 178}
 FLOOD_ARG = 301                                 # flood light brightness (Systems/lights.lua)
 
@@ -184,12 +199,46 @@ LAMPS = {
 LAMP_ORDER = [217, 218, 219, 220, 221, 222, 223, 227, 228, 229, 230, 234, 224, 225, 226]   # atlas cell order
 LAMP_ATLAS = (4, 4)                               # columns, rows
 # the 12 panel lamps sit in a 2 x 6 grid on the right wing
-LAMP_GRID = dict(surface="rwing", s0=0.026, ds=0.043, t0=0.350, dt=-0.028, w=0.039, h=0.022, cols=2)
-# master caution (lamp + push button 160) and fire lamps on top of the hood
-HOOD_LAMPS = {224: (-0.25, 0.060, 0.030), 225: (0.215, 0.050, 0.026), 226: (0.27, 0.050, 0.026)}   # z, w, h
+LAMP_GRID = dict(surface="rwing", s0=0.026, ds=0.043, t0=0.119, dt=-0.0185, w=0.039, h=0.0155, cols=2)
+# master caution (lamp + push button 160) and the fire lamps beside the fire handles: surface, s, t, w, h
+HOOD_LAMPS = {224: ("rstrip", 0.045, 0.040, 0.046, 0.034), 225: ("lstrip", 0.030, 0.040, 0.034, 0.030), 226: ("rstrip", 0.125, 0.040, 0.034, 0.030)}
 MASTER_CAUTION_BTN = 160
 
 def lamp_uv(arg):
     i = LAMP_ORDER.index(arg); c, r = LAMP_ATLAS
     col, row = i % c, i // c
     return (col / c, 1 - (row + 1) / r, (col + 1) / c, 1 - row / r)     # u0, v0, u1, v1 (v up)
+
+# ---------------------------------------------------------------- painted plate atlas (one 4096 texture for all surfaces)
+PLATE_PPM, PLATE_ATLAS = 5000, 4096
+PLATE_RECT = {"lcon": (6, 6), "rcon": (966, 6), "lfwd": (1926, 6), "rfwd": (1926, 1440), "knee": (1926, 2604), "ufcp": (1926, 3222),
+              "lwing": (2886, 6), "rwing": (3376, 6), "lstrip": (2886, 1396), "rstrip": (2886, 1816)}      # upper-left texel
+
+def plate_uv(name, s, t):
+    """Texture coordinates (v up) of a point on a painted surface."""
+    x0, y0 = PLATE_RECT[name]; S = SURFACES[name]
+    return ((x0 + s * PLATE_PPM) / PLATE_ATLAS, 1 - (y0 + (S["H"] - t) * PLATE_PPM) / PLATE_ATLAS)
+
+# ---------------------------------------------------------------- small lettering on 3D parts: name -> (text, w mm, h mm, fg, bg)
+_R, _K, _T, _W = (150, 22, 24), (24, 25, 27), (70, 95, 108), (226, 228, 222)
+DECALS = {
+    "eject":  ("ТЯНУТЬ ТОЛЬКО ПРИ\nКАТАПУЛЬТИРОВАНИИ", 72, 15, _W, _R),
+    "canopy": ("СБРОС ФОНАРЯ", 92, 15, _W, _R),
+    "tp":     ("< СБРОС\nТП\n< ВЫПУСК", 46, 40, _W, _T),
+    "sn":     ("447", 26, 15, (20, 20, 20), (232, 232, 228)),
+    "o2":     ("АВАР.\nКИСЛОРОД", 30, 16, _W, _R),
+    "lbox":   ("ОБЗОР\n1  2  3\n4  5  6\nСТОП", 40, 46, _W, _K),
+    "k0": ("ПОВ", 27, 26, _W, _K), "k1": ("МВД", 27, 26, _W, _K), "k2": ("Н/М", 27, 26, _W, _K), "k3": ("МВП", 27, 26, _W, _K),
+    "man":    ("МАНЕВР", 16, 4, _W, _K),
+    "zel":    ("ЗЕЛ\n↕\nКРАС", 18, 22, _W, _K),
+    "strap":  ("К-36Д-5", 40, 12, (40, 42, 40), (150, 152, 146)),
+    "key":    ("|", 5, 5, (170, 172, 170), _K),
+}
+DECAL_PPM, DECAL_ATLAS = 9000, 2048
+def decal_rects():
+    out, x, y, row = {}, 4, 4, 0
+    for n, d in DECALS.items():
+        w, h = int(d[1] * DECAL_PPM / 1000), int(d[2] * DECAL_PPM / 1000)
+        if x + w + 4 > DECAL_ATLAS: x, y, row = 4, y + row + 6, 0
+        out[n] = (x, y, w, h); x += w + 6; row = max(row, h)
+    return out

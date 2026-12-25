@@ -1,0 +1,89 @@
+"""Render the exterior from solved photo cameras (Cycles), to compare the model with reference photos.
+Usage: blender --background SU57/Shapes/Source/su57_edm_setup.blend --python tools/exterior/render_photo.py -- cams.json shots.json out_dir [name ...]
+cams.json: name -> {w, h, f, R, t} with x_cam = R x_dcs + t (camera x right, y down, z forward).
+shots.json: name -> {args: {"0": 1, ...}, sun: [azimuth, elevation] in degrees in the camera's frame (0 = behind the camera,
+90 = right), sky, ground, sun_power, exposure, samples, scale, camera (look-at instead of cams.json)}."""
+import json, math, os, sys
+import bpy
+import numpy as np
+from mathutils import Matrix, Vector
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from common import paths
+
+a = sys.argv[sys.argv.index("--") + 1:]; cams, shots, out = json.load(open(a[0])), json.load(open(a[1])), a[2]; only = a[3:] or list(shots)
+B = Matrix(((1, 0, 0), (0, 0, -1), (0, 1, 0))); sc = bpy.context.scene
+
+# ---- what DCS would hide
+for o in list(bpy.data.objects):
+    if o.type != "MESH": continue
+    mat = o.data.materials[0].name if o.data.materials else ""
+    if not mat or mat.lower().startswith("su57_light") or any(c.name == "Collision" for c in o.users_collection) or o.name.startswith(("Damage", "Hole", "Dmg", "Drag_Chute", "Probe", "LOD")) or "amage" in o.name or "hole" in mat.lower(): bpy.data.objects.remove(o)
+
+# ---- materials
+def img(name):
+    for d, e in ((paths.LIVERY, ".dds"), (paths.MOD_TEXTURES, ".png")):
+        p = os.path.join(d, name + e)
+        if os.path.exists(p): return bpy.data.images.load(p, check_existing=True)
+LIV = os.environ.get("SU57_LIVERY")
+for m in bpy.data.materials:
+    n = m.name; low = n.lower(); flat = m.get("su57"); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); L = nt.links
+    bs = nt.nodes.new("ShaderNodeBsdfPrincipled"); o = nt.nodes.new("ShaderNodeOutputMaterial"); L.new(bs.outputs[0], o.inputs[0])
+    if low == "su57_glass":
+        g = nt.nodes.new("ShaderNodeBsdfGlossy"); g.inputs["Roughness"].default_value = .015; g.inputs["Color"].default_value = (.95, .95, .92, 1)
+        t = nt.nodes.new("ShaderNodeBsdfTransparent"); t.inputs[0].default_value = (.94, .985, .98, 1); fr = nt.nodes.new("ShaderNodeFresnel"); fr.inputs[0].default_value = 1.65
+        x = nt.nodes.new("ShaderNodeMixShader"); bo = nt.nodes.new("ShaderNodeMath"); bo.operation = "MAXIMUM"; bo.inputs[1].default_value = .11; L.new(fr.outputs[0], bo.inputs[0]); L.new(bo.outputs[0], x.inputs[0]); L.new(t.outputs[0], x.inputs[1]); L.new(g.outputs[0], x.inputs[2]); L.new(x.outputs[0], o.inputs[0]); continue
+    if flat is not None:
+        c = [v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4 for v in flat[:3]]
+        bs.inputs["Base Color"].default_value = (*c, 1); bs.inputs["Roughness"].default_value = flat[3]; bs.inputs["Metallic"].default_value = flat[4]; continue
+    base = {"su57_airframe": "su57_airframe", "su57_wings": "su57_wings", "su57_nozzle": "su57_nozzle"}.get(low)
+    if not base: continue
+    ti = {}
+    for k in ("diff", "RoughMet", "nrm"):
+        t = nt.nodes.new("ShaderNodeTexImage"); t.image = img(f"{base}_{k}"); ti[k] = t
+        if k == "diff" and LIV and LIV != "default" and base != "su57_nozzle": t.image = bpy.data.images.load(os.path.join(os.path.dirname(paths.LIVERY), LIV, base + "_diff.dds"))
+        if k != "diff": t.image.colorspace_settings.name = "Non-Color"
+    se = nt.nodes.new("ShaderNodeSeparateColor"); L.new(ti["RoughMet"].outputs[0], se.inputs[0]); mu = nt.nodes.new("ShaderNodeMix"); mu.data_type = "RGBA"; mu.blend_type = "MULTIPLY"; mu.inputs[0].default_value = .7
+    L.new(ti["diff"].outputs[0], mu.inputs[6]); L.new(se.outputs[0], mu.inputs[7]); L.new(mu.outputs[2], bs.inputs["Base Color"]); L.new(se.outputs[1], bs.inputs["Roughness"]); L.new(se.outputs[2], bs.inputs["Metallic"])
+    nm = nt.nodes.new("ShaderNodeNormalMap"); L.new(ti["nrm"].outputs[0], nm.inputs[1]); L.new(nm.outputs[0], bs.inputs["Normal"])
+
+# ---- pose: sample every action once at the frames needed, then drop the animation
+anim = [(o, int(o.animation_data.action.name.split("_")[0])) for o in bpy.data.objects if o.animation_data and o.animation_data.action and o.animation_data.action.name.split("_")[0].isdigit()]
+frames = sorted({100} | {round(100 + 100 * float(v)) for s in shots.values() for v in s.get("args", {}).values()}); POSE = {}
+for f in frames: sc.frame_set(f); POSE[f] = {o.name: o.matrix_basis.copy() for o, _ in anim}
+for o, _ in anim: o.animation_data_clear()
+
+# ---- renderer
+sc.render.engine = "CYCLES"; pr = bpy.context.preferences.addons["cycles"].preferences; pr.compute_device_type = "OPTIX"; pr.get_devices()
+for d in pr.devices: d.use = d.type == "OPTIX"
+sc.cycles.device = "GPU"; sc.cycles.use_denoising = True; sc.cycles.denoiser = "OPENIMAGEDENOISE"; sc.cycles.max_bounces = 6; sc.render.use_persistent_data = True
+sc.render.image_settings.file_format = "PNG"; sc.render.image_settings.color_mode = "RGBA"; sc.view_settings.view_transform = "Standard"
+cd = bpy.data.cameras.new("c"); co = bpy.data.objects.new("c", cd); sc.collection.objects.link(co); sc.camera = co; cd.sensor_width = 36
+sl = bpy.data.lights.new("s", "SUN"); sl.angle = .0093; so = bpy.data.objects.new("s", sl); sc.collection.objects.link(so)
+w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True; nt = w.node_tree; bg = nt.nodes["Background"]; tc = nt.nodes.new("ShaderNodeTexCoord")
+dot = nt.nodes.new("ShaderNodeVectorMath"); dot.operation = "DOT_PRODUCT"; nt.links.new(tc.outputs["Generated"], dot.inputs[0]); mr = nt.nodes.new("ShaderNodeMapRange"); mr.inputs[1].default_value = -1; nt.links.new(dot.outputs["Value"], mr.inputs[0])
+ra = nt.nodes.new("ShaderNodeValToRGB"); nt.links.new(mr.outputs[0], ra.inputs[0]); nt.links.new(ra.outputs[0], bg.inputs[0]); cr = ra.color_ramp; cr.elements[0].position = .47; cr.elements[1].position = .53; cr.elements.new(1.0)
+gp = bpy.data.meshes.new("g"); gp.from_pydata([(-400, -400, 0), (400, -400, 0), (400, 400, 0), (-400, 400, 0)], [], [(0, 1, 2, 3)]); go = bpy.data.objects.new("g", gp); sc.collection.objects.link(go); gm = bpy.data.materials.new("g"); gm.use_nodes = True; gp.materials.append(gm)
+
+for name in only:
+    s = shots[name]; args = {int(k): v for k, v in s.get("args", {}).items()}
+    for o, n in anim: o.matrix_basis = POSE[round(100 + 100 * args.get(n, 0))][o.name]
+    c = cams[s.get("cam", name)] if "camera" not in s else None
+    if c: R = Matrix(c["R"]); t = Vector(c["t"]); W, H, f = c["w"], c["h"], c["f"]
+    else:
+        W, H = s.get("size", (1400, 900)); p, q = Vector(s["camera"][0]), Vector(s["camera"][1]); z = (q - p).normalized(); xx = z.cross(Vector((0, 1, 0))).normalized(); y = z.cross(xx)
+        R = Matrix((xx, y, z)); t = -(R @ p); f = s["camera"][2] / 36 * W
+    k = s.get("scale", 1.0); crop = s.get("crop")
+    sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = W, H, round(100 * k)
+    sc.render.use_border = sc.render.use_crop_to_border = bool(crop)
+    if crop: sc.render.border_min_x, sc.render.border_max_x, sc.render.border_min_y, sc.render.border_max_y = crop[0] / W, crop[2] / W, 1 - crop[3] / H, 1 - crop[1] / H
+    cd.lens = f * 36 / W; cd.sensor_fit = "HORIZONTAL"; loc = B @ (-(R.transposed() @ t)); rot = B @ R.transposed() @ Matrix(((1, 0, 0), (0, -1, 0), (0, 0, -1)))
+    co.matrix_world = Matrix.Translation(loc) @ rot.to_4x4(); dist = loc.length; cd.clip_start, cd.clip_end = max(dist - 60, .1), dist + 1500
+    grounded = "gear" in s
+    up = Vector((0, 0, 1)) if grounded or not c else (B @ R.transposed() @ Vector((0, -1, 0))).normalized()
+    fw = B @ R.transposed() @ Vector((0, 0, 1)); fw = (fw - up * fw.dot(up)).normalized(); rt = fw.cross(up)
+    az, el = map(math.radians, s["sun"]); d = (-fw * math.cos(az) + rt * math.sin(az)) * math.cos(el) + up * math.sin(el)          # towards the sun
+    so.rotation_euler = d.to_track_quat("Z", "Y").to_euler(); sl.energy = s.get("sun_power", 4.0); sl.color = s.get("sun_color", (1, .96, .90))
+    dot.inputs[1].default_value = up; cr.elements[0].color = (*s.get("ground", (.10, .11, .09)), 1); cr.elements[1].color = (*s.get("horizon", (.55, .66, .80)), 1); cr.elements[2].color = (*s.get("sky", (.16, .30, .62)), 1); bg.inputs[1].default_value = s.get("ambient", 1.0)
+    go.hide_render = not grounded; go.location = (0, 0, s.get("gear", 0)); gm.node_tree.nodes["Principled BSDF"].inputs[0].default_value = (*s.get("floor", (.30, .29, .27)), 1); gm.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = .9
+    sc.render.film_transparent = not grounded; sc.view_settings.exposure = s.get("exposure", -0.12); sc.cycles.samples = s.get("samples", 48)
+    sc.render.filepath = os.path.join(out, f"r_{name}.png"); bpy.ops.render.render(write_still=True)

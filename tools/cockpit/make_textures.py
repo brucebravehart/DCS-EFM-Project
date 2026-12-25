@@ -1,296 +1,239 @@
-"""Paints the Su-57 cockpit textures (panel plates with Russian legends, walls, floor, hood, seat, gauges,
-annunciator atlas, MFD bezel) into SU57/Cockpit/Textures. Layout comes from layout.py.
+"""Paints the Su-57 cockpit artwork: the panel plates (one atlas: paint, legends, height, roughness, backlight), the small
+labels, the annunciator atlas and the cloth / webbing height tiles used by the bake in build_cockpit.py.
 
-    python tools/cockpit/make_textures.py         (needs numpy + pillow)
+    python tools/cockpit/make_textures.py         (needs numpy, scipy, pillow; run before build_cockpit.py)
 
-Run it before tools/cockpit/build_cockpit.py, which maps these images onto the geometry.
+Layout comes from layout.py. Every plate is painted twice: colour and a height map in millimetres; the normal map is
+derived from the height, so edges, screw slots, engraved legends and switch washers catch the light. Results go to
+Shape/Source/tex; build_cockpit.py adds the baked ambient occlusion and writes the shipped files to Cockpit/Textures.
 """
 import math, os, sys
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from scipy.ndimage import gaussian_filter
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # tools/
 from common import paths
 from cockpit import layout as L
 
-TEX = paths.COCKPIT_TEX
+OUT = os.path.join(paths.COCKPIT_SRC, "tex")
 rng = np.random.default_rng(57)
+TEAL, PLATE, LEGEND = (68, 92, 105), (77, 103, 116), (238, 241, 236)
+BLACK = (25, 26, 28)
+PPM, SS = L.PLATE_PPM, 2                    # texels per metre, supersampling while drawing
+K = PPM * SS
 
-# Su-57 cockpit colours: blue-turquoise panels, black display bezels, light grey-blue frames, white legends
-PANEL = (92, 130, 140)       # lighter blue-grey, closer to the Dubai 2025 photo
-PANEL_DK = (70, 104, 114)
-CONSOLE = (82, 118, 128)
-LEGEND = (236, 240, 236)
 
-def font(px, bold=True):
-    win = os.environ.get("WINDIR", "C:/Windows")
-    for n in (("arialbd.ttf", "segoeuib.ttf") if bold else ("arial.ttf", "segoeui.ttf")):
-        try: return ImageFont.truetype(os.path.join(win, "Fonts", n), max(6, int(px)))
-        except OSError: pass
-    return ImageFont.load_default()
+def font(mm, bold=False):
+    win = os.path.join(os.environ.get("WINDIR", "C:/Windows"), "Fonts"); px = max(7, int(mm / 1000 * K * 1.78))
+    f = ImageFont.truetype(os.path.join(win, "bahnschrift.ttf"), px)
+    try: f.set_variation_by_axes([600 if bold else 480, 82])
+    except Exception: pass
+    return f
 
-def pot(n): return 2 ** max(6, int(round(math.log2(max(n, 1)))))
 
-def grain(img, amount=6, blur=1.2):
-    a = np.asarray(img).astype(float)
-    n = rng.normal(0, amount, a.shape[:2])
-    n = np.asarray(Image.fromarray(np.uint8(np.clip(n + 128, 0, 255))).filter(ImageFilter.GaussianBlur(blur))).astype(float) - 128
-    a[..., :3] += n[..., None]
-    return Image.fromarray(np.uint8(np.clip(a, 0, 255)), img.mode)
+def noise(h, w, scale, seed):
+    """Smooth value noise in -1..1."""
+    r = np.random.default_rng(seed).normal(0, 1, (max(2, int(h / scale) + 3), max(2, int(w / scale) + 3))).astype(np.float32)
+    a = np.asarray(Image.fromarray(r).resize((w, h), Image.BICUBIC)); return a / (np.abs(a).max() + 1e-6)
 
-def save(img, name, size=None):
-    if size: img = img.resize(size, Image.LANCZOS)
-    img.save(os.path.join(TEX, name + ".png"))
 
-def screw(d, x, y, r):
-    d.ellipse((x - r, y - r, x + r, y + r), fill=(40, 44, 46), outline=(150, 160, 160))
-    d.line((x - r * 0.7, y, x + r * 0.7, y), fill=(15, 15, 15), width=max(1, int(r * 0.35)))
+class Paint:
+    """Drawing surface of one plate: colour, height (mm), roughness, metal, glow, paint-free mask."""
+    def __init__(s, w, h, base, rough):
+        s.w, s.h = int(round(w * K)), int(round(h * K)); s.H = h; new = lambda m, v: Image.new(m, (s.w, s.h), v)
+        s.c, s.z, s.r, s.m, s.g, s.e = new("RGB", base), new("F", 0.0), new("L", rough), new("L", 0), new("L", 0), new("L", 0)      # e: engraved text
+        s.D = {k: ImageDraw.Draw(getattr(s, k)) for k in "czrmg"}
 
-def centred(d, xy, text, f, fill):
-    w = d.textlength(text, font=f); d.text((xy[0] - w / 2, xy[1]), text, font=f, fill=fill)
+    def px(s, a, b): return a * K, (s.H - b) * K
 
-# ---------------------------------------------------------------- panel surfaces
-PPM = 2400          # pixels per metre while painting
+    def rr(s, a0, b0, a1, b1, rad, color=None, z=None, rough=None, metal=None):
+        (x0, y1), (x1, y0) = s.px(a0, b0), s.px(a1, b1); q = (x0, y0, x1, y1); r = rad * K
+        if color: s.D["c"].rounded_rectangle(q, r, fill=color)
+        if z is not None: s.D["z"].rounded_rectangle(q, r, fill=z)
+        if rough is not None: s.D["r"].rounded_rectangle(q, r, fill=rough)
+        if metal is not None: s.D["m"].rounded_rectangle(q, r, fill=metal)
 
-def paint_surface(key):
-    S = L.SURFACES[key]
-    W, H = int(S["W"] * PPM), int(S["H"] * PPM)
-    base = CONSOLE if key in ("lcon", "rcon") else PANEL
-    img = Image.new("RGB", (W, H), base)
-    d = ImageDraw.Draw(img)
-    px = lambda s, t: (s * PPM, (S["H"] - t) * PPM)
-    # border bevel
-    d.rectangle((0, 0, W - 1, H - 1), outline=(30, 50, 55), width=6)
-    d.rectangle((6, 6, W - 7, H - 7), outline=(110, 150, 156), width=2)
-    for (sk, s0, s1, t0, t1, title) in L.SUBPANELS:
-        if sk != key: continue
-        (x0, y1), (x1, y0) = px(s0, t0), px(s1, t1)
-        d.rectangle((x0, y0, x1, y1), fill=PANEL_DK if key in ("lcon", "rcon") else (60, 100, 108),
-                    outline=(25, 40, 44), width=4)
-        d.rectangle((x0 + 4, y0 + 4, x1 - 4, y1 - 4), outline=(105, 145, 150), width=2)
-        for sx, sy in ((x0 + 14, y0 + 14), (x1 - 14, y0 + 14), (x0 + 14, y1 - 14), (x1 - 14, y1 - 14)):
-            screw(d, sx, sy, 7)
-        f = font(0.0085 * PPM)
-        tw = d.textlength(title, font=f)
-        cx = (x0 + x1) / 2
-        if tw < (x1 - x0) - 60:
-            d.text((cx - tw / 2, y0 + 10), title, font=f, fill=LEGEND)
-            yl = y0 + 10 + f.size * 0.6
-            d.line((x0 + 30, yl, cx - tw / 2 - 10, yl), fill=LEGEND, width=3)
-            d.line((cx + tw / 2 + 10, yl, x1 - 30, yl), fill=LEGEND, width=3)
-        else:   # narrow column: vertical title
-            tmp = Image.new("RGBA", (int(tw) + 8, f.size + 8), (0, 0, 0, 0))
-            ImageDraw.Draw(tmp).text((4, 2), title, font=f, fill=LEGEND + (255,))
-            tmp = tmp.rotate(90, expand=True)
-            img.paste(tmp, (int(x0 + 10), int((y0 + y1) / 2 - tmp.height / 2)), tmp)
-    # switch legends and position marks
-    fl = font(0.0068 * PPM)
-    for arg, (kind, sk, s, t, label) in L.SWITCHES.items():
-        if sk != key: continue
-        x, y = px(s, t)
-        r = 0.011 * PPM if kind != "gear" else 0.03 * PPM
-        d.ellipse((x - r, y - r, x + r, y + r), outline=(20, 30, 32), width=3)
-        if kind in ("sw2", "sw3"):     # ON / OFF ticks
-            d.text((x - 0.004 * PPM, y - r - fl.size - 2), "ВКЛ", font=font(0.0045 * PPM), fill=LEGEND)
-        if label:
-            # below the throw of a toggle lever, which would hide its own legend in the aft (off) position
-            centred(d, (x, y + r + 4 + (0.006 * PPM if kind in ("sw2", "sw3") else 0)), label, fl, LEGEND)
-        if arg in L.GUARDED:            # red/black stripes around guarded controls
-            for k in range(-3, 3):       # red/black stripes above the guarded switch
-                d.line((x + k * 14, y - r * 1.9, x + k * 14 + 7, y - r * 1.9), fill=(200, 30, 30), width=8)
-    if key == L.THROTTLE["surface"]:
-        (x0, y1), (x1, y0) = px(L.THROTTLE["s"][0], L.THROTTLE["t"][0]), px(L.THROTTLE["s"][1], L.THROTTLE["t"][1])
-        d.rectangle((x0, y0, x1, y1), fill=(20, 22, 24), outline=(120, 130, 130), width=4)
-        cx = (x0 + x1) / 2
-        d.rectangle((cx - 8, y0 + 40, cx + 8, y1 - 40), fill=(5, 5, 5))
-        fg = font(0.006 * PPM)
-        for frac, txt in ((0.12, "ФОРСАЖ"), (0.35, "МАКС"), (0.88, "МГ")):
-            yy = y0 + (y1 - y0) * frac
-            d.line((x0 + 10, yy, cx - 18, yy), fill=LEGEND, width=3)
-            d.text((cx + 16, yy - fg.size / 2), txt, font=fg, fill=LEGEND)
-    if key == "lcon":       # oxygen: small round flow indicator + lever
-        x, y = px(0.06, 0.045); r = 0.018 * PPM
-        d.ellipse((x - r, y - r, x + r, y + r), fill=(15, 15, 15), outline=(140, 140, 140), width=4)
-        centred(d, (x, y + r + 4), "О2", fl, LEGEND)
-    if key == "rcon":       # surround of the console display
-        x0, y0 = px(L.RC_DISPLAY["s"] - L.RC_DISPLAY["w"] / 2 - 0.018, L.RC_DISPLAY["t"] + L.RC_DISPLAY["h"] / 2 + 0.018)
-        x1, y1 = px(L.RC_DISPLAY["s"] + L.RC_DISPLAY["w"] / 2 + 0.018, L.RC_DISPLAY["t"] - L.RC_DISPLAY["h"] / 2 - 0.018)
-        d.rectangle((x0, y0, x1, y1), fill=(12, 12, 14))
-    if key == "panel":
-        for side, m in L.MFD.items():   # dark surround behind the bezels
-            cs, ct = m["u"] + L.PANEL_HALF_U, m["v"] - L.PANEL_V[0]
-            hw, hh = L.MFD_BEZEL[0] / 2 + 0.006, L.MFD_BEZEL[1] / 2 + 0.006
-            (x0, y1), (x1, y0) = px(cs - hw, ct - hh), px(cs + hw, ct + hh)
-            d.rectangle((x0, y0, x1, y1), fill=(18, 20, 22))
+    def disc(s, a, b, r, color=None, z=None, rough=None, metal=None):
+        x, y = s.px(a, b); q = (x - r * K, y - r * K, x + r * K, y + r * K)
+        for k, v in (("c", color), ("z", z), ("r", rough), ("m", metal)):
+            if v is not None: s.D[k].ellipse(q, fill=v)
+
+    def screw(s, a, b, r=.0026):
+        t = rng.uniform(0, math.pi); s.disc(a, b, r * 1.28, None, -.35); s.disc(a, b, r, (150, 153, 152), .10, 80, 235); s.disc(a, b, r * .8, (166, 168, 166), .16, 72, 240)
+        x, y = s.px(a, b); d = r * K * .86; q = (x - d * math.cos(t), y - d * math.sin(t), x + d * math.cos(t), y + d * math.sin(t)); w = int(r * K * .34)
+        s.D["c"].line(q, (34, 36, 37), w); s.D["z"].line(q, -.55, w); s.D["m"].line(q, 40, w)
+
+    def text(s, a, b, t, mm=2.5, anchor="mm", bold=False, rot=0, glow=True, color=LEGEND):
+        f = font(mm, bold); x, y = s.px(a, b)
+        box = ImageDraw.Draw(Image.new("L", (1, 1))).multiline_textbbox((0, 0), t, font=f, anchor="la", align="center", spacing=f.size * .10); w, h = int(box[2] - box[0]) + 6, int(box[3] - box[1]) + 6
+        m = Image.new("L", (w, h), 0); ImageDraw.Draw(m).multiline_text((3 - box[0], 3 - box[1]), t, font=f, fill=255, align="center", spacing=f.size * .10)
+        if rot: m = m.rotate(rot, expand=True, resample=Image.BICUBIC); w, h = m.size
+        p = (int(x - {"l": 0, "m": w / 2, "r": w}[anchor[0]]), int(y - {"t": 0, "m": h / 2, "b": h}[anchor[1]]))
+        s.c.paste(color, p, m); s.e.paste(255, p, m); s.r.paste(150, p, m)
+        if glow: s.g.paste(255, p, m)
+
+    def line(s, pts, mm=.45, color=LEGEND, glow=True):
+        q = [s.px(*p) for p in pts]; w = max(2, int(mm / 1000 * K)); s.D["c"].line(q, color, w, "curve"); s.D["z"].line(q, -.10, w)
+        if glow: s.D["g"].line(q, 255, w)
+
+    def arc(s, a, b, r, t0, t1, mm=.6): s.line([(a + r * math.sin(math.radians(t)), b + r * math.cos(math.radians(t))) for t in np.linspace(t0, t1, 24)], mm)
+
+
+def plate_title(p, a0, a1, b, t):
+    """Section title with the white brackets running down both sides, as on the photographed panels."""
+    f = font(2.9, True); w = ImageDraw.Draw(p.c).textlength(t, font=f) / K; c = (a0 + a1) / 2; p.text(c, b, t, 2.9, bold=True)
+    for sg, e in ((-1, a0), (1, a1)):
+        if (e - c) * sg > w / 2 + .006 and t == "ДОЗАПРАВКА": p.line([(c + sg * (w / 2 + .003), b), (e, b), (e, b - .006)], .45)
+
+
+def switch_marks(p, sk):
+    for arg, (kind, k, s, t, label) in L.SWITCHES.items():
+        if k != sk: continue
+        if kind in ("sw2", "sw3"):
+            red = arg in L.GUARDED; p.disc(s, t, .0100, (150, 153, 150), .15, 85, 220); p.disc(s, t, .0088, (120, 123, 121), .05, 100, 220)
+            if red: p.rr(s - .0165, t - .0235, s + .0165, t + .0265, .002, (28, 29, 31), .35, 130)
+            up = .0300 if red else .0170
+            p.text(s, t + up + .0008, label, 3.9)
+            if not red and sk != "knee": p.text(s + .0120, t + .0065, "ВКЛ", 1.9, "lm"); p.text(s + .0125, t - .0065, "ОТКЛ" if kind == "sw2" else "АВТ", 1.9, "lm")
+        elif kind == "btn": p.rr(s - .0125, t - .0125, s + .0125, t + .0125, .003, tuple(int(v * .72) for v in TEAL), -.2); p.text(s, t + (.0250 if arg in L.GUARDED else .0182), label, 3.6)
+        elif kind == "knob":
+            small = sk == "ufcp"; r = .0145 if small else .0165; p.arc(s, t, r, -135, 135, .55)
+            for q in range(-135, 136, 45): a = math.radians(q); p.line([(s + r * math.sin(a), t + r * math.cos(a)), (s + (r + .0018) * math.sin(a), t + (r + .0018) * math.cos(a))], .45)
+            p.text(s, t + r + (.0036 if small else .0062), label, 2.7 if small else 3.8)
+
+
+def paint_plate(key):
+    S = L.SURFACES[key]; w, h = S["W"], S["H"]; dark = key == "ufcp"; p = Paint(w, h, BLACK if dark else TEAL, 122 if dark else 138)
+    if not dark:
+        for (sk, a0, a1, b0, b1, title) in L.SUBPANELS:
+            if sk != key: continue
+            p.rr(a0 - .0012, b0 - .0012, a1 + .0012, b1 + .0012, .0035, (38, 55, 61), -.8); p.rr(a0, b0, a1, b1, .0030, PLATE, .55); q = .0052
+            for a in (a0 + q, a1 - q):
+                for b in ((b0 + q, b1 - q) if b1 - b0 < .13 else (b0 + q, (b0 + b1) / 2, b1 - q)): p.screw(a, b)
+            if not title: continue
+            if a1 - a0 > .075: plate_title(p, a0 + .012, a1 - .012, b1 - .0062, title)
+            else: p.text(a0 + .0062 if key == "lcon" else (a0 + a1) / 2, (b0 + b1) / 2 if key == "lcon" else b1 - .006, title, 2.7, bold=True, rot=90 if key == "lcon" else 0)
+    if key == "lcon":
+        a0, a1 = L.THROTTLE["s"]; b0, b1 = L.THROTTLE["t"]; p.rr(a0 - .002, b0, a1 + .002, b1, .004, (56, 84, 93), -.3); c = L.THROTTLE["pivot_st"][0]; p.rr(c - .009, b0 + .012, c + .009, b1 - .012, .006, (10, 11, 12), -2.0, 190)
+        for fr, tx in ((.90, "ФОРСАЖ"), (.66, "МАКС"), (.13, "МГ")): b = b0 + (b1 - b0) * fr; p.line([(a0 + .004, b), (a0 + .016, b)], .6); p.text(a0 + .010, b + .0035, tx, 2.0)
+        for a, r in ((.055, .017), (.140, .013)):                      # oxygen flow indicator and regulator dial
+            p.disc(a, .046, r + .002, (150, 152, 150), .5, 90, 200); p.disc(a, .046, r, (16, 17, 18), -.4, 60)
+            for q in range(-120, 121, 30): t = math.radians(q); p.line([(a + r * .72 * math.sin(t), .046 + r * .72 * math.cos(t)), (a + r * .92 * math.sin(t), .046 + r * .92 * math.cos(t))], .5)
+            p.line([(a, .046), (a - r * .5, .046 + r * .45)], .9)
+        p.text(.055, .0215, "ПОТОК", 2.2); p.text(.140, .0215, "О2  кгс/см²", 2.2)
+    if key == "rcon":
+        for i in range(8):                                             # radio panel: key block and a frequency window
+            a, b = .040 + .022 * (i % 4), .060 + .026 * (i // 4); p.rr(a - .009, b - .010, a + .009, b + .010, .002, (30, 31, 33), .9, 130); p.text(a, b, ("УКВ", "КВ", "СПУ", "АРК", "1", "2", "3", "АВАР")[i], 2.0)
+        p.rr(.032, .118, .118, .136, .002, (12, 13, 14), -.4, 45); p.disc(.150, .075, .014, (24, 25, 27), 1.2, 130); p.arc(.150, .075, .0175, -135, 135); p.text(.150, .1005, "ГРОМК", 2.4); p.line([(.150, .078), (.150, .088)], 1.0)
+        for a, tx in ((.055, "ОТКЛ"), (.125, "НОРМ")): p.text(a, .240, tx, 2.4)
+        p.rr(.035, .190, .080, .222, .002, (28, 29, 31), .6, 130); p.text(.0575, .206, "СБРОС\nТАБЛО", 2.4); p.rr(.105, .190, .150, .222, .002, (28, 29, 31), .6, 130); p.text(.1275, .206, "КОНТРОЛЬ\nЛАМП", 2.4)
+    if key == "rfwd":
+        for a, b in ((.008, .008), (w - .008, .008), (.008, h - .008), (w - .008, h - .008), (.008, h / 2), (w - .008, h / 2)): p.screw(a, b, .003)
+    if key == "lfwd":
+        p.text(.112, .1815, "ИЗЛУЧЕНИЕ", 3.0); p.line([(.061, .262), (.061, .114), (.150, .114)], .7); p.disc(.095, .040, .0095, (38, 55, 61), -1.2)      # dividers and capped hole (photo)
+        p.rr(.154, .012, .183, .158, .003, (30, 42, 47), -.5)
     if key == "lwing":
-        _, _, gs, gt, _ = L.SWITCHES[120]
-        x, y = px(gs, gt); r = 0.030 * PPM        # gear lever gate
-        d.rectangle((x - r * 0.45, y - r * 1.25, x + r * 0.45, y + r * 1.25), fill=(15, 15, 15), outline=(200, 40, 40), width=6)
-        fg = font(0.0055 * PPM)
-        d.text((x + r * 0.6, y - r * 1.2), "УБР", font=fg, fill=LEGEND)
-        d.text((x + r * 0.6, y + r * 0.9), "ВЫП", font=fg, fill=LEGEND)
-    if key == "ufcp":            # up-front panel display (photo): black frame, green menu text
-        (x0, y1), (x1, y0) = px(0.050, 0.008), px(0.210, 0.088)
-        d.rectangle((x0 - 14, y0 - 14, x1 + 14, y1 + 14), fill=(18, 19, 21), outline=(70, 74, 76), width=4)
-        d.rectangle((x0, y0, x1, y1), fill=(4, 10, 6))
-        # no painted text: the live page is drawn by the UFCP indicator (Cockpit/Scripts/UFCP/UFCP_page.lua)
-        for s_ in (0.024, 0.236):  # knob scales either side
-            for t_ in (0.025, 0.062):
-                x, y = px(s_, t_); r = 0.016 * PPM
-                for k in range(7):
-                    a = math.radians(-135 + k * 45)
-                    d.line((x + r * math.sin(a), y - r * math.cos(a), x + r * 1.3 * math.sin(a), y - r * 1.3 * math.cos(a)),
-                           fill=LEGEND, width=3)
-    img = grain(img, 5)
-    save(img, S["tex"], (pot(W), pot(H)))
-    panel_normals(S["tex"])
+        p.rr(.0245, .024, .0695, .132, .008, TEAL, 1.2); p.rr(.0375, .045, .0565, .119, .004, (18, 19, 20), -1.2, 150)
+        p.text(.0305, .110, "УБР", 2.2, rot=90); p.text(.0305, .056, "ВЫП", 2.2, rot=90); p.rr(.0730, .020, .0885, .036, .001, (30, 31, 33), .8); p.rr(.0748, .0218, .0867, .0342, .001, (120, 92, 30), .4, 80); p.text(.081, .041, "ТОРМ", 1.9)
+    if key in ("lstrip", "rstrip"):
+        p.rr(.003, .003, w - .003, h - .003, .004, PLATE, .3)
+        for a in (.009, w - .009): p.screw(a, .010); p.screw(a, h - .010)
+        if key == "lstrip":
+            x = L.SWITCHES[112][2]; p.text(x + (-.034 if key == "rstrip" else .034), .066, "ПК+ОГНЕТ", 2.3); p.text(L.HOOD_LAMPS[225][1], .012, "ПОЖАР", 2.2); p.rr(.118, .022, .152, .058, .002, (30, 30, 32), .5); p.text(.135, .013, "СМ ОТКАЗ", 2.4)
+            for i in range(5): p.line([(.121 + .0062 * i, .025), (.125 + .0062 * i, .055)], 2.2, (196, 160, 34), False)
+        else:
+            x = L.SWITCHES[113][2]; p.text(x + (-.034 if key == "rstrip" else .034), .066, "ПК+ОГНЕТ", 2.3); p.text(L.HOOD_LAMPS[226][1], .012, "ПОЖАР", 2.2); p.text(.045, .012, "ВНИМАНИЕ", 2.2)
+            for i in range(4): a, b = .078 + .0 * i + .017 * (i % 2), .031 + .020 * (i // 2); p.rr(a - .0075, b - .0088, a + .0075, b + .0088, .0015, (30, 38, 42), -.5, 70)
+    if key == "ufcp":
+        for a in (.024, .266): p.text(a, .0095, "СИНЕ +ТВ" if a < .1 else "ЗЕЛ/КРАС", 1.9)
+    switch_marks(p, key)
+    if key == "knee": x = L.SWITCHES[155][2]; p.line([(.139, .104), (.139, .010)], .7); p.text(.054, .069, "ПОДСВ", 2.6); p.text(.083, .069, "ЗАПР", 2.6)
+    # finish: soft bevels, brush-painted unevenness, scuffed edges, dirt round raised parts
+    n = (p.w // SS, p.h // SS); f = lambda im: np.asarray(im.resize(n, Image.BOX), np.float32)
+    z, c, r, m, g = f(p.z) - .10 * f(p.e) / 255, f(p.c), f(p.r), f(p.m), f(p.g); H, W_ = z.shape
+    blur = gaussian_filter
+    zz = blur(z, .8); fine = np.random.default_rng(len(key)).normal(0, 1, z.shape).astype(np.float32); peel = blur(fine, 2.2) * 2.2
+    edge = np.clip(zz - blur(zz, 5), -1, 1); wear = np.clip(edge * 2.6 - .25 + .55 * noise(H, W_, 14, 3) + .25 * noise(H, W_, 90, 4), 0, 1) * (z > .2) * (m < 40); dirt = np.clip(-edge * 1.2, 0, 1)
+    si = Image.new("L", n, 0); sd = ImageDraw.Draw(si); q = np.random.default_rng(len(key) + 40)                  # fine scratches and small chips
+    for _ in range(int(n[0] * n[1] / 16000)): x, y, a, l = q.uniform(0, n[0]), q.uniform(0, n[1]), q.normal(.4, .5), q.exponential(22); sd.line((x, y, x + l * math.cos(a), y + l * math.sin(a)), fill=int(q.uniform(30, 130)), width=1)
+    for _ in range(int(n[0] * n[1] / 60000)): x, y, l = q.uniform(0, n[0]), q.uniform(0, n[1]), q.uniform(1, 3.2); sd.ellipse((x - l, y - l * .7, x + l, y + l * .7), fill=230)
+    scr = np.asarray(si, np.float32) / 255 * (z > -.2) * (m < 40)
+    tone = 1 + .035 * noise(H, W_, 260, 5) + .022 * noise(H, W_, 40, 6) + .012 * blur(fine, .7); c = c * tone[..., None]; grime = np.clip(noise(H, W_, 120, 7) * .5 + noise(H, W_, 24, 8) * .4 - .25, 0, 1)[..., None]
+    c = c * (1 - .34 * grime) * (1 - .45 * dirt[..., None]); w_ = np.clip(wear * .95 + scr * .5, 0, 1)[..., None]; c = c * (1 - w_) + np.array((150, 164, 166) if not dark else (92, 94, 96)) * w_
+    r = r + 16 * noise(H, W_, 60, 9) + 10 * blur(fine, 1.0) + 22 * grime[..., 0] - 14 * wear; gy, gx = np.gradient(zz + .010 * peel); mm = 1000 / PPM
+    nn = np.stack([-gx / mm, gy / mm, np.ones_like(gx)], -1); nn /= np.linalg.norm(nn, axis=-1, keepdims=True)
+    g = np.maximum(g, .30 * blur(g, 2.0)); glow = g[..., None] / 255 * np.array((255, 176, 104))
+    u8 = lambda a: np.uint8(np.clip(a, 0, 255) + .5); return u8(c), u8((nn * .5 + .5) * 255), u8(np.stack([np.full_like(r, 255), r, m], -1)), u8(glow)
 
 
-def panel_normals(name, strength=2.2):
-    """Tangent-space normal map of a painted plate (roadmap CP-5): paint brightness read as height (bevels, sunk
-    screws, engraved legends), low relief, OpenGL convention (+Y up) as the exterior normal maps."""
-    import numpy as np
-    h = np.asarray(Image.open(os.path.join(TEX, name + ".png")).convert("L").filter(ImageFilter.GaussianBlur(1.2)), np.float32) / 255
-    h = np.clip(h, 0.10, 0.62)                          # near-white legends must not stand out as ridges
-    gy, gx = np.gradient(h * strength)
-    n = np.stack([-gx, gy, np.ones_like(h)], -1); n /= np.linalg.norm(n, axis=-1, keepdims=True)
-    Image.fromarray(((n * 0.5 + 0.5) * 255).astype(np.uint8)).save(os.path.join(TEX, name + "_nrm.png"))
+def plates():
+    N = L.PLATE_ATLAS; at = [np.zeros((N, N, 3), np.uint8) for _ in range(4)]
+    for a, v in zip(at, (TEAL, (128, 128, 255), (255, 115, 0), (0, 0, 0))): a[:] = v
+    for key, (x, y) in L.PLATE_RECT.items():
+        for a, im in zip(at, paint_plate(key)):
+            h, w = im.shape[:2]; q = 5; e = np.pad(im, ((q, q), (q, q), (0, 0)), "edge"); a[y - q:y + h + q, x - q:x + w + q] = e
+    for a, n in zip(at, ("diff", "nrm", "orm", "glow")): Image.fromarray(a).save(os.path.join(OUT, f"plates_{n}.png"), compress_level=1)
 
-# ---------------------------------------------------------------- tiles
-def wall_tile():
-    N = 1024; img = Image.new("RGB", (N, N), PANEL); d = ImageDraw.Draw(img)
-    for k in range(0, N, N // 4):                         # frames every 0.125 m (tile = 0.5 m)
-        d.line((0, k, N, k), fill=(40, 66, 72), width=4); d.line((0, k + 4, N, k + 4), fill=(96, 138, 146), width=2)
-    for k in (0, N // 2):
-        d.line((k, 0, k, N), fill=(40, 66, 72), width=4); d.line((k + 4, 0, k + 4, N), fill=(96, 138, 146), width=2)
-    for k in range(0, N, N // 4):                         # rivet rows along the frames
-        for x in range(8, N, 24):
-            d.ellipse((x - 3, k + 12 - 3, x + 3, k + 12 + 3), fill=(82, 124, 132), outline=(46, 74, 80))
-    for k in (0, N // 2):
-        for y in range(8, N, 24):
-            d.ellipse((k + 14 - 3, y - 3, k + 14 + 3, y + 3), fill=(82, 124, 132), outline=(46, 74, 80))
-    save(grain(img, 6, 1.5), "su57_cpt_wall")
 
-def floor_tile():
-    N = 512; img = Image.new("RGB", (N, N), (46, 52, 52)); d = ImageDraw.Draw(img)
-    for y in range(0, N, 16):                              # diamond tread
-        for x in range((y // 16) % 2 * 8, N, 16):
-            d.polygon(((x, y + 4), (x + 4, y), (x + 8, y + 4), (x + 4, y + 8)), fill=(62, 68, 68))
-    save(grain(img, 8, 1.0), "su57_cpt_floor")
+def decals():
+    N = L.DECAL_ATLAS; im = Image.new("RGB", (N, N), (30, 30, 32)); d = ImageDraw.Draw(im)
+    for n, (x, y, w, h) in L.decal_rects().items():
+        t, _, mmh, fg, bg = L.DECALS[n]; d.rectangle((x - 2, y - 2, x + w + 2, y + h + 2), fill=bg); q = 200; path = os.path.join(os.environ.get("WINDIR", "C:/Windows"), "Fonts", "bahnschrift.ttf")
+        while q > 8:
+            f = ImageFont.truetype(path, q); b = d.multiline_textbbox((0, 0), t, font=f, align="center", spacing=q * .12)
+            if b[2] - b[0] < w * .90 and b[3] - b[1] < h * .80: break
+            q -= 2
+        d.multiline_text((x + w / 2, y + h / 2), t, font=f, fill=fg, anchor="mm", align="center", spacing=q * .12)
+    a = np.asarray(im, np.float32); a = a * (1 + .05 * noise(N, N, 30, 1)[..., None]); Image.fromarray(np.uint8(np.clip(a, 0, 255))).save(os.path.join(OUT, "decals.png"), compress_level=1)
 
-def hood_tile():
-    N = 512; img = Image.new("RGB", (N, N), (30, 32, 34))
-    img = grain(img, 9, 0.8)                               # anti-glare crinkle finish
-    d = ImageDraw.Draw(img)
-    for x in range(0, N, 12): d.line((x, 4, x + 6, 4), fill=(70, 72, 74), width=2)   # stitch line
-    save(img, "su57_cpt_hood")
-
-def seat_tile():
-    N = 512; img = Image.new("RGB", (N, N), (128, 116, 78)); d = ImageDraw.Draw(img)
-    for k in range(0, N, 64):                              # quilting
-        d.line((0, k, N, k), fill=(92, 82, 54), width=5); d.line((k, 0, k, N), fill=(92, 82, 54), width=5)
-        d.line((0, k + 5, N, k + 5), fill=(150, 138, 96), width=2)
-    save(grain(img, 10, 1.6), "su57_cpt_seat")
-
-def strap_tile():
-    N = 128; img = Image.new("RGB", (N, N), (70, 72, 52)); d = ImageDraw.Draw(img)
-    for k in range(0, N, 6): d.line((k, 0, k, N), fill=(60, 62, 44), width=2)
-    d.line((6, 0, 6, N), fill=(150, 150, 120), width=2); d.line((N - 7, 0, N - 7, N), fill=(150, 150, 120), width=2)
-    save(img, "su57_cpt_strap")
-
-def eject_tile():   # yellow / black hazard stripes for the ejection handles
-    N = 128; img = Image.new("RGB", (N, N), (220, 180, 20)); d = ImageDraw.Draw(img)
-    for k in range(-N, 2 * N, 32): d.polygon(((k, 0), (k + 16, 0), (k + 16 + N, N), (k + N, N)), fill=(15, 15, 15))
-    save(img, "su57_cpt_eject")
-
-# ---------------------------------------------------------------- gauges, lamps, bezel
-def gauge(dial, label):
-    N = 512; c = N / 2; R = N * 0.47
-    img = Image.new("RGB", (N, N), (12, 12, 12)); d = ImageDraw.Draw(img)
-    d.ellipse((c - R, c - R, c + R, c + R), fill=(18, 18, 20), outline=(90, 90, 90), width=6)
-    spec = {"ias": (0, 1600, 50, 200, lambda v: f"{v // 100}"),
-            "alt": (0, 20, 0.5, 2, lambda v: f"{int(v)}"),
-            "aoa": (-10, 70, 1, 10, lambda v: f"{int(v)}"),
-            "fuel": (0, 10.3, 0.25, 1, lambda v: f"{int(v)}")}[dial]
-    lo, hi, minor, major, fmt = spec
-    def ang(v):   # arg = v / span (aoa: v / 80 so that arg 0 = 0 deg) -> degrees clockwise from DIAL_ZERO
-        a = (v / 80.0) if dial == "aoa" else (v - lo) / (hi - lo)
-        return math.radians(L.DIAL_ZERO + a * L.DIAL_SWEEP)
-    f = font(N * 0.085)
-    v = lo
-    while v <= hi + 1e-6:
-        is_major = abs((v / major) - round(v / major)) < 1e-6
-        a = ang(v); r0 = R * (0.80 if is_major else 0.88)
-        d.line((c + r0 * math.sin(a), c - r0 * math.cos(a), c + R * 0.95 * math.sin(a), c - R * 0.95 * math.cos(a)),
-               fill=(235, 235, 235), width=7 if is_major else 3)
-        if is_major:
-            t = fmt(v); rr = R * 0.64
-            w = d.textlength(t, font=f)
-            d.text((c + rr * math.sin(a) - w / 2, c - rr * math.cos(a) - f.size * 0.55), t, font=f, fill=(235, 235, 235))
-        v = round(v + minor, 6)
-    centred(d, (c, c + R * 0.28), label, font(N * 0.07, False), (200, 200, 200))
-    save(img, f"su57_cpt_gauge_{dial}", (256, 256))
 
 def lamps():
-    cols, rows = L.LAMP_ATLAS; cw, ch = 256, 128
-    colour = {"red": (255, 60, 40), "amber": (255, 180, 30), "green": (80, 255, 110)}
+    cols, rows = L.LAMP_ATLAS; cw, ch = 256, 128; colour = {"red": (255, 70, 48), "amber": (255, 186, 60), "green": (110, 255, 130)}; path = os.path.join(os.environ.get("WINDIR", "C:/Windows"), "Fonts", "bahnschrift.ttf")
     for lit in (False, True):
-        img = Image.new("RGB", (cols * cw, rows * ch), (10, 10, 10)); d = ImageDraw.Draw(img)
+        im = Image.new("RGB", (cols * cw, rows * ch), (12, 12, 13)); d = ImageDraw.Draw(im)
         for i, arg in enumerate(L.LAMP_ORDER):
-            text, col = L.LAMPS[arg]; c = colour[col]
-            x0, y0 = (i % cols) * cw, (i // cols) * ch
-            bg = tuple(int(k * (0.30 if lit else 0.07)) for k in c)
-            d.rectangle((x0 + 4, y0 + 4, x0 + cw - 5, y0 + ch - 5), fill=bg, outline=(60, 60, 60), width=4)
-            f = font(36)
-            words = text.split(" ")
-            lines = [" ".join(words)] if d.textlength(text, font=f) < cw - 30 else [words[0], " ".join(words[1:])]
-            fg = c if lit else tuple(int(k * 0.22) for k in c)
-            for j, ln in enumerate(lines):
-                yy = y0 + ch / 2 - len(lines) * 21 + j * 42
-                centred(d, (x0 + cw / 2, yy), ln, f, fg)
-        if lit: img = Image.blend(img, img.filter(ImageFilter.GaussianBlur(6)), 0.35)
-        save(img, "su57_cpt_lamps_on" if lit else "su57_cpt_lamps_off")
+            text, col = L.LAMPS[arg]; c = colour[col]; x0, y0 = (i % cols) * cw, (i // cols) * ch
+            cell = Image.fromarray(np.uint8(np.clip(np.array(c) * (.34 - .20 * np.hypot((np.mgrid[0:ch, 0:cw][1] - cw / 2) / (cw / 2), (np.mgrid[0:ch, 0:cw][0] - ch / 2) / (ch / 2))[..., None]) if lit else np.full((ch, cw, 3), (34, 36, 37)), 0, 255))); im.paste(cell, (x0, y0))
+            f = ImageFont.truetype(path, 46); t = text if d.textlength(text, font=f) < cw - 24 else text.replace(" ", "\n", 1); q = 46
+            while d.multiline_textbbox((0, 0), t, font=f)[2] > cw - 20: q -= 2; f = ImageFont.truetype(path, q)
+            d.multiline_text((x0 + cw / 2, y0 + ch / 2), t, font=f, fill=tuple(min(255, int(v * .55 + 130)) for v in c) if lit else (92, 95, 96), anchor="mm", align="center", spacing=2)
+        if lit: im = ImageChops.screen(im, im.filter(ImageFilter.GaussianBlur(7)).point(lambda v: v * .6))
+        im.save(os.path.join(OUT, "lamps_on.png" if lit else "lamps_off.png"))
 
-def mfd_bezel():
-    """Black display frame (MFD_BEZEL, w x h) with the screen opening and outlined square keys (MFD_KEYS), as in the
-    Su-57 photo; key centres match build_cockpit.mfd_keys."""
-    (sw, sh), (bw, bh) = L.MFD_SCREEN, L.MFD_BEZEL
-    NX = 1024; NY = int(NX * bh / bw); k = NX / bw                 # pixels per metre
-    img = Image.new("RGB", (NX, NY), (22, 23, 25)); d = ImageDraw.Draw(img)
-    cx, cy = NX / 2, NY / 2
-    d.rectangle((cx - sw / 2 * k - 5, cy - sh / 2 * k - 5, cx + sw / 2 * k + 5, cy + sh / 2 * k + 5), fill=(5, 5, 5),
-                outline=(70, 72, 74), width=4)
-    nx, ny = L.MFD_KEYS; o = L.MFD_KEY_OUT * k; h = 0.0068 * k
-    for i in range(nx):
-        x = cx - sw / 2 * k + sw * k * (i + 0.5) / nx
-        for y in (cy - sh / 2 * k - o, cy + sh / 2 * k + o):
-            d.rectangle((x - h, y - h, x + h, y + h), outline=(84, 86, 88), width=3)
-    for i in range(ny):
-        y = cy - sh / 2 * k + sh * k * (i + 0.5) / ny
-        for x in (cx - sw / 2 * k - o, cx + sw / 2 * k + o):
-            d.rectangle((x - h, y - h, x + h, y + h), outline=(84, 86, 88), width=3)
-    d.rectangle((0, 0, NX - 1, NY - 1), outline=(60, 62, 64), width=6)
-    for (x, y) in ((14, 14), (NX - 14, 14), (14, NY - 14), (NX - 14, NY - 14)): screw(d, x, y, 7)
-    save(grain(img, 4), "su57_cpt_mfd_bezel", (1024, 1024))
 
-def glow_map(name):
-    """Backlighting map for a panel texture: the painted legends (near-white text and lines) glow warm white,
-    everything else black (no emission). Russian panels are edge-lit, so only the markings light up."""
-    import numpy as np
-    a = np.asarray(Image.open(os.path.join(TEX, name + ".png")).convert("RGB"), np.int16)
-    lum = a.mean(-1); spread = a.max(-1) - a.min(-1)
-    mask = (lum > 185) & (spread < 40)
-    out = np.zeros_like(a, np.uint8); out[mask] = (255, 232, 190)
-    Image.fromarray(out).save(os.path.join(TEX, name + "_glow.png"))
+def tiles():
+    """Seamless height tiles for the bake: knitted cushion cloth, belt webbing, plain weave."""
+    N = 512; y, x = np.mgrid[0:N, 0:N] / N * 2 * np.pi; s = lambda a: Image.fromarray(np.uint8(np.clip(a, 0, 1) * 255))
+    n = 16; knit = np.abs(np.sin(x * n / 2 + (np.floor(y * n / np.pi / 2) % 2) * np.pi / 2)) ** .7 * np.abs(np.sin(y * n)) ** .6; s(.12 + .55 * np.abs(np.sin(y * n)) ** .8 + .33 * knit).save(os.path.join(OUT, "t_knit.png"))
+    n = 12; web = .5 + .5 * np.sin(y * n + 2.2 * np.abs(((x * 3 / np.pi) % 2) - 1) * np.pi); s(.2 + .7 * web * (.75 + .25 * np.sin(x * 48))).save(os.path.join(OUT, "t_web.png"))
+    n = 32; a = np.sin(x * n) * np.sin(y * n); s(.5 + .35 * a + .1 * np.sin(x * n * 2)).save(os.path.join(OUT, "t_weave.png"))
+
+
+def pack():
+    """After the bake: occlusion into the plates, everything to Cockpit/Textures as DDS with mipmaps (called by build_cockpit.py)."""
+    from concurrent.futures import ProcessPoolExecutor
+    from exterior.make_textures import save_dds
+    BK = os.path.join(paths.COCKPIT_SRC, "bake"); T = lambda n: os.path.join(paths.COCKPIT_TEX, "su57_cpt_" + n + ".dds"); rgb = lambda p: Image.open(p).convert("RGB"); jobs = []
+    for a in ("atlas0", "atlas1"):
+        for k, o, f in (("diff", "diff", "DXT1"), ("orm", "RoughMet", "DXT1"), ("nrm", "nrm", "DXT5"), ("glow", "glow", "DXT1")): jobs.append((T(f"{a}_{o}"), rgb(os.path.join(BK, f"{a}_{k}.png")), f))
+    art = lambda n: rgb(os.path.join(OUT, n + ".png")); N = L.PLATE_ATLAS; ao = np.asarray(rgb(os.path.join(BK, "plates_orm.png")).resize((N, N), Image.BICUBIC), np.float32)[..., 0] / 255
+    d = np.asarray(art("plates_diff")) * (.62 + .38 * ao)[..., None]; o = np.asarray(art("plates_orm")).copy(); o[..., 0] = ao * 255
+    jobs += [(T("plates_diff"), Image.fromarray(np.uint8(d)), "DXT1"), (T("plates_RoughMet"), Image.fromarray(o), "DXT1"), (T("plates_nrm"), art("plates_nrm"), "DXT5"), (T("plates_glow"), art("plates_glow"), "DXT1"), (T("decals"), art("decals"), "DXT1")]
+    with ProcessPoolExecutor(6) as ex: list(ex.map(save_dds, *zip(*jobs)))
+    for n in ("off", "on"): Image.open(os.path.join(OUT, f"lamps_{n}.png")).save(os.path.join(paths.COCKPIT_TEX, f"su57_cpt_lamps_{n}.png"))
+
+
+def hud_coating():
+    """Coated combiner glass: magenta towards the top, green towards the lower edge, as on the daylight photo; the alpha is
+    what makes the EDM glass visible at all."""
+    n = 64; t = np.linspace(0, 1, n)[:, None]; u = np.linspace(-1, 1, n)[None]; k = np.clip((t - .42) / .4 + .10 * u, 0, 1)[..., None]
+    q = [np.interp(k[..., 0], (0, .45, .8, 1), v) for v in ((214, 110, 60, 26), (104, 170, 205, 200), (200, 214, 190, 96))]; c = np.dstack(q); a = np.interp(k[..., 0], (0, .45, .8, 1), (58, 30, 44, 84)); Image.fromarray(np.uint8(np.dstack([c, a])), "RGBA").save(os.path.join(paths.COCKPIT_TEX, "su57_cpt_hudglass_dirt.png"))
 
 
 def main():
-    os.makedirs(TEX, exist_ok=True)
-    for key in L.SURFACES: paint_surface(key)
-    wall_tile(); floor_tile(); hood_tile(); seat_tile(); strap_tile(); eject_tile()
-    for g in L.GAUGES: gauge(g[5], g[6])
-    lamps(); mfd_bezel()
-    for S in L.SURFACES.values(): glow_map(S["tex"])
-    print("cockpit textures written to", TEX)
+    if "--pack" in sys.argv: return pack()
+    os.makedirs(OUT, exist_ok=True); plates(); decals(); lamps(); tiles(); hud_coating(); print("cockpit artwork written to", OUT)
+
 
 if __name__ == "__main__":
     main()

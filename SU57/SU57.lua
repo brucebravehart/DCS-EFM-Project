@@ -94,16 +94,16 @@ SU57 = {
 	radar_can_see_ground = true,
 
 	-- Gear (model frame) - matches FM/config.lua
-	nose_gear_pos              = { 5.60, -1.75, 0.00 },
+	nose_gear_pos              = { 3.41, -1.75, 0.00 },
 	nose_gear_amortizer_direct_stroke    = 0,
 	nose_gear_amortizer_reversal_stroke  = -0.25,
 	nose_gear_amortizer_normal_weight_stroke = -0.12,
 	nose_gear_wheel_diameter   = 0.66,
-	main_gear_pos              = { -1.20, -1.65, 1.65 },
+	main_gear_pos              = { -2.58, -1.60, 2.57 },
 	main_gear_amortizer_direct_stroke    = 0,
 	main_gear_amortizer_reversal_stroke  = -0.25,
 	main_gear_amortizer_normal_weight_stroke = -0.12,
-	main_gear_wheel_diameter   = 0.90,
+	main_gear_wheel_diameter   = 1.00,
 	tand_gear_max  = 0.58,
 	AOA_take_off   = 0.17,
 

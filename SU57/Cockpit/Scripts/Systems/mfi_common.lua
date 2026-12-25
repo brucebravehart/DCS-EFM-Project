@@ -10,10 +10,10 @@ make_default_activity(DT)
 
 local cmd = (SIDE == "L") and device_commands.MFILPage or device_commands.MFIRPage
 local arg = (SIDE == "L") and 145 or 146
-local page = (SIDE == "L") and 0 or 1
+local page = (SIDE == "L") and 6 or 1             -- tactical plot left, flight instruments right (night photo)
 dev:listen_command(cmd)
 -- Direct page keys on the bezel (roadmap AV-9): value (page + 1) / 10; clickables 170-177 left, 178-185 right, in the
--- order of the page labels (MFI_pages.lua KEYS: two outer top keys, then the bottom row)
+-- order of the page labels (MFI_pages.lua KEYS: one row along the bottom)
 local sel = (SIDE == "L") and device_commands.MFILSelect or device_commands.MFIRSelect
 local KEY_ARG, KEY_PAGE = (SIDE == "L") and 170 or 178, { 7, 6, 0, 1, 2, 3, 4, 5 }
 dev:listen_command(sel)

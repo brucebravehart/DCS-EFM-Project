@@ -47,7 +47,7 @@ class Part:
 
 # ---------------------------------------------------------------- fuselage loft
 def stations():
-    xs = [np.linspace(10.0, -10.1, 200), np.linspace(10.0, 9.4, 14), np.linspace(4.05, 3.85, 5),
+    xs = [np.linspace(10.0, -10.1, 240), np.linspace(10.0, 9.4, 14), np.linspace(4.05, 3.85, 5),
           np.linspace(2.55, 1.45, 12), np.linspace(2.25, 0.45, 16), np.linspace(-5.40, -5.90, 8),
           np.linspace(-7.60, -7.80, 9), [NACELLE_END + 0.005, NACELLE_END - 0.005], np.linspace(-9.7, -10.1, 6),
           [CANOPY["x0"], CANOPY["x1"]]]
@@ -57,7 +57,7 @@ def stations():
         if keep[-1] - x > 0.004: keep.append(x)
     return np.array(keep)
 
-def loft_fuselage(n_up=56, n_lo=52):
+def loft_fuselage(n_up=72, n_lo=76):
     p = Part("Fuselage")
     xs = stations(); rows, tops = [], []
     for x in xs:
@@ -70,34 +70,46 @@ def loft_fuselage(n_up=56, n_lo=52):
     G = np.array(rows); top = np.array(tops)
     o = COCKPIT_OPEN
     def cockpit_hole(c):
-        return (o["x1"] < c[0] < o["x0"] and c[1] > o["y"] and abs(c[2]) < min(o["hw"], 0.92 * canopy_half_width(c[0])))
+        return (o["x1"] < c[0] < o["x0"] and c[1] > o["y"] and abs(c[2]) < min(o["hw"], 0.80 * canopy_half_width(c[0])))
     p.quad_grid(G, atlas_uv, top, skip=cockpit_hole)
     return p
 
 # ---------------------------------------------------------------- canopy, frames, IRST, cockpit well, intakes
-def canopy_rows(x0, x1, n=40, e=2.4, lift=0.0, na=33):
-    rows = []
-    for x in np.linspace(x0, x1, n):
+def canopy_rows(x0, x1, n=40, e=2.4, lift=0.0, na=33, amax=None):
+    """Canopy surface rows; amax(x) limits the arc to a strip above the right sill (for the painted rails)."""
+    def pt(x, t):
+        yn = max(np.sin(t), 0) ** (2 / e); x = min(x + canopy_lean(x, yn), CANOPY["x0"] - 0.001)
         hw = max(canopy_half_width(x), 0.004) + lift; top = canopy_top(x) + lift; yb = canopy_sill(x) - 0.03
-        a = np.linspace(0, np.pi, na)
-        rows.append([(x, yb + (top - yb) * np.sin(t) ** (2 / e), hw * np.sign(np.cos(t)) * abs(np.cos(t)) ** (2 / e)) for t in a])
-    return np.array(rows)
+        return (x, yb + (top - yb) * yn, hw * np.sign(np.cos(t)) * abs(np.cos(t)) ** (2 / e))
+    return np.array([[pt(x, t) for t in np.linspace(0, amax(x) if amax else np.pi, na)] for x in np.linspace(x0, x1, n)])
 
 CANOPY_SPLIT = 6.03                       # windscreen (fixed) / canopy (opens) seam, inside the windscreen arch
 CANOPY_PIVOT = np.array([4.30, 1.02, 0.0])
 def canopy_parts():
     ws = Part("Windscreen_Glass", mat="SU57_Glass"); ws.quad_grid(canopy_rows(CANOPY["x0"] - 0.001, CANOPY_SPLIT, 18), lambda p, n: (0, 0))
     cg = Part("Canopy_Glass", mat="SU57_Glass", arg=38, pivot=CANOPY_PIVOT, axis=np.array([0, 0, 1.0]))
-    cg.quad_grid(canopy_rows(CANOPY_SPLIT, CANOPY["x1"] + 0.001, 30), lambda p, n: (0, 0))
+    cg.quad_grid(canopy_rows(CANOPY_SPLIT, CANOPY_GLASS_AFT, 24), lambda p, n: (0, 0))
+    ca = Part("Canopy_Aft", arg=38, pivot=CANOPY_PIVOT, axis=np.array([0, 0, 1.0]))        # painted rear of the canopy
+    ca.quad_grid(canopy_rows(CANOPY_GLASS_AFT, CANOPY["x1"] + 0.001, 16), atlas_uv)
+    rails = []
+    for nm, xa, xb, extra in (("Windscreen_Rail", CANOPY["x0"] - 0.02, CANOPY_SPLIT, {}),
+                              ("Canopy_Rail", CANOPY_SPLIT, CANOPY_GLASS_AFT, dict(arg=38, pivot=CANOPY_PIVOT, axis=np.array([0, 0, 1.0])))):
+        r = Part(nm, **extra)
+        for sgn in (1, -1):                                       # frame strip along the glass sill
+            rise = lambda x: 0.10 + (0.62 * np.clip((5.72 - x) / 0.70, 0, 1) ** 2.2 if nm == "Canopy_Rail" else 0.0)       # climbs behind the pilot
+            R = canopy_rows(xa, xb, 28, lift=0.006, na=9, amax=rise)
+            G = R.copy(); G[:, :, 2] *= sgn
+            r.quad_grid(G if sgn > 0 else G[:, ::-1], atlas_uv)
+        rails.append(r)
     wf = Part("Windscreen_Frame")
     wf.quad_grid(canopy_rows(*FRAME_X["windscreen"][::-1], 4, lift=0.012), atlas_uv)
     cf = Part("Canopy_Frame", arg=38, pivot=CANOPY_PIVOT, axis=np.array([0, 0, 1.0]))
     cf.quad_grid(canopy_rows(*FRAME_X["canopy_aft"][::-1], 4, lift=0.012), atlas_uv)
-    return [ws, cg, wf, cf]
+    return [ws, cg, wf, cf, ca, *rails]
 
 def irst():
     """IRST ball ahead of the windscreen, right of the centre line."""
-    p = Part("IRST", mat="SU57_Glass")
+    p = Part("IRST", mat="SU57_Sensor")
     c, r = np.array(IRST["c"]), IRST["r"]
     th = np.linspace(-0.2, np.pi / 2, 10); ph = np.linspace(0, 2 * np.pi, 25)
     G = np.array([[c + r * np.array([np.cos(t) * np.cos(f), np.sin(t), np.cos(t) * np.sin(f)]) for f in ph] for t in th])
@@ -115,12 +127,28 @@ def cockpit_well():
         p.quad_grid(G, lambda pt, n: (0.5, 0.5))
     return p
 
-def intake(side):
-    """Dark intake face on the raked lip plane, shaped like the opening in the front view."""
-    p = Part("Intake_" + ("R" if side > 0 else "L"), mat="SU57_Nozzle")
-    ring = [np.array([intake_lip_x(y) + 0.012, y, side * z]) for z, y in INTAKE]
-    c = sum(ring) / len(ring)
-    p.fan(ring if side > 0 else ring[::-1], c, lambda pt, n: (0.5, 0.5))
+def duct_rings(n=64, nx=26, x_fwd=0.0):
+    """Intake duct sections (nx, n, 3), right side: the opening outline on the lip plane, blending aft into the
+    circle of the compressor face. x_fwd > 0 adds a first ring that far ahead of the lip (used as a cutter)."""
+    P = np.vstack([INTAKE, INTAKE[:1]]); c0 = P[:-1].mean(0)
+    P = c0 + (P - c0) * 0.99                                     # leaves a lip a few cm thick
+    s = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]; q = np.linspace(0, s[-1], n, endpoint=False)
+    A = np.c_[np.interp(q, s, P[:, 0]), np.interp(q, s, P[:, 1])]
+    th = np.unwrap(np.arctan2(A[:, 1] - c0[1], A[:, 0] - c0[0]))
+    B = np.c_[DUCT["c"][0] + DUCT["r"] * np.cos(th), DUCT["c"][1] + DUCT["r"] * np.sin(th)]
+    rows = []
+    if x_fwd: rows.append([(intake_lip_x(y, z) + x_fwd, y, z) for z, y in A])
+    for t in np.linspace(0, 1, nx) ** 1.5:                       # the walls draw in just behind the lip, inside the hull skin
+        k = t * t * (3 - 2 * t); q = min(t / .09, 1); C = c0 + (A - c0) * [1 - .10 * q * q * (3 - 2 * q), 1 - .03 * q]; C = C + (B - C) * k
+        rows.append([((1 - t) * (intake_lip_x(ya, za) - 0.002) + t * DUCT["x_end"], y, z) for (z, y), (za, ya) in zip(C, A)])
+    return np.array(rows)
+
+def duct(side):
+    """Inside of the intake duct with the compressor face at its end."""
+    p = Part("Duct_" + ("R" if side > 0 else "L"))
+    G = duct_rings(x_fwd=0.03); G = np.concatenate([G, G[:, :1]], 1); G[:, :, 2] *= side
+    p.quad_grid(G, atlas_uv)
+    end = G[-1, :-1]; p.fan(list(end), end.mean(0), atlas_uv)
     return p
 
 # ---------------------------------------------------------------- lifting surfaces
@@ -143,6 +171,15 @@ def panel_surface(part, P, eta, xi0, xi1, side, nu, nv, ycurve=None, caps=(True,
             part.quad_grid(C if (k == -1) == (side > 0) else C[:, ::-1], atlas_uv, True)
     return part
 
+def spar_face(part, P, eta, xi, side, fwd):
+    """Closes the cut of a panel along chord fraction xi(eta): rounded and facing forward (fwd = 1) or flat aft (-1)."""
+    G = []
+    for e in np.linspace(*eta, 30):
+        c = xi(e); x, z = P.point(e, c); h = airfoil_half_thickness(c, P.t) * P.chord(e); y = P.y + (z - P.edge("le", 0)[1]) * np.tan(np.radians(P.dih))
+        G.append([(x + (0.010 * (1 - k * k) if fwd > 0 else 0), y + k * h, side * z) for k in (1, .5, 0, -.5, -1)])
+    G = np.array(G); n = np.cross(G[0, 1] - G[0, 0], G[1, 0] - G[0, 0])
+    part.quad_grid(G if n[0] * fwd > 0 else G[:, ::-1], atlas_uv, True); return part
+
 def const(v): return lambda e: v
 def hinge_axis(P, eta0, eta1, xi_fn, side):
     a = P.point(eta0, xi_fn(eta0)); b = P.point(eta1, xi_fn(eta1))
@@ -151,7 +188,14 @@ def hinge_axis(P, eta0, eta1, xi_fn, side):
 
 def wing_parts(side):
     s = "R" if side > 0 else "L"; arg = 12 if side > 0 else 11
-    parts = [panel_surface(Part("Wing_" + s), WING, (0, 1), const(0.0), wing_xi_hinge, side, 46, 30)]
+    e0, e1 = wing_eta(LEF_HINGE[0, 0]), wing_eta(LEF_HINGE[-1, 0]); w = Part("Wing_" + s)
+    panel_surface(w, WING, (0, e0), const(0.0), wing_xi_hinge, side, 6, 30, caps=(False, True))
+    panel_surface(w, WING, (e0, e1), wing_xi_lef, wing_xi_hinge, side, 36, 26, caps=(False, False)); spar_face(w, WING, (e0, e1), wing_xi_lef, side, 1)
+    panel_surface(w, WING, (e1, 1), const(0.0), wing_xi_hinge, side, 10, 30, caps=(True, True))
+    q = 0.012 / (LEF_HINGE[-1, 0] - LEF_HINGE[0, 0]); gap = lambda e: max(wing_xi_lef(e) - 0.0016, 0.004)      # leading-edge flap: droops with the LEVCON (same argument)
+    lef = panel_surface(Part("Wing_Slat_" + s, arg=14 if side > 0 else 13), WING, (e0 + q, e1 - q), const(0.0), gap, side, 30, 14, caps=(True, True))
+    spar_face(lef, WING, (e0 + q, e1 - q), gap, side, -1); lef.pivot, lef.axis = hinge_axis(WING, e0, e1, wing_xi_lef, side)
+    parts = [w, lef]
     for name, z0, z1 in (("Flaperon_", FLAP_HINGE[0, 0], FLAP_SPLIT_Z), ("Flaperon_Out_", FLAP_SPLIT_Z, FLAP_HINGE[-1, 0])):
         e0, e1 = wing_eta(z0 + 0.01), wing_eta(z1 - 0.01)
         p = panel_surface(Part(name + s, arg=arg), WING, (e0, e1), wing_xi_hinge, const(1.0), side, 14, 8, caps=(True, True))
@@ -195,54 +239,87 @@ def boom(side):
     """Tail boom carrying fin and stabilator, outboard of the nacelle (superellipse sections)."""
     p = Part("Boom_" + ("R" if side > 0 else "L"))
     xs = np.r_[np.linspace(BOOM_X[0], BOOM_X[0] - 0.4, 8), np.linspace(BOOM_X[0] - 0.45, BOOM_X[1], 60)]
-    a = np.linspace(0, 2 * np.pi, 41); e = 3.6; rows = []
+    # flat-sided section: ridge under the fin root, outer chine, flat bottom (corners get split into hard edges)
+    sec = [(0, 0), (0, .45), (.10, .80), (.42, 1.0), (.55, 1.0), (1.0, .42), (1.0, .30), (.86, 0), (0, 0)]
+    T_ = np.concatenate([np.linspace(sec[k], sec[k + 1], 5, endpoint=False) for k in range(8)] + [np.array([[0, 0]])]); rows = []
     for x in xs:
         zi, zo, yt, yb = f(BOOM_INNER, x), f(BOOM_OUTER, x), f(BOOM_TOP, x), f(BOOM_BOT, x)
-        zc, hw, yc, hh = (zi + zo) / 2, max((zo - zi) / 2, 1e-4), (yt + yb) / 2, max((yt - yb) / 2, 1e-4)
-        rows.append([(x, yc + hh * np.sign(np.sin(t)) * abs(np.sin(t)) ** (2 / e), side * (zc + hw * np.sign(np.cos(t)) * abs(np.cos(t)) ** (2 / e))) for t in a])
+        rows.append([(x, yb + v * (yt - yb), side * (zi + u * (zo - zi))) for u, v in T_[::-1]])
     G = np.array(rows)
     p.quad_grid(G if side > 0 else G[:, ::-1], atlas_uv, G[:, :, 1] >= np.array([f(BOOM_TOP, x) + f(BOOM_BOT, x) for x in xs])[:, None] / 2)
     return p
 
+def barrel(side):
+    """Bare-metal engine section between the painted nacelle and the nozzle: a clean round shell just outside the hull."""
+    p = Part("Barrel_" + ("R" if side > 0 else "L")); a = np.linspace(0, 2 * np.pi, 73); rows = []
+    for x in np.r_[np.linspace(BARREL_X + 0.02, -7.72, 54)]:
+        yt, yb, w = float(f(HUMP_TOP, x)) + 0.008, float(f(NAC_BOT, x)) - 0.006, float(lerp(x, -5.0, -6.0, 0.60, 0.628))
+        yc, h = (yt + yb) / 2, (yt - yb) / 2; e = 2 / 2.05
+        rows.append([(x, yc + h * np.sign(np.sin(t)) * abs(np.sin(t)) ** e, side * (float(f(HUMP_ZC, x)) + w * np.sign(np.cos(t)) * abs(np.cos(t)) ** e)) for t in a])
+    G = np.array(rows); p.quad_grid(G if side > 0 else G[:, ::-1], atlas_uv); return p
+
 def nozzle(side):
-    """Converging outer petals, exit lip, inner wall and a dark turbine face; pivot at the nozzle root (TVC)."""
+    """Vectoring nozzle: 16 overlapping outer petals with a serrated exit, inner petals, and the turbine end with
+    the flame holder rings. Pivot at the nozzle root (TVC). u runs along the profile, v around the axis."""
     p = Part("Nozzle_" + ("R" if side > 0 else "L"), mat="SU57_Nozzle", arg=None)
-    N = NOZZLE; x0, x1, ri, ro = N["x"], N["x_exit"], N["r_in"], N["r_out"]
-    prof = [(x0 + 0.12, ri * 0.97), (x0 - 0.05, ri), (x0 - 0.30, ri * 0.97), (x0 - 0.65, (ri + ro) / 2 + 0.02),
-            (x1, ro), (x1 - 0.01, ro - 0.025), (x1 + 0.05, ro - 0.05), (x1 + 0.45, ro - 0.06), (x0 - 0.25, ro - 0.10), (x0 - 0.25, 0.0)]
-    t = np.linspace(0, 2 * np.pi, 49)
-    G = np.array([[(x, N["y"] + r * np.sin(a), side * N["z"] + r * np.cos(a)) for a in t] for x, r in prof])
-    if side < 0: G = G[:, ::-1]
-    p.quad_grid(G, lambda pt, n: ((pt[0] - x1) / (x0 - x1 + 0.2), np.arctan2(pt[1] - N["y"], pt[2] - side * N["z"]) / (2 * np.pi) + 0.5))
+    N = NOZZLE; x0, x1, ri, ro = N["x"], N["x_exit"], N["r_in"], N["r_out"]; NP = 16; k = 10
+    t = np.linspace(0, 2 * np.pi, NP * k + 1); ph = (t * NP / (2 * np.pi)) % 1.0          # 0..1 across one petal
+    ridge = np.where(ph < 0.16, 1.0, 0.0) + np.where((ph >= 0.16) & (ph < 0.24), (0.24 - ph) / 0.08, 0.0)
+    saw = np.abs(ph - 0.5) * 2                                                         # 1 at the gaps, 0 mid petal
+    # x, radius, petal relief (m), serration (m), u
+    prof = [(x0 + 0.14, ri * 0.985, 0, 0, 0.00), (x0 - 0.02, ri * 1.0, 0, 0, 0.06), (x0 - 0.05, ri * 1.0, 0, 0, 0.08),
+            (x0 - 0.06, ri * 0.975, 0, 0, 0.09), (x0 - 0.24, ri * 0.972, .004, 0, 0.17), (x0 - 0.26, ri * 0.985, .007, 0, 0.18),
+            (x0 - 0.42, ri * 0.955, .009, 0, 0.27), (x0 - 0.44, ri * 0.935, .009, 0, 0.28),
+            (x0 - 0.70, (ri * 1.05 + ro) / 2, .010, 0, 0.42), (x1 + 0.12, ro + 0.030, .010, .0, 0.53), (x1, ro, .004, 0, 0.60),
+            (x1, ro - 0.018, .0, 0, 0.61), (x1 + 0.16, ro - 0.045, -.006, 0, 0.68), (x1 + 0.42, ro - 0.060, -.008, 0, 0.78),
+            (x1 + 0.62, ro - 0.02, -.004, 0, 0.86), (x1 + 1.05, ro + 0.03, 0, 0, 0.92), (x1 + 1.55, ro + 0.03, 0, 0, 0.94),
+            (x1 + 1.56, 0.30, 0, 0, 0.955), (x1 + 1.50, 0.29, 0, 0, 0.96), (x1 + 1.50, 0.24, 0, 0, 0.965), (x1 + 1.60, 0.23, 0, 0, 0.97),
+            (x1 + 1.60, 0.13, 0, 0, 0.98), (x1 + 1.35, 0.0, 0, 0, 1.0)]
+    G = np.array([[(x + ser * saw[i], N["y"] + (r + rel * (ridge[i] - 0.3)) * np.sin(a),
+                    side * N["z"] + (r + rel * (ridge[i] - 0.3)) * np.cos(a)) for i, a in enumerate(t)] for x, r, rel, ser, _ in prof])
+    U = np.array([[(u, a / (2 * np.pi)) for a in t] for *_, u in prof])
+    nu, nv = G.shape[:2]
+    for i in range(nu):
+        for j in range(nv): p.v.append(G[i, j]); p.uv.append(tuple(U[i, j]))
+    for i in range(nu - 1):
+        for j in range(nv - 1):
+            a = i * nv + j
+            if i == nu - 2: p.f.append((a, a + nv, a + 1))
+            else: p.f.append((a, a + nv, a + nv + 1, a + 1))
     p.pivot = np.array([x0, N["y"], side * N["z"]])
-    return p
+    return [p]
 
-parts = [loft_fuselage(), *canopy_parts(), irst(), cockpit_well()]
-for side, s in ((1, "R"), (-1, "L")):
-    parts += wing_parts(side)
-    parts += [
-        simple_panel("LEVCON_" + s, LEVCON, side, 12, 18, pivot_xi=1.0, arg=14 if side > 0 else 13),
-        simple_panel("Stab_" + s, STAB, side, 18, 26, pivot_xi=STAB_PIVOT_XI, arg=16 if side > 0 else 15, axis=(0, 0, 1)),
-        fin(side), boom(side), nozzle(side), intake(side)]
+def main():
+    parts = [loft_fuselage(), *canopy_parts(), irst(), cockpit_well()]
+    for side, s in ((1, "R"), (-1, "L")):
+        parts += wing_parts(side)
+        parts += [duct(side), barrel(side),
+            simple_panel("LEVCON_" + s, LEVCON, side, 12, 18, pivot_xi=1.0, arg=14 if side > 0 else 13),
+            simple_panel("Stab_" + s, STAB, side, 18, 26, pivot_xi=STAB_PIVOT_XI, arg=16 if side > 0 else 15, axis=(0, 0, 1)),
+            fin(side), boom(side), *nozzle(side)]
 
-# ---- write OBJ/MTL ----
-with open(f"{OUT}/su57_base.mtl", "w") as m:
-    for mat, tex in (("SU57_Airframe", "su57_airframe"), ("SU57_Nozzle", "su57_nozzle")):
-        m.write(f"newmtl {mat}\nKd 1 1 1\nmap_Kd ../../Liveries/Su-57/default/{tex}_diff.dds\n"
-                f"norm ../../Liveries/Su-57/default/{tex}_nrm.dds\n\n")
-    m.write("newmtl SU57_Glass\nKd 0.35 0.30 0.20\nd 0.35\n")
-with open(f"{OUT}/su57_base.obj", "w") as o:
-    o.write("# Su-57 base mesh, DCS frame (x fwd, y up, z right), metres. Generated by tools/exterior/make_mesh.py\n"
-            "# Shape traced from 'Sukhoi T-50 3-view.svg' (XaHyMaH, Wikimedia Commons, CC BY-SA 3.0)\nmtllib su57_base.mtl\n")
-    vo = to = 0; tris = 0
-    for p in parts:
-        o.write(f"o {p.name}\n")
-        if p.arg is not None: o.write(f"# arg {p.arg}\n")
-        if p.pivot is not None: o.write(f"# pivot {p.pivot[0]:.3f} {p.pivot[1]:.3f} {p.pivot[2]:.3f}" + (f" axis {p.axis[0]:.3f} {p.axis[1]:.3f} {p.axis[2]:.3f}" if p.axis is not None else "") + "\n")
-        o.write(f"usemtl {p.mat}\n")
-        for v in p.v: o.write(f"v {v[0]:.4f} {v[1]:.4f} {v[2]:.4f}\n")
-        for t in p.uv: o.write(f"vt {t[0]:.5f} {1 - t[1]:.5f}\n")
-        for fc in p.f:
-            o.write("f " + " ".join(f"{vo + k + 1}/{to + k + 1}" for k in fc) + "\n"); tris += len(fc) - 2
-        vo += len(p.v); to += len(p.uv)
-print(f"{len(parts)} parts, {vo} vertices, ~{tris} triangles -> {OUT}/su57_base.obj")
+    # ---- write OBJ/MTL ----
+    with open(f"{OUT}/su57_base.mtl", "w") as m:
+        for mat, tex in (("SU57_Airframe", "su57_airframe"), ("SU57_Nozzle", "su57_nozzle")):
+            m.write(f"newmtl {mat}\nKd 1 1 1\nmap_Kd ../../Liveries/Su-57/default/{tex}_diff.dds\n"
+                    f"norm ../../Liveries/Su-57/default/{tex}_nrm.dds\n\n")
+        m.write("newmtl SU57_Sensor\nKd 0.2 0.2 0.2\nnewmtl SU57_Glass\nKd 0.35 0.30 0.20\nd 0.35\n")
+    with open(f"{OUT}/su57_base.obj", "w") as o:
+        o.write("# Su-57 base mesh, DCS frame (x fwd, y up, z right), metres. Generated by tools/exterior/make_mesh.py\n"
+                "# Shape traced from 'Sukhoi T-50 3-view.svg' (XaHyMaH, Wikimedia Commons, CC BY-SA 3.0)\nmtllib su57_base.mtl\n")
+        vo = to = 0; tris = 0
+        for p in parts:
+            o.write(f"o {p.name}\n")
+            if p.arg is not None: o.write(f"# arg {p.arg}\n")
+            if p.pivot is not None: o.write(f"# pivot {p.pivot[0]:.3f} {p.pivot[1]:.3f} {p.pivot[2]:.3f}" + (f" axis {p.axis[0]:.3f} {p.axis[1]:.3f} {p.axis[2]:.3f}" if p.axis is not None else "") + "\n")
+            o.write(f"usemtl {p.mat}\n")
+            for v in p.v: o.write(f"v {v[0]:.4f} {v[1]:.4f} {v[2]:.4f}\n")
+            for t in p.uv: o.write(f"vt {t[0]:.5f} {1 - t[1]:.5f}\n")
+            for fc in p.f:
+                o.write("f " + " ".join(f"{vo + k + 1}/{to + k + 1}" for k in fc) + "\n"); tris += len(fc) - 2
+            vo += len(p.v); to += len(p.uv)
+    print(f"{len(parts)} parts, {vo} vertices, ~{tris} triangles -> {OUT}/su57_base.obj")
+
+
+if __name__ == "__main__":
+    main()

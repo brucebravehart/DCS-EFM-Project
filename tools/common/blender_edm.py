@@ -13,6 +13,7 @@ learned the hard way, kept in one place:
   * Object roles (connector, collision shell, bounding box, fake light) are Object.EDMProps.SPECIAL_TYPE.
   * DCS culls back faces: every face must point towards where it is seen from.
 """
+import time
 import os
 import sys
 
@@ -108,7 +109,12 @@ def save_png(name, folder, w, h, pixels, alpha):
     img.pixels[:] = pixels
     img.filepath_raw = os.path.join(folder, name + ".png")
     img.file_format = "PNG"
-    img.save()
+    for k in range(20):                      # a viewer or virus scanner can hold the old file for a moment
+        try:
+            img.save(); break
+        except RuntimeError:
+            if k == 19: raise
+            time.sleep(0.3)
     return img
 
 

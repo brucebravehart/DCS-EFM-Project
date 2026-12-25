@@ -10,7 +10,7 @@ ViewSettings = {
 			EyePoint               = { 0.05, 0.10, 0.00 },
 			ShoulderSize           = 0.25,
 			Allow360rotation       = false,
-			limits_6DOF            = { x = { -0.30, 0.45 }, y = { -0.30, 0.20 }, z = { -0.25, 0.25 }, roll = 90.0 },
+			limits_6DOF            = { x = { -0.30, 0.45 }, y = { -0.30, 0.30 }, z = { -0.25, 0.25 }, roll = 90.0 },
 		},
 	},
 	Chase = {
@@ -31,7 +31,8 @@ ViewSettings = {
 -- EYE_UP: head raised so the eye is level with the HUD centre and the boresight (where the collimated symbols sit)
 -- runs through the combiner. Measured in DCS: without it the HUD centre was 7.4 deg above the eye, ~0.57 m ahead.
 -- Same mechanism as the Community A-4E-C snap views (y_trans, metres).
-local EYE_UP = 0.10                -- 0.075 measured, +2.5 cm by user preference (HUD a bit lower in view)
+-- 0.9.0: the new cockpit has its HUD 9 cm higher (layout.HUD_Y 0.098 -> 0.188), so the head went up by the same 9 cm.
+local EYE_UP = 0.19                -- 0.075 measured + 0.09, +2.5 cm by user preference (HUD a bit lower in view)
 local function snap(h, p, a) return { viewAngle = a or 75, hAngle = h, vAngle = p, x_trans = 0, y_trans = EYE_UP, z_trans = 0, rollAngle = 0 } end
 SnapViews = {
 	[1] = {

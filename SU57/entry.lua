@@ -8,7 +8,7 @@ declare_plugin(self_ID, {
 	dirName       = current_mod_path,
 	displayName   = _("Su-57"),
 	developerName = _("Robert"),
-	version       = "0.7.0",
+	version       = "0.9.0",
 	state         = "installed",
 	info          = _("Su-57 (T-50) with a custom external flight model: Goman-Khrabrov stall model, NDI fly-by-wire, 3D TVC, internal bays."),
 	binaries      = { 'SU57_EFM.dll' },

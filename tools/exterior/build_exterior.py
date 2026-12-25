@@ -48,7 +48,7 @@ from common import paths                                        # noqa: E402
 from common.blender_edm import (TODO, d2b, b2d, prepare_scene, edm_type, new_material, link_image,  # noqa: E402
                                 save_png, solid_image, setup_glass, set_enum, material_descriptions, save_blend,
                                 export_from_argv, print_todo)
-from exterior import geometry as G                              # noqa: E402
+from exterior import geometry as G, details as DT, unwrap, make_mesh  # noqa: E402
 
 OBJ = os.path.join(paths.SHAPES_SRC, "su57_base.obj")
 BLEND = os.path.join(paths.SHAPES_SRC, "su57_edm_setup.blend")
@@ -61,6 +61,7 @@ SURF = {
     "Flaperon": (30, "aft", (0, -1, 0), "sym"),   # +arg = trailing edge down
     "Fin":      (25, "aft", (0, 0, 1), "sym"),    # +arg = trailing edge right
     "LEVCON":   (30, "fwd", (0, -1, 0), "pos"),   # 0..1 = leading edge down
+    "Wing_Slat": (24, "fwd", (0, -1, 0), "pos"),  # leading-edge flap, moves with the LEVCON (args 13, 14)
     "Canopy":   (32, "fwd", (0, 1, 0), "pos"),    # 0..1 = open (rear-hinged)
 }
 TVC_DEG = 15                                      # nozzle deflection at arg = +-1
@@ -69,10 +70,11 @@ TVC_ARGS = {"L": (91, 93), "R": (92, 94)}         # side: (pitch arg, yaw arg)
 GROUND_Y = -2.10   # DCS model y of the ground with the gear on the FM's static compression
 # name: (retract arg, hinge DCS, wheel centre DCS, wheel radius, wheel width, steering arg)
 GEAR = {
-    "Nose":  (0, (5.60, -0.10, 0.0),   (5.60, GROUND_Y + 0.33, 0.0),   0.33, 0.20, 2),
-    "Left":  (5, (-1.20, -0.45, -1.65), (-1.20, GROUND_Y + 0.45, -1.65), 0.45, 0.27, None),
-    "Right": (3, (-1.20, -0.45, 1.65),  (-1.20, GROUND_Y + 0.45, 1.65),  0.45, 0.27, None),
+    "Nose":  (0, (3.60, 0.12, 0.0),    (3.41, GROUND_Y + 0.33, 0.0),    0.33, 0.17, 2),
+    "Left":  (5, (-2.58, -0.16, -2.18), (-2.58, GROUND_Y + 0.50, -2.57),  0.50, 0.30, None),
+    "Right": (3, (-2.58, -0.16, 2.18),  (-2.58, GROUND_Y + 0.50, 2.57),   0.50, 0.30, None),
 }
+WHEEL_ROLL = {"Nose": 76, "Left": 77, "Right": 78}    # arg_wheel_rotation in FM/config.lua, 0..1 = one turn
 # Shock absorbers: name: (DCS amortizer arg, stroke in m), the arg_amortizer / amortizer_max_length of each leg in
 # FM/config.lua. DCS writes 0 = fully extended (the modelled wheel position: config pos = wheel centre + stroke)
 # .. 1 = compressed by the whole stroke; the oleo and the wheel move up the strut by arg x stroke.
@@ -88,26 +90,24 @@ SHOCK = {"Nose": (1, 0.45), "Left": (6, 0.40), "Right": (4, 0.40)}
 MAIN_BAYS = [(1.80, -2.10), (-2.30, -6.20)]       # (x fwd, x aft) of each main bay
 BAY_HALF = 0.60                                    # half width of the main bays
 BAY_TOP = 0.20                                     # DCS y of the main bay ceiling
-# Side-bay fairing: flat floor from x_b0 to x_b1 (3.1 m, an R-73 is 2.9 m), tapering into the wing skin at x_f0 /
-# x_f1; inner wall at z_in against the nacelle, floor out to z_floor, chamfer up to the wing at z_out.
-SIDE_FAIRING = dict(x_f0=2.00, x_b0=1.50, x_b1=-1.60, x_f1=-2.10, z_in=2.02, z_floor=2.62, z_out=2.82, y_bot=-0.60)
+# The fairing itself is geometry.FAIRING.
 DOORS = [
-    ("Door_MainBay_FL", 26, "bay", 1.80, -2.10, -0.60, -0.02, 95),
-    ("Door_MainBay_FR", 26, "bay", 1.80, -2.10,  0.60,  0.02, 95),
-    ("Door_MainBay_RL", 26, "bay", -2.30, -6.20, -0.60, -0.02, 95),
-    ("Door_MainBay_RR", 26, "bay", -2.30, -6.20,  0.60,  0.02, 95),
-    ("Door_SideBay_L", 27, "side", 1.45, -1.55, -2.62, -2.12, 100),    # hinged on the outboard edge
-    ("Door_SideBay_R", 27, "side", 1.45, -1.55,  2.62,  2.12, 100),
-    ("Door_NoseGear_L", 0, "gear", 7.20, 5.60, -0.35, -0.01, 85),
-    ("Door_NoseGear_R", 0, "gear", 7.20, 5.60,  0.35,  0.01, 85),
-    ("Door_MainGear_L", 5, "gear", -0.40, -2.10, -2.00, -1.30, 90),
-    ("Door_MainGear_R", 3, "gear", -0.40, -2.10,  2.00,  1.30, 90),
+    ("Door_MainBay_FL", 26, "bay", 1.84, -2.14, -0.60, -0.003, 95),
+    ("Door_MainBay_FR", 26, "bay", 1.84, -2.14, 0.60, 0.003, 95),
+    ("Door_MainBay_RL", 26, "bay", -2.26, -6.24, -0.60, -0.003, 95),
+    ("Door_MainBay_RR", 26, "bay", -2.26, -6.24, 0.60, 0.003, 95),
+    ("Door_SideBay_L", 27, "side", 1.30, -1.45, -2.68, -2.08, 100),    # hinged on the outboard edge
+    ("Door_SideBay_R", 27, "side", 1.30, -1.45,  2.68,  2.08, 100),
+    ("Door_NoseGear_L", 0, "nose", 5.55, 3.82, -0.33, -0.01, 95),      # closes again behind the extended leg
+    ("Door_NoseGear_R", 0, "nose", 5.55, 3.82,  0.33,  0.01, 95),
+    ("Door_MainGear_L", 5, "maingear", -1.50, -3.35, -2.70, -2.05, 72),
+    ("Door_MainGear_R", 3, "maingear", -1.50, -3.35,  2.70,  2.05, 72),
 ]
-DOOR_GAP = 0.012     # door skin below the fuselage skin (m)
+DOOR_GAP = 0.005     # door skin below the fuselage skin (m)
 WELL_GAP = 0.003     # dark bay / wheel-well liner, between the skin and the closed door
 WELLS = [            # (name, x fwd, x aft, z0, z1): shown through the open doors
-    ("Well_NoseGear", 7.20, 5.60, -0.35, 0.35),
-    ("Well_MainGear_L", -0.40, -2.10, -2.00, -1.30), ("Well_MainGear_R", -0.40, -2.10, 1.30, 2.00),
+    ("Well_NoseGear", 5.55, 3.20, -0.33, 0.33),
+    ("Well_MainGear_L", -1.50, -3.75, -2.95, -2.04), ("Well_MainGear_R", -1.50, -3.75, 2.04, 2.95),
 ]
 
 # Connectors (DCS frame). Pylon numbers match SU57.lua's Pylons table.
@@ -120,7 +120,7 @@ CONNECTORS = {f"Pylon{n}": xyz for n, xyz in enumerate([
 CONNECTORS.update({
     "Gun_point": (3.90, 0.10, 0.96),          # GSh-30-1 at the right LEVCON root
     "BANO_L": (-4.90, -0.05, -7.16), "BANO_R": (-4.90, -0.05, 7.16), "BANO_T": (-10.08, 0.06, 0.00),
-    "BANO_1": (-1.00, 0.52, 0.00), "MAIN_SPOT_PTR": (6.10, -1.20, 0.0),
+    "BANO_1": (-1.00, 0.52, 0.00), "MAIN_SPOT_PTR": (3.60, -0.90, 0.0),
     "PNT_HUD_CENTER": (6.35, 1.05, 0.0), "PNT_MFI_L_CENTER": (6.05, 0.75, -0.22), "PNT_MFI_R_CENTER": (6.05, 0.75, 0.22),
 })
 
@@ -149,9 +149,9 @@ SHELLS = {
     "ELEVATOR_L_IN":       ((-7.60, -0.05, -3.80), (3.0, 0.2, 2.6)),   # 51
     "ELEVATOR_R_IN":       ((-7.60, -0.05,  3.80), (3.0, 0.2, 2.6)),   # 52
     "TAIL":                ((-8.30,  0.10,  0.00), (2.6, 0.6, 1.4)),   # 55
-    "WHEEL_F":             (( 5.60, GROUND_Y + 0.33,  0.00), (0.66, 0.66, 0.20)),   # 83
-    "WHEEL_L":             ((-1.20, GROUND_Y + 0.45, -1.65), (0.90, 0.90, 0.30)),   # 84
-    "WHEEL_R":             ((-1.20, GROUND_Y + 0.45,  1.65), (0.90, 0.90, 0.30)),   # 85
+    "WHEEL_F":             (( 3.41, GROUND_Y + 0.33,  0.00), (0.66, 0.66, 0.50)),   # 83
+    "WHEEL_L":             ((-2.58, GROUND_Y + 0.50, -2.57), (0.90, 0.90, 0.30)),   # 84
+    "WHEEL_R":             ((-2.58, GROUND_Y + 0.50,  2.57), (0.90, 0.90, 0.30)),   # 85
 }
 # Bounding box (model incl. animation) and user box (just the model): half sizes in Blender axes
 BOXES = (("Bounding_Box", "BOUNDING_BOX", (10.6, 7.4, 3.0)), ("User_Box", "USER_BOX", (10.1, 7.1, 2.4)))
@@ -177,8 +177,8 @@ LIGHTS = [
                               (-6.80, 1.34, -2.97), (-6.80, 1.34, 2.97)], "form", 0.25),
 ]
 NOSE_GEAR_LIGHTS = [   # ride on the nose gear strut (positions relative to its hinge, gear down)
-    ("Light_Taxi",    200, [(5.78, -1.25, -0.06)], "land", 0.50),
-    ("Light_Landing", 208, [(5.78, -1.25,  0.06)], "land", 0.90),
+    ("Light_Taxi",    200, [(3.60, -0.90, -0.135)], "land", 0.50),
+    ("Light_Landing", 208, [(3.60, -0.90,  0.135)], "land", 0.90),
 ]
 
 # ================================================================ scene state (filled by main)
@@ -231,11 +231,30 @@ def livery_material(name, base, nrm=None, rm=None, glass=False):
     return m
 
 
-def solid_material(name, rgb):
-    """Plain-colour material (gear parts) with a 16x16 PNG in SU57/Textures."""
+def solid_material(name, rgb, rough=0.6, metal=0.0):
+    """Plain material (gear, cockpit parts) with 16x16 PNGs in SU57/Textures: colour (sRGB) and RoughMet."""
     m, g = new_material(name)
     link_image(m, g, solid_image(name, paths.MOD_TEXTURES, rgb), "Base Color")
+    rm = solid_image(name + "_RoughMet", paths.MOD_TEXTURES, (1.0, rough, metal)); rm.colorspace_settings.name = "Non-Color"
+    if g is not None and "RoughMet (Non-Color)" in g.inputs: link_image(m, g, rm, "RoughMet (Non-Color)")
+    m["su57"] = (*rgb, rough, metal)                       # read by tools/exterior/render_photo.py
     return m
+
+
+# name: (sRGB colour, roughness, metallic) of the small parts built by details.py
+SOLIDS = {
+    "SU57_Tire": ((0.055, 0.055, 0.058), 0.85, 0.0), "SU57_Strut": ((0.17, 0.18, 0.18), 0.50, 0.3),
+    "SU57_Hub": ((0.70, 0.70, 0.68), 0.38, 0.35), "SU57_Steel": ((0.74, 0.75, 0.76), 0.18, 1.0),
+    "SU57_Dark": ((0.05, 0.05, 0.055), 0.8, 0.0), "SU57_White": ((0.88, 0.88, 0.86), 0.35, 0.0),
+    "SU57_Primer": ((0.62, 0.68, 0.68), 0.5, 0.0), "SU57_Lens": ((0.85, 0.88, 0.90), 0.05, 0.6),
+    "SU57_Sensor": ((0.62, 0.64, 0.64), 0.12, 0.8), "SU57_StripeRed": ((0.60, 0.12, 0.10), 0.5, 0.0), "SU57_StripeOrange": ((0.90, 0.62, 0.14), 0.5, 0.0), "SU57_Vent": ((0.40, 0.41, 0.42), 0.6, 0.0), "SU57_PaintLight": ((0.745, 0.76, 0.76), 0.45, 0.0), "SU57_PaintBelly": ((0.31, 0.32, 0.37), 0.5, 0.0),
+    "SU57_PaintDark": ((0.20, 0.30, 0.34), 0.45, 0.0), "SU57_CptBlack": ((0.045, 0.047, 0.05), 0.75, 0.0),
+    "SU57_CptPanel": ((0.09, 0.12, 0.13), 0.6, 0.0), "SU57_CptScreen": ((0.02, 0.05, 0.05), 0.12, 0.0),
+    "SU57_Seat": ((0.20, 0.21, 0.17), 0.9, 0.0), "SU57_SeatFrame": ((0.10, 0.11, 0.115), 0.5, 0.3),
+    "SU57_Suit": ((0.22, 0.27, 0.22), 0.9, 0.0), "SU57_Visor": ((0.03, 0.03, 0.035), 0.06, 0.3),
+    "SU57_Well": ((0.52, 0.55, 0.53), 0.6, 0.0), "SU57_Soot": ((0.045, 0.042, 0.04), 0.9, 0.0),
+    "SU57_Hole": ((0.008, 0.008, 0.008), 1.0, 0.0), "SU57_Chute": ((0.86, 0.84, 0.78), 0.9, 0.0),
+}
 
 
 def glow_material(name, rgb, luminance):
@@ -258,17 +277,14 @@ def glow_material(name, rgb, luminance):
 def make_materials():
     MATS["SU57_Airframe"] = livery_material("SU57_Airframe", "su57_airframe_diff", "su57_airframe_nrm",
                                             "su57_airframe_RoughMet")
+    MATS["SU57_Wings"] = livery_material("SU57_Wings", "su57_wings_diff", "su57_wings_nrm", "su57_wings_RoughMet")
     MATS["SU57_Nozzle"] = livery_material("SU57_Nozzle", "su57_nozzle_diff", "su57_nozzle_nrm", "su57_nozzle_RoughMet")
     MATS["SU57_Glass"] = glass = livery_material("SU57_Glass", None, glass=True)
     node = next((n for n in glass.node_tree.nodes if n.bl_idname == "EdmGlassShaderNodeType"), None)
     setup_glass(glass, node, (0.95, 0.92, 0.80), paths.MOD_TEXTURES, "su57_glass_dirt")   # light gold tint
-    MATS["SU57_Tire"] = solid_material("su57_tire", (0.05, 0.05, 0.05))
-    MATS["SU57_Strut"] = solid_material("su57_strut", (0.62, 0.64, 0.66))
-    MATS["SU57_Hub"] = solid_material("su57_hub", (0.35, 0.37, 0.40))
-    MATS["SU57_Well"] = solid_material("su57_well", (0.20, 0.22, 0.24))    # bay / wheel-well interior
-    MATS["SU57_Soot"] = solid_material("su57_soot", (0.045, 0.042, 0.04))     # damage: scorched skin
-    MATS["SU57_Hole"] = solid_material("su57_hole", (0.008, 0.008, 0.008))    # damage: hole
-    MATS["SU57_Chute"] = solid_material("su57_chute", (0.86, 0.84, 0.78))   # drag chute canopy and risers
+    for name, (rgb, rough, metal) in SOLIDS.items():
+        MATS[name] = solid_material(name.lower().replace("su57_", "su57_"), rgb, rough, metal)
+    MATS["SU57_HudGlass"] = MATS["SU57_Glass"]
 
 
 # ================================================================ OBJ import
@@ -310,6 +326,11 @@ def orient_outward(me, name):
     if name.startswith("Intake"):
         flip = [f for f in bm.faces if f.normal.x < 0]
         if flip: bmesh.ops.reverse_faces(bm, faces=flip)
+    if name.startswith("Duct"):                                # seen from inside: normals point to the duct's axis
+        c = sum((v.co for v in bm.verts), Vector()) / len(bm.verts)
+        flip = [f for f in bm.faces if (f.normal.x < 0 if abs(f.normal.x) > 0.95 else
+                f.normal.yz.dot(f.calc_center_median().yz - c.yz) > 0)]
+        if flip: bmesh.ops.reverse_faces(bm, faces=flip)
     if name.startswith("Cockpit_Well"):
         c = sum((v.co for v in bm.verts), Vector()) / len(bm.verts)
         flip = [f for f in bm.faces if f.normal.dot(f.calc_center_median() - c) > 0]
@@ -326,7 +347,8 @@ def part_object(p, verts, uvs):
     uv = me.uv_layers.new(name="UVMap")
     for poly, f in zip(me.polygons, p["f"]):
         for li, (_, ti) in zip(poly.loop_indices, f): uv.data[li].uv = uvs[ti]
-    me.materials.append(MATS[p["mat"]]); me.update()
+    wings = p["name"].startswith(("Wing_", "Flaperon", "Stab", "Fin_", "LEVCON"))
+    me.materials.append(MATS["SU57_Wings" if wings else p["mat"]]); me.update()
     orient_outward(me, p["name"])
     for poly in me.polygons: poly.use_smooth = True
     ob = bpy.data.objects.new(p["name"], me); ob.location = origin; ob.parent = ROOT
@@ -410,36 +432,183 @@ def prim(name, kind, size, loc, rot=None, parent=None, mat=None, coll=None):
     return ob
 
 
+def detail_object(name, m, origin_dcs=(0, 0, 0), parent=None):
+    """One object per material from a details.M mesh (the exporter wants a single material per object)."""
+    obs = []
+    for mat in sorted(set(m.m)):
+        fs = [f for f, k in zip(m.f, m.m) if k == mat]; used = sorted({i for f in fs for i in f}); at = {v: i for i, v in enumerate(used)}
+        me = bpy.data.meshes.new(f"{name}_{mat[5:]}")
+        me.from_pydata([d2b(m.v[i]) for i in used], [], [[at[i] for i in f] for f in fs]); me.update()
+        bm = bmesh.new(); bm.from_mesh(me)
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5); bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=1e-6)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bm.to_mesh(me); bm.free()
+        uv = me.uv_layers.new(name="UVMap")
+        for l in uv.data: l.uv = (0.5, 0.5)
+        me.materials.append(MATS[mat]); split_sharp(me, 35)
+        ob = bpy.data.objects.new(me.name, me); ob.location = d2b(origin_dcs); ob.parent = parent or ROOT
+        EXPORT.objects.link(ob); obs.append(ob)
+        if mat in ("SU57_HudGlass", "SU57_CptBlack", "SU57_CptPanel"): ob.EDMProps.TWO_SIDED = True
+    return obs
+
+
+def split_sharp(me, deg, chine=False):
+    """Smooth shading with hard edges: split the mesh along edges sharper than deg (works with any exporter)."""
+    bm = bmesh.new(); bm.from_mesh(me); lim = math.radians(deg)
+    bmesh.ops.split_edges(bm, edges=[e for e in bm.edges if len(e.link_faces) == 2 and (e.calc_face_angle(0) > lim or chine and on_chine(e))])
+    for f in bm.faces: f.smooth = True
+    bm.to_mesh(me); bm.free(); me.update()
+
+
+def on_chine(e):
+    """Edge running along the body's chine, ahead of the wing (sharp on the aircraft, too flat an angle for the limit)."""
+    for v in e.verts:
+        x, y, z = v.co.x, v.co.z, abs(v.co.y)
+        if x < 2.2 or x > 9.95 or abs(z - G.fuselage_halfwidth(x)) > 0.004: return False
+    return abs(e.verts[0].co.x - e.verts[1].co.x) > 0.01
+
+
+def empty(name, loc_dcs, parent):
+    e = bpy.data.objects.new(name, None); e.location = d2b(loc_dcs); e.parent = parent; EXPORT.objects.link(e); return e
+
+
 def add_gear(name, arg, pivot_dcs, wheel_dcs, wheel_r, wheel_w, steer_arg=None):
-    """Placeholder gear leg: strut from a hinge inside the hull down to the wheel, retracting forward 90 deg
-    (DCS gear arg: 1 = down and locked, 0 = up) so the folded wheel ends up inside the nacelle / nose."""
-    piv = bpy.data.objects.new(f"Gear_{name}", None); piv.location = d2b(pivot_dcs); piv.parent = ROOT
-    EXPORT.objects.link(piv)
-    length = pivot_dcs[1] - wheel_dcs[1]; dz = wheel_dcs[2] - pivot_dcs[2]
-    prim(f"Gear_{name}_Strut", "cyl", (0.07, length - wheel_r * 0.4), (0, -dz, -(length - wheel_r * 0.4) / 2),
-         parent=piv, mat=MATS["SU57_Strut"])
-    # shock absorber: everything below the strut slides up by arg x stroke (SHOCK)
+    """Landing gear leg, retracting forward 90 deg (DCS gear arg: 1 = down and locked, 0 = up). The mains turn their
+    wheel flat while folding. Everything below the cylinder slides up by the shock absorber arg (SHOCK)."""
+    piv = empty(f"Gear_{name}", pivot_dcs, ROOT)
+    dy = pivot_dcs[1] - wheel_dcs[1]; trail = wheel_dcs[0] - pivot_dcs[0]; dz = wheel_dcs[2] - pivot_dcs[2]; nose = name == "Nose"; sg = -1 if dz < 0 else 1
+    fix = lambda m: m.mirrored() if sg < 0 else m
+    detail_object(f"Gear_{name}_Leg", DT.nose_leg(dy, lambda x, z: float(G.section_surfaces(x, np.array([z]))[1][0])) if nose else fix(DT.main_leg(dy, abs(dz))), parent=piv)
+    br = empty(f"Gear_{name}_Brace", (pivot_dcs[0] + DT.BRACE_X[nose], pivot_dcs[1] - (0.47 if nose else 0), pivot_dcs[2]), ROOT)      # folds up flat behind its hinge
+    detail_object(f"Gear_{name}_BraceRod", DT.brace(nose), parent=br)
+    key_arg(br, arg, Vector((0, 1, 0)), lambda a: math.radians(-20 if nose else 28) * (1 - max(a, 0)), (100, 200))
     s_arg, stroke = SHOCK[name]
-    shock = bpy.data.objects.new(f"Gear_{name}_Shock", None); shock.parent = piv; EXPORT.objects.link(shock)
+    shock = empty(f"Gear_{name}_Shock", (0, 0, 0), piv)
     shock.animation_data_create()
     shock.animation_data.action = bpy.data.actions.new(f"{s_arg}_{shock.name}")   # leading number = DCS argument
     for fr, up in ((100, 0.0), (200, stroke)):
         shock.location = (0, 0, up); shock.keyframe_insert("location", frame=fr)
     shock.location = (0, 0, 0)
-    prim(f"Gear_{name}_Oleo", "cyl", (0.045, 0.45), (0, -dz, -length + wheel_r * 0.4 + 0.1), parent=shock,
-         mat=MATS["SU57_Hub"])
-    hub = shock
-    if steer_arg is not None:   # steering fork about the strut axis, +arg = wheel front to the right
-        hub = bpy.data.objects.new(f"Gear_{name}_Steer", None); hub.parent = shock; hub.location = (0, -dz, -length)
-        EXPORT.objects.link(hub)
+    if not nose:                # the strut is pulled in while it folds, so that the wheel ends behind the side bay
+        fold = empty(f"Gear_{name}_Fold", (0, 0, 0), shock); fold.animation_data_create()
+        fold.animation_data.action = bpy.data.actions.new(f"{arg}_{fold.name}")
+        for fr, up in ((100, 0.92), (170, 0.0), (200, 0.0)):
+            fold.location = (0, 0, up); fold.keyframe_insert("location", frame=fr)
+        shock = fold
+    detail_object(f"Gear_{name}_Slide", DT.nose_slide(dy) if nose else DT.main_slide(dy), parent=shock)
+    hub = empty(f"Gear_{name}_Hub", (0, -dy, 0), shock)
+    if steer_arg is not None:   # steering about the strut axis, +arg = wheel front to the right
         key_arg(hub, steer_arg, Vector((0, 0, 1)), lambda a: -math.radians(60) * a)
-        off = Vector((0, 0, 0))
-    else:
-        off = Vector((0, -dz, -length))
-    prim(f"Gear_{name}_Tire", "cyl", (wheel_r, wheel_w), off, (math.pi / 2, 0, 0), hub, MATS["SU57_Tire"])
-    prim(f"Gear_{name}_Hub", "cyl", (wheel_r * 0.55, wheel_w * 1.05), off, (math.pi / 2, 0, 0), hub, MATS["SU57_Hub"])
+        detail_object(f"Gear_{name}_Fork", DT.nose_fork(wheel_r, wheel_w, trail), parent=hub)
+        axle, w = (trail, 0, 0), DT.nose_wheels(wheel_r, wheel_w)
+    else:                       # wheel turned flat under the folded leg
+        key_arg(hub, arg, Vector((0, 0, 1)), lambda a: -sg * math.radians(90) * (1 - max(a, 0)), (100, 130, 165, 200))
+        detail_object(f"Gear_{name}_Axle", fix(DT.main_axle(wheel_r, wheel_w, abs(dz))), parent=hub)
+        axle, w = (0, 0, dz), fix(DT.wheel(DT.M(), (0, 0, 0), wheel_r, wheel_w))
+    if steer_arg is None:       # the wheel slides in on its axle while it folds, to lie inside the shallow fairing
+        tuck = empty(f"Gear_{name}_Tuck", (0, 0, 0), hub); tuck.animation_data_create()
+        tuck.animation_data.action = bpy.data.actions.new(f"{arg}_{tuck.name}")
+        for fr, k in ((100, 1.0), (165, 0.0), (200, 0.0)):
+            tuck.location = d2b((0, 0, -sg * 0.27 * k)); tuck.keyframe_insert("location", frame=fr)
+        hub = tuck
+    roll = empty(f"Gear_{name}_Roll", axle, hub)
+    key_arg(roll, WHEEL_ROLL[name], d2b((0, 0, 1)), lambda a: -2 * math.pi * max(a, 0), (100, 125, 150, 175, 200))
+    detail_object(f"Gear_{name}_Wheel", w, parent=roll)
     key_arg(piv, arg, Vector((0, 1, 0)), lambda a: -math.radians(90) * (1 - max(a, 0)), (100, 200))
     return piv
+
+
+def cut_intakes(fus):
+    """Open the hull over the intake ducts: boolean difference with the duct shape, then drop the cutter's own faces."""
+    R = make_mesh.duct_rings(x_fwd=0.03); n = R.shape[1]
+    for sg in (1, -1):
+        pts = [d2b((x, y, sg * z)) for ring in R for x, y, z in ring]
+        faces = [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j) for i in range(len(R) - 1) for j in range(n)]
+        faces += [tuple(range(n)), tuple(range((len(R) - 1) * n, len(R) * n))]
+        me = bpy.data.meshes.new("cut"); me.from_pydata(pts, [], faces); me.materials.append(MATS["SU57_Dark"]); me.update()
+        bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(me); bm.free()
+        cut = bpy.data.objects.new("cut", me); bpy.context.scene.collection.objects.link(cut)
+        n0 = len(fus.data.polygons)
+        md = fus.modifiers.new("intake", "BOOLEAN"); md.operation = "DIFFERENCE"; md.object = cut; md.solver = "EXACT"
+        md.material_mode = "TRANSFER"; md.use_hole_tolerant = True
+        with bpy.context.temp_override(object=fus, active_object=fus, selected_objects=[fus]):
+            bpy.ops.object.modifier_apply(modifier=md.name)
+        bpy.data.objects.remove(cut, do_unlink=True)
+        k = [i for i, m in enumerate(fus.data.materials) if m == MATS["SU57_Dark"]]
+        bm = bmesh.new(); bm.from_mesh(fus.data)
+        dead = [f for f in bm.faces if f.material_index in k]; bmesh.ops.delete(bm, geom=dead, context="FACES")
+        bm.to_mesh(fus.data); bm.free()
+        print("intake", sg, "faces", n0, "->", len(fus.data.polygons), "removed", len(dead))
+        assert dead, "the intake boolean cut nothing"
+    while len(fus.data.materials) > 1: fus.data.materials.pop(index=len(fus.data.materials) - 1)
+
+
+def add_cockpit():
+    """Cockpit fittings, seat and pilot under the canopy. The pilot follows arg 50 (pilot_body_arg in SU57.lua:
+    1 = gone); everything here also hides on arg 114, so that it cannot stand in the player's own cockpit view."""
+    hide = empty("Cockpit_Exterior", tuple(np.array(G.COCKPIT_ORIGIN) + (0.24, 0.03, 0)), ROOT)
+    man = empty("Pilot", (0, 0, 0), hide)
+    for e, a in ((hide, 114), (man, 50)):
+        e.animation_data_create(); e.animation_data.action = bpy.data.actions.new(f"{a}_{e.name}")
+        for fr, v in ((100, 1.0), (101, 0.001), (200, 0.001)):
+            e.scale = (v, v, v); e.keyframe_insert("scale", frame=fr)
+        e.scale = (1, 1, 1)
+    detail_object("Cockpit_Fit", DT.cockpit_fittings(G.COCKPIT_ORIGIN), parent=hide)
+    detail_object("Pilot_Body", DT.pilot(), parent=man)
+
+
+def wing_lower_y(x, z):
+    P = G.WING; e = G.wing_eta(z); xl, xt = P.edge("le", e)[0], P.edge("te", e)[0]
+    return P.y + (z - 2.9) * math.tan(math.radians(P.dih)) - float(G.airfoil_half_thickness((xl - x) / (xl - xt), P.t)) * (xl - xt)
+
+
+def add_small_parts():
+    detail_object("Sensors", DT.sensors(G))
+    ring = make_mesh.duct_rings(x_fwd=0.03)[1]
+    for sg, side in ((1, "R"), (-1, "L")):                       # black seal around the intake opening
+        m = DT.M(); q = [(p[0] + .004, p[1], sg * p[2]) for p in ring]; m.hose(q + q[:1], .017, "SU57_Dark", seg=6, n=1); detail_object(f"Intake_Seal_{side}", m)
+    fus = bpy.data.objects["Fuselage"]; fo = b2d(fus.location)
+    def wall(x, y, sg):
+        """Point on the outer nacelle wall (seen from the side), 3 mm proud."""
+        o = d2b((x - fo[0], y - fo[1], sg * 3.2 - fo[2])); hit, p, *_ = fus.ray_cast(o, d2b((0, 0, -sg)))
+        return None if not hit else (x, y, b2d(p)[2] + fo[2] + sg * .003)
+    for sg, side in ((1, "R"), (-1, "L")):                       # red to orange dashes along the outer lip
+        m = DT.M(); ys = np.linspace(-.72, -.30, 14); off = lambda y: next((e for e in np.arange(.05, .9, .02) if (lambda q: q and 1.6 < abs(q[2]) < 2.4)(wall(G.intake_lip_x(y, 1.95) - e, y, sg))), None)
+        ey = [(y, off(y)) for y in np.linspace(-.72, -.30, 9)]; ey = [q for q in ey if q[1] is not None]; cf = np.polyfit(*zip(*ey), 1); up = max(e - np.polyval(cf, y) for y, e in ey)
+        for k, (a, b) in enumerate(zip(ys[:-1], ys[1:])):
+            b = a + (b - a) * .72
+            e0 = lambda y: float(np.polyval(cf, y)) + up
+            g = [[wall(G.intake_lip_x(y, 1.95) - e0(y) - e, y, sg) for y in (a, (a + b) / 2, b)] for e in (.06, .095, .13)]
+            if all(q is not None and abs(q[2]) > 1.5 for r in g for q in r): m.grid(g, "SU57_StripeRed" if k < 6 else "SU57_StripeOrange")
+        for i in range(4):                                       # small vent grid on the side wall behind it
+            for j in range(5):
+                x, y = .10 - i * .125, -.36 - j * .095; q = [[wall(x - u * .090, y - v * .068, sg) for v in (0, 1)] for u in (0, 1)]
+                if all(p for r in q for p in r): m.grid(q, "SU57_Vent")
+        for ob in detail_object(f"Intake_Stripe_{side}", m): ob.EDMProps.TWO_SIDED = True
+    for sg, side in ((1, "R"), (-1, "L")):                       # flap actuator fairings under the wing
+        for z0, x0, x1, hw, dep in ((3.95, -4.45, -6.25, 0.13, 0.15), (5.62, -4.75, -5.95, 0.09, 0.10)):
+            rows = []
+            for t in np.linspace(0.0, 1.0, 22):
+                x = x0 + (x1 - x0) * t; k = max(math.sin(math.pi * t ** 0.8), 0.0) ** 0.75
+                rows.append([(x, wing_lower_y(min(x, x0), z0 + hw * k * math.cos(a)) + 0.012 - (dep * k + 0.012) * math.sin(a), sg * (z0 + hw * k * math.cos(a)))
+                             for a in np.linspace(0, math.pi, 13)])
+            flap = bpy.data.objects[f"Flaperon_{'' if z0 < G.FLAP_SPLIT_Z else 'Out_'}{side}"]; fp = b2d(flap.location)      # the aft half moves with the flap
+            xh = float(np.interp(z0, G.FLAP_HINGE[:, 0], G.FLAP_HINGE[:, 1])); k = next(i for i, r in enumerate(rows) if r[0][0] < xh)
+            m = DT.M(); m.grid(rows[:k], "SU57_Wings"); detail_object(f"Fairing_Flap_{side}_{int(z0 * 10)}", m)
+            m = DT.M(); m.grid([[tuple(p[i] - fp[i] for i in range(3)) for p in r] for r in rows[k:]], "SU57_Wings"); detail_object(f"Fairing_Flap_{side}_{int(z0 * 10)}_Aft", m, parent=flap)
+
+
+def add_wicks(objs):
+    """Static wicks on the trailing edges, riding on the surface they belong to."""
+    P, Q, fc = G.WING, G.STAB, math.radians(G.FIN["cant"])
+    for sg, side in ((1, "R"), (-1, "L")):
+        for part, pts in (
+            (f"Flaperon_Out_{side}", [(G.WING.edge("te", G.wing_eta(z))[0], P.y + (z - 2.9) * math.tan(math.radians(P.dih)), sg * z) for z in (5.4, 5.8, 6.2)]),
+            (f"Wing_{side}", [(G.WING.edge("te", G.wing_eta(z))[0], P.y + (z - 2.9) * math.tan(math.radians(P.dih)), sg * z) for z in (6.6, 6.95)]),
+            (f"Stab_{side}", [(*(lambda q: (q[0], Q.y))(Q.edge("te", e)), sg * Q.edge("te", e)[1]) for e in (.55, .75, .95)]),
+            (f"Fin_{side}", [(G.FIN["root_x_te"] + h / G.FIN["height"] * (G.FIN["tip_x_te"] - G.FIN["root_x_te"]), G.FIN["y"] + h * math.cos(fc), sg * (G.FIN["root_z"] + h * math.sin(fc))) for h in (1.55, 1.72, 1.89)])):
+            ob = objs[part]; o = b2d(ob.location)
+            detail_object(f"Wicks_{part}", DT.wicks([tuple(a - b for a, b in zip(p, o)) for p in pts]), parent=ob)
 
 
 def lower_skin_y(x, z):
@@ -531,63 +700,50 @@ def add_main_bay_wells():
         mesh_object(f"Well_MainBay_{k + 1}", pts, faces, uvs, MATS["SU57_Well"])
 
 
-def side_floor_y(x):
-    """Fairing floor height: y_bot over the flat part, rising into the wing skin at both ends."""
-    F = SIDE_FAIRING
-    if x > F["x_b0"]: t = (F["x_f0"] - x) / (F["x_f0"] - F["x_b0"])
-    elif x < F["x_b1"]: t = (x - F["x_f1"]) / (F["x_b1"] - F["x_f1"])
-    else: t = 1.0
-    t = max(0.0, min(1.0, t)); t = t * t * (3 - 2 * t)
-    wing = lower_skin_y(x, (F["z_in"] + F["z_out"]) / 2)
-    return wing + (F["y_bot"] - wing) * t
-
-
 def add_side_fairings():
-    """Side-bay fairings: inner wall, floor (open where the doors are) and outer chamfer, from the wing skin down."""
-    F = SIDE_FAIRING
-    xs = sorted({F["x_f0"], F["x_f1"], 1.45, -1.55} | {F["x_f0"] + (F["x_f1"] - F["x_f0"]) * i / 40 for i in range(41)},
-                reverse=True)
+    """Fairings under the wing roots: inner wall, floor (open where the doors are) and rounded outer side."""
+    F = G.FAIRING; doors = [(x0, x1, min(abs(a), abs(b)), max(abs(a), abs(b))) for _, _, k, x0, x1, a, b, _ in DOORS if k in ("side", "maingear")][::2]
+    ends = {v for d in doors for v in d[:2]}
+    xs = sorted(ends | {x for x in np.linspace(F["prof"][-1, 0], F["prof"][0, 0], 90) if min(abs(x - e) for e in ends) > 0.02}, reverse=True)
     for sgn, side in ((-1, "L"), (1, "R")):
-        pts, faces, uvs = [], [], []
-        rows = []
+        pts, faces, uvs = [], [], []; n = 0
         for x in xs:
-            yb = side_floor_y(x)
-            sec = [(F["z_in"], lower_skin_y(x, 2.15) + 0.02), (F["z_in"], yb), (2.12, yb), (F["z_floor"], yb),
-                   (F["z_out"], lower_skin_y(x, F["z_out"]) + 0.01)]
-            i0 = len(pts)
-            for z, y in sec:
-                pts.append((x, y, sgn * z)); uvs.append(bottom_atlas_uv(x, sgn * z))
-            rows.append(i0)
+            yb = G.fairing_floor_y(x); zo = G.fairing_z_out(x); zf = min(F["z_floor"], zo - 0.15); top = lower_skin_y(x, zo) + 0.012; hw = zo - zf
+            sec = [(F["z_in"], max(lower_skin_y(x, 2.1), yb) + 0.02), (F["z_in"], yb), (2.05, yb), (2.08, yb), (min(2.68, zf - .03), yb), (min(2.70, zf - .01), yb)]
+            sec += [(zf + hw * math.sin(a), yb + (top - yb) * (1 - math.cos(a)) ** 0.9) for a in np.linspace(0, math.pi / 2, 9)]
+            n = len(sec)
+            for z, y in sec: pts.append((x, y, sgn * z)); uvs.append((0.5, 0.5))
         for r in range(len(xs) - 1):
-            a, b = rows[r], rows[r + 1]
-            door_zone = -1.55 <= xs[r + 1] and xs[r] <= 1.45
-            for k in range(4):
-                if k == 2 and door_zone:
-                    continue                                    # the door opening in the floor
-                faces.append((a + k, a + k + 1, b + k + 1, b + k))
-        mesh_object(f"Fairing_SideBay_{side}", pts, faces, uvs, MATS["SU57_Airframe"])
+            for k in range(n - 1):
+                zm = (sec[k][0] + sec[k + 1][0]) / 2; xm = (xs[r] + xs[r + 1]) / 2
+                if 1 <= k <= 4 and any(d[1] < xm < d[0] and d[2] < zm < d[3] for d in doors): continue      # door opening
+                faces.append((r * n + k, r * n + k + 1, (r + 1) * n + k + 1, (r + 1) * n + k))
+        ob = mesh_object(f"Fairing_SideBay_{side}", pts, faces, uvs, MATS["SU57_Wings"])
+        bm = bmesh.new(); bm.from_mesh(ob.data); bm.normal_update()
+        c = {f: f.calc_center_median() for f in bm.faces}
+        flip = [f for f in bm.faces if f.normal.dot(c[f] - Vector((c[f].x, d2b((0, 0, sgn * 2.45)).y, 0.3))) < 0]
+        if flip: bmesh.ops.reverse_faces(bm, faces=flip)
+        bm.to_mesh(ob.data); bm.free(); split_sharp(ob.data, 40)
 
 
-def flat_panel(name, x0, x1, z0, z1, y, mat, origin_dcs, nx=12, nz=4):
-    """Flat horizontal door at DCS height y (side-bay doors on the fairing floor), vertices relative to origin."""
-    pts, uvs = [], []
-    for i in range(nx + 1):
-        x = x0 + (x1 - x0) * i / nx
-        for j in range(nz + 1):
-            z = z0 + (z1 - z0) * j / nz
-            pts.append((x, y, z)); uvs.append(bottom_atlas_uv(x, z))
-    faces = [(i * (nz + 1) + j, (i + 1) * (nz + 1) + j, (i + 1) * (nz + 1) + j + 1, i * (nz + 1) + j + 1)
-             for i in range(nx) for j in range(nz)]
-    o = d2b(origin_dcs)
-    me = bpy.data.meshes.new(name)
-    me.from_pydata([d2b(p) - o for p in pts], [], faces); me.update()
-    uv = me.uv_layers.new(name="UVMap")
-    for poly in me.polygons:
-        for li in poly.loop_indices: uv.data[li].uv = uvs[me.loops[li].vertex_index]
-    me.materials.append(mat); me.update()
-    ob = bpy.data.objects.new(name, me); ob.location = o; ob.parent = ROOT; EXPORT.objects.link(ob)
-    ob.EDMProps.TWO_SIDED = True
-    return ob
+def fairing_door(name, x0, x1, z0, z1, mat, origin_dcs, nx=24, nz=4, slant=0.0):
+    """Door flush with the fairing floor, with a small lip of thickness; vertices relative to origin."""
+    th = 0.022; m = DT.M()
+    lim = lambda x, z: math.copysign(min(abs(z), G.fairing_z_out(x) - 0.17), z)       # narrower where the fairing tapers
+    lay = lambda d: [[(x, G.fairing_floor_y(x) - DOOR_GAP + d, lim(x, z)) for z in np.linspace(z0, z0 + (z1 - z0) * (min(1.0, 0.25 + 0.75 * (x0 - x) / slant) if slant else 1.0), nz + 1)] for x in np.linspace(x0, x1, nx + 1)]
+    A, B = lay(0.0), lay(th); m.grid(A, "SU57_Wings"); m.grid(B, "SU57_Wings")
+    for e in (lambda Q: Q[0], lambda Q: Q[-1], lambda Q: [r[0] for r in Q], lambda Q: [r[-1] for r in Q]): m.grid([e(A), e(B)], "SU57_Wings")
+    m.v = [tuple(a - b for a, b in zip(p, origin_dcs)) for p in m.v]
+    ob = detail_object(name, m, origin_dcs)[0]; ob.name = name; return ob
+
+
+def add_gear_covers():
+    """Fixed skin over the corner of the main gear well that the slanted front of the door leaves open."""
+    for name, _, kind, x0, x1, z0, z1, _ in DOORS:
+        if kind != "maingear": continue
+        m = DT.M(); lim = lambda x, z: math.copysign(min(abs(z), G.fairing_z_out(x) - 0.17), z)
+        m.grid([[(x, G.fairing_floor_y(x), lim(x, z)) for z in np.linspace(z1 - math.copysign(.01, z1), z0 + (z1 - z0) * min(1.0, .25 + .75 * (x0 - x) / .7) + math.copysign(.006, z1) * -1, 5)] for x in np.linspace(x0 + .02, x0 - .7, 10)], "SU57_Wings")
+        for ob in detail_object("Cover" + name[4:], m): ob.EDMProps.TWO_SIDED = True
 
 
 def add_doors():
@@ -599,10 +755,9 @@ def add_doors():
         skin_panel(name, x0, x1, z0, z1, WELL_GAP, MATS["SU57_Well"], (0, 0, 0))
     for name, arg, kind, x0, x1, z_hinge, z_free, deg in DOORS:
         xm = (x0 + x1) / 2
-        if kind == "side":
-            y = SIDE_FAIRING["y_bot"] - DOOR_GAP
-            hinge = (xm, y, z_hinge)
-            door = flat_panel(name, x0, x1, z_hinge, z_free, y, MATS["SU57_Airframe"], hinge)
+        if kind in ("side", "maingear"):
+            hinge = (xm, G.fairing_floor_y(xm) - DOOR_GAP, z_hinge)
+            door = fairing_door(name, x0, x1, z_hinge, z_free, MATS["SU57_Wings"], hinge, slant=0.7 if kind == "maingear" else 0.0)
         else:
             hinge = (xm, lower_skin_y(xm, z_hinge) - DOOR_GAP, z_hinge)
             door = skin_panel(name, x0, x1, z_hinge, z_free, DOOR_GAP, MATS["SU57_Airframe"], hinge)
@@ -610,9 +765,11 @@ def add_doors():
         ax = d2b((1, 0, 0)).normalized()
         if kind in ("bay", "side"):
             key_arg(door, arg, ax, lambda a, s=s, d=deg: s * math.radians(d) * max(a, 0), (100, 200))
-        else:
-            key_arg(door, arg, ax, lambda a, s=s, d=deg: s * math.radians(d) * min(max(a, 0) / 0.15, 1.0),
-                    (100, 115, 200))
+        elif kind == "maingear":
+            key_arg(door, arg, ax, lambda a, s=s, d=deg: s * math.radians(d) * min(max(a, 0) / 0.15, 1.0), (100, 115, 200))
+        else:                                                   # open while the leg passes, closed again when it is down
+            key_arg(door, arg, ax, lambda a, s=s, d=deg: s * math.radians(d) * min(max(a, 0) / 0.15, max(1 - a, 0) / 0.15, 1.0),
+                    (100, 115, 185, 200))
 
 
 def add_connectors():
@@ -919,7 +1076,7 @@ def add_damage(objs):
     dg = bpy.context.evaluated_depsgraph_get()
     trees = []
     for ob in objs.values():
-        if "Glass" in ob.name or "Cockpit" in ob.name or "Intake" in ob.name: continue
+        if "Glass" in ob.name or "Cockpit" in ob.name or "Duct" in ob.name or "Nozzle" in ob.name: continue
         inv = ob.matrix_world.inverted()
         trees.append((ob, BVHTree.FromObject(ob, dg), inv, inv.to_3x3(), ob.matrix_world.copy()))
 
@@ -992,6 +1149,8 @@ def export_lods(scene):
                 continue
             if ob.data.users > 1:
                 ob.data = ob.data.copy()
+            bm = bmesh.new(); bm.from_mesh(ob.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)   # undo split_sharp
+            bm.to_mesh(ob.data); bm.free()
             mod = ob.modifiers.new("lod", "DECIMATE"); mod.ratio = ratio; mod.use_collapse_triangulate = True
             with bpy.context.temp_override(object=ob, active_object=ob, selected_objects=[ob]):
                 bpy.ops.object.modifier_apply(modifier=mod.name)
@@ -1034,6 +1193,7 @@ def main():
     for p in parts:
         objs[p["name"]] = ob = part_object(p, verts, uvs)
         animate_surface(ob, p, verts)
+    cut_intakes(objs["Fuselage"])
     add_tvc(objs)
     if MESH_FLAMES:
         add_afterburner(objs)
@@ -1042,7 +1202,16 @@ def main():
     add_doors()
     add_chute()
     add_probe()
+    add_cockpit()
+    add_small_parts()
+    add_gear_covers()
     add_damage(objs)
+    add_wicks(objs)
+    for ob in EXPORT.objects:
+        if ob.type == "MESH" and ob.data.materials and ob.data.materials[0] in (MATS["SU57_Airframe"], MATS["SU57_Wings"], MATS["SU57_Nozzle"]):
+            split_sharp(ob.data, 32 if ob.name.startswith("Boom") else 38, chine=ob.name == "Fuselage")
+    unwrap.unwrap(EXPORT, {"SU57_Airframe": MATS["SU57_Airframe"], "SU57_Wings": MATS["SU57_Wings"]},
+                  os.path.join(paths.SHAPES_SRC, "su57_uv.npz"))
     add_connectors()
     TODO.append("Cockpit display connectors (PNT_HUD_*/PNT_MFI_*) also exist in the cockpit .edm.")
     add_collision()

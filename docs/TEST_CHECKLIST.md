@@ -139,6 +139,29 @@ If a key does nothing, check Options > Controls > Su-57 for a clash with a key y
 | 3-10 | BFM | Get a stabilator shot (or note any hit) | The jet stays controllable; CAUT page / damage behaves sensibly. Report what you see |
 | 3-11 | ME start options | Additional Properties: TVC OFF, HUD declutter | At spawn the TVC switch is off and the HUD is decluttered |
 
+## Round 9: 0.9.0 cockpit and displays (about 20 minutes)
+
+| # | Mission | Do | Pass when |
+|---|---|---|---|
+| 9-1 | Free Flight | Start, look straight ahead | The HUD symbols sit in the HUD glass, the horizon line lies on the real horizon, and the head is not in the canopy. **If not, send a screenshot** |
+| 9-2 | Free Flight | Look at the big display | The two halves meet without a gap. Dials, rings and attitude ball are drawn. **Pink or white squares mean a picture did not load: send dcs.log** |
+| 9-3 | Free Flight | Bank and pitch, also inverted | The ball follows the horizon and stays inside its circle; the needles match the numbers |
+| 9-4 | Ready on the Ramp | Click every page key below the display | The label above the key lights up and the page opens |
+| 9-5 | Ready on the Ramp | Click all switches, left to right | Each moves, and its hint box sits on the switch |
+| 9-6 | Any | Look at the up-front and right-console displays | Text is inside its boxes, nothing overlaps |
+| 9-7 | Any, at night | Panel lights (ПОДСВ), flood light (ЗАЛИВ) | Legends glow amber and are readable; screens are not too bright |
+| 9-8 | Any | Look at the mirrors, press M | They show the view behind and switch off |
+| 9-9 | Any | Compare frames per second with 0.8.0 | No clear drop |
+
+## Round 8: 0.8.0 exterior model and gear (about 15 minutes)
+
+| # | Mission | Do | Pass when |
+|---|---|---|---|
+| 8-1 | Ready on the Ramp | F2 view | The jet stands level on its wheels: not sunk in, not floating, no bouncing |
+| 8-2 | Ready on the Ramp | Taxi, brake, take off | Steers and brakes normally; the nose lifts at about 170 km/h. **Tell me if it tips or will not rotate** |
+| 8-3 | Free Flight | F2 view, pull to high angle of attack; gear down and up | Leading-edge flaps and LEVCONs droop; the wheels fold away with nothing sticking out |
+| 8-4 | Any | Look around the cockpit and at the canopy from outside | Frame lines up inside and outside; the glass is clear enough |
+
 ## Round 7: 0.7.0 axes, systems, cockpit, probe, lessons (one session, about 45 minutes)
 
 **Results of the 0.6.0 flight (2026-12-12, from dcs.log and the track):** DCS starts, the bombs load and release (6-1 passed).

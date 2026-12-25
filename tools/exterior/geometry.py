@@ -30,7 +30,7 @@ def below(tab, hi): return [r for r in tab if r[0] <= hi]
 # Body edge half-width W(x): chine (nose .. 3.96), LEVCON hinge (fixed edge under the LEVCON), glove edge to the
 # wing root, wing root line, then (aft of the wing trailing edge) the nacelle outer edge and the tail sting.
 EDGE = T(NOSE_EDGE, [(2.48, 1.18), (1.60, 2.70), (-0.12, 3.19), (-1.74, 3.19), (-1.87, 3.01), (-5.50, 3.01),
-                     (-5.80, 2.00), (-6.50, 2.02), (-7.30, 2.05), (-7.72, 2.05), (-7.76, 0.70)], below(STING_EDGE, -7.9))
+                     (-5.62, 2.42), (-7.10, 2.40), (-7.42, 2.06), (-7.72, 2.05), (-7.76, 0.84), (-8.05, 0.74), (-8.4, 0.655)], below(STING_EDGE, -8.5))
 CHINE = T(CHINE_Y, [(10.0, -0.176), (-5.75, -0.08), (-7.72, -0.05), (-7.76, -0.04), (-9.6, -0.01), (-10.1, 0.06)])
 FIN_INNER_DU = 0.19                                     # atlas: the fins' inner faces sit this far right of the outer ones
 NACELLE_END = -7.74            # nacelles/humps end here (nozzles behind), the sting continues to -10.1
@@ -38,32 +38,36 @@ NACELLE_END = -7.74            # nacelles/humps end here (nozzles behind), the s
 # ---------------------------------------------------------------- central lens: forebody, canopy rail, spine, bay
 UP_FWD, LO_FWD = T(SIDE_UP_FWD), T(SIDE_LO_FWD)
 SILL, CAN_HW, CAN_TOP = T(CANOPY_SILL), T(CANOPY_HW), T(CANOPY_TOP)
+SILL[:, 1] = np.maximum(SILL[:, 1], np.interp(SILL[:, 0], [5.6, 6.0, 7.1, 7.46], [0.62, 0.575, 0.520, 0.531]))     # photos: straight lower edge
+CAN_HW[:, 1] = np.minimum(CAN_HW[:, 1] * 0.92, np.interp(CAN_HW[:, 0], [6.6, 6.9, 7.15, 7.35, 7.46], [9, 0.43, 0.33, 0.20, 0.05]))      # pointed windscreen
 CANOPY = dict(x0=7.47, x1=4.20)                         # windscreen tip .. aft end of the glazing
 SPINE_TOP = T(below(SIDE_UP_FWD, 4.2), [(-4.0, 0.42), (-6.0, 0.36), (-7.8, 0.30)], STING_UP)
-SPINE_W = T([(5.0, 0.82), (3.6, 0.75), (2.5, 0.70), (1.0, 0.66), (-2.0, 0.64), (-6.0, 0.62), (-7.8, 0.66)],
+SPINE_W = T([(5.0, 0.82), (3.6, 0.76), (2.5, 0.80), (1.0, 0.92), (-1.0, 1.15), (-3.0, 1.15), (-4.5, 0.80), (-6.0, 0.62), (-7.8, 0.66)],
             below(STING_EDGE, -7.9))
 BAY_BOT = T(above(SIDE_LO_FWD, 1.55), [(0.0, -0.64), (-2.0, -0.66), (-4.0, -0.63), (-6.0, -0.56), (-7.7, -0.45)], STING_LO)
 BAY_W = T([(3.96, 0.987), (2.5, 1.00), (1.5, 0.86), (0.0, 0.84), (-7.8, 0.80)], below(STING_EDGE, -7.9))
 
 # ---------------------------------------------------------------- engine humps (top) and nacelles (bottom)
-HUMP_TOP = T([(2.30, 0.06), (1.0, 0.22)], SIDE_UP_AFT)
+HUMP_TOP = T([(2.30, -0.085), (1.6, -0.03), (1.0, 0.08), (0.3, 0.20)], SIDE_UP_AFT)
+HUMP_TOP[:, 1] -= np.interp(HUMP_TOP[:, 0], [-4.2, -2.6, -.6, 1.2], [0, .045, .05, 0])      # flat back, bulges grow aft
 HUMP_ZC = T([(2.3, 1.43), (-4.0, 1.42), (NACELLE_END, 1.44)])
-HUMP_W = T([(2.3, 0.50), (-4.0, 0.55), (-6.0, 0.62), (NACELLE_END, 0.62)])
+HUMP_W = T([(2.3, 0.55), (0.0, 0.86), (-2.8, 0.92), (-4.3, 0.70), (-4.62, 0.62), (-6.0, 0.62), (NACELLE_END, 0.62)])
 NAC_BOT = T(SIDE_LO_AFT)                               # outer side-wall lip line, raked forward
 NAC_ZC = T([(2.2, 1.37), (-4.0, 1.40), (NACELLE_END, 1.44)])
 NAC_W = T([(2.2, 0.72), (-4.0, 0.68), (-6.0, 0.63), (NACELLE_END, 0.62)])
 # Upper mid-body between spine and humps (front view: ~0.43 at z 1.07, 0.33 at z 1.93): broad flat cap.
-MID_TOP = T([(3.2, 0.02), (2.0, 0.26), (0.0, 0.36), (-2.0, 0.40), (-4.5, 0.40), (-6.3, 0.30), (-7.1, 0.10), (-7.3, 0.0)])
+MID_TOP = T([(3.2, -0.09), (2.4, -0.02), (1.8, 0.06), (1.2, 0.16), (0.4, 0.28), (-0.6, 0.37), (-2.0, 0.44), (-3.4, 0.49), (-4.3, 0.46), (-4.9, 0.40), (-6.3, 0.30), (-7.1, 0.10), (-7.3, 0.0)])
 MID_W = T([(3.2, 1.2), (2.0, 2.0), (0.0, 2.15), (-5.5, 2.05), (-7.3, 1.9)])
 # Nacelle lower cross-section from the front view at the deepest station: depth fraction over u = 0 (inner wall)
 # .. 1 (outer wall); the outer-lower corner is a large stealth chamfer.
 NAC_TEMPLATE = np.array([(0.0, 0.0), (0.001, 0.55), (0.048, 0.85), (0.097, 0.96), (0.166, 1.0), (0.60, 1.0),
                          (0.683, 0.98), (0.807, 0.87), (0.999, 0.34), (1.0, 0.0)])
 # Raked intake: lip plane through (1.43, -0.29) and (0.55, -0.91) in side view; opening z 0.70 .. 2.00.
-INTAKE_LIP = dict(x_top=1.43, y_top=-0.29, dxdy=0.88 / 0.62, z0=0.78, z1=1.92)
+# Lip plane triangulated from both mouths in the belly photo: raked with height and swept back outboard.
+INTAKE_LIP = dict(x_top=2.13, y_top=-0.17, z_top=0.99, dxdy=1.88, dxdz=-0.585, z0=0.78, z1=1.92)
 INTAKE = np.array(INTAKE_OPENING, float)              # (z, y) outline of the right intake opening (front view)
-def intake_lip_x(y): return INTAKE_LIP["x_top"] + (y - INTAKE_LIP["y_top"]) * INTAKE_LIP["dxdy"]
-def intake_lip_y(x): return INTAKE_LIP["y_top"] + (x - INTAKE_LIP["x_top"]) / INTAKE_LIP["dxdy"]
+def intake_lip_x(y, z): return INTAKE_LIP["x_top"] + (y - INTAKE_LIP["y_top"]) * INTAKE_LIP["dxdy"] + (z - INTAKE_LIP["z_top"]) * INTAKE_LIP["dxdz"]
+def intake_lip_y(x, z): return INTAKE_LIP["y_top"] + (x - INTAKE_LIP["x_top"] - (z - INTAKE_LIP["z_top"]) * INTAKE_LIP["dxdz"]) / INTAKE_LIP["dxdy"]
 
 # ---------------------------------------------------------------- lifting surfaces (planform from the top view)
 class Panel:
@@ -107,35 +111,43 @@ def wing_xi_hinge(eta):
     x_le, z = WING.edge("le", eta); x_te = WING.edge("te", eta)[0]
     if not FLAP_HINGE[0, 0] <= z <= FLAP_HINGE[-1, 0]: return 1.0
     xh = np.interp(z, FLAP_HINGE[:, 0], FLAP_HINGE[:, 1]); return float(np.clip((x_le - xh) / (x_le - x_te), 0, 1))
+def wing_xi_lef(eta):
+    """Chord fraction of the leading-edge flap hinge (0 outside the flap)."""
+    x_le, z = WING.edge("le", eta); x_te = WING.edge("te", eta)[0]
+    return float(np.clip((x_le - np.interp(z, LEF_HINGE[:, 0], LEF_HINGE[:, 1])) / (x_le - x_te), 0, 1))
 def wing_eta(z): return (z - 2.90) / (7.15 - 2.90)
 
-LEVCON = Panel(le=[(3.96, 0.99), (2.19, 2.54)], te=[(2.48, 1.18), (1.60, 2.70)], t=0.03, y=-0.03)
-STAB = Panel(le=[(-5.12, 2.55), (-8.05, 5.12)], te=[(-9.31, 2.55), (-8.89, 4.88)], t=0.04, y=-0.05)
+LEVCON = Panel(le=[(3.96, 0.99), (2.19, 2.54)], te=[(2.41, 1.13), (1.54, 2.67)], t=0.03, y=-0.075)
+STAB = Panel(le=[(-5.07, 2.55), (-8.00, 5.12)], te=[(-9.31, 2.55), (-8.89, 4.88)], t=0.04, y=-0.05)
 STAB_PIVOT_XI = 0.42
 # Fins: canted 23.4 deg outboard (front view), root on the boom top; side-view LE/TE corners.
 FIN = dict(root_x_le=-4.75, root_x_te=-7.80, tip_x_le=-6.57, tip_x_te=-7.22, height=2.02, root_z=2.52, y=0.42,
            cant=23.4, t=0.04)
 
 # ---------------------------------------------------------------- tail booms (fin/stab carriers outboard of the nacelles)
-BOOM_INNER = T(BOOM_IN, [(-3.92, 2.48), (-9.31, 2.53)])
-BOOM_OUTER = T(BOOM_OUT, [(-3.92, 2.48), (-4.59, 2.70), (-5.35, 2.83), (-7.0, 2.80), (-8.5, 2.70), (-9.31, 2.53)])
-BOOM_TOP = T([(-3.92, 0.17), (-4.75, 0.44), (-7.11, 0.42), (-7.80, 0.33), (-8.09, 0.28), (-9.31, -0.04)])
-BOOM_BOT = T([(-3.92, 0.17), (-4.60, 0.00), (-5.60, -0.08), (-7.30, -0.12), (-8.5, -0.10), (-9.31, -0.04)])
-BOOM_X = (-3.92, -9.31)
+BOOM_INNER = T([(-3.84, 2.47), (-4.3, 2.40), (-5.0, 2.34), (-7.0, 2.34), (-8.2, 2.42), (-9.31, 2.53)])
+BOOM_OUTER = T([(-3.84, 2.51), (-4.3, 2.62), (-5.0, 2.72), (-6.0, 2.80), (-7.2, 2.80), (-8.4, 2.68), (-9.31, 2.54)])
+BOOM_TOP = T([(-3.84, 0.17), (-4.25, 0.29), (-4.75, 0.44), (-7.11, 0.42), (-7.80, 0.33), (-8.09, 0.28), (-9.31, -0.04)])
+BOOM_BOT = T([(-3.84, 0.10), (-4.60, 0.00), (-5.60, -0.08), (-7.30, -0.12), (-8.5, -0.10), (-9.31, -0.04)])
+BOOM_X = (-3.84, -9.31)
 
 # ---------------------------------------------------------------- nozzles, canopy, cockpit, IRST
-NOZZLE = dict(x=-7.70, x_exit=-8.73, r_in=0.60, r_out=0.36, y=0.0, z=1.44)
-FRAME_X = dict(windscreen=(5.95, 6.12), canopy_aft=(4.95, 5.07))       # canopy frame arches (top view)
+NOZZLE = dict(x=-7.70, x_exit=-8.73, r_in=0.60, r_out=0.44, y=0.0, z=1.44)
+BARREL_X = -4.62               # the bare-metal engine section starts here (belly and top photos)
+FRAME_X = dict(windscreen=(5.985, 6.072), canopy_aft=(4.995, 5.035))       # canopy frame arches (top view)
 IRST = dict(c=(7.62, 0.52, 0.16), r=0.12)
 # Cockpit placement (must match cockpit_local_point in mainpanel_init.lua and Views.lua).
 COCKPIT_ORIGIN = (5.35, 0.88, 0.00)
 # Opening cut into the hull under the canopy so the cockpit tub is visible from inside.
-COCKPIT_OPEN = dict(x0=6.30, x1=4.55, hw=0.46, y=0.36)
+COCKPIT_OPEN = dict(x0=6.85, x1=4.55, hw=0.46, y=0.36)
 
 def canopy_half_width(x):
     if not CANOPY["x1"] <= x <= CANOPY["x0"]: return 0.0
     return float(f(CAN_HW, x))
 def canopy_sill(x): return float(f(SILL, x))
+def canopy_lean(x, yn):
+    """Forward lean (m) of the canopy stations with height (yn 0 = sill, 1 = crown): the windscreen bow is raked."""
+    w = np.clip(1 - abs(x - 6.03) / 0.95, 0, 1); return 0.17 * w * w * (3 - 2 * w) * yn
 def canopy_top(x): return float(f(CAN_TOP, x))
 
 # ---------------------------------------------------------------- section helpers
@@ -172,7 +184,7 @@ def section_surfaces(x, zz):
     """Upper and lower surface heights over z samples zz (0..W) at station x."""
     W, yc, e = fuselage_halfwidth(x), chine_y(x), edge_half_thickness(x)
     d = W - zz
-    up = yc + e + 0.10 * d                                   # deck / glove wedge
+    up = deck = yc + e + 0.10 * d                            # deck / glove wedge
     lo = yc - e - 0.12 * d
     # central lens: forebody (chined), canopy rail, spine; bottom: forebody belly / weapon-bay floor
     wt = float(lerp(x, 3.6, 5.0, float(f(SPINE_W, x)), W))   # forebody lens narrows into the spine behind the canopy
@@ -195,19 +207,26 @@ def section_surfaces(x, zz):
     lo = smin(lo, np.nan_to_num(c_lo, nan=NONE))
     if -7.3 <= x <= 3.2:
         mid = cap(zz, 0.0, float(f(MID_W, x)), yc, float(f(MID_TOP, x)) - yc, 3.0, 2.0)
-        up = smax(up, np.nan_to_num(mid, nan=-NONE), 0.06)
+        up = smax(up, np.nan_to_num(mid, nan=-NONE), float(lerp(x, -4.2, -5.2, 0.13, 0.06)) if x < 1.6 else float(lerp(x, 1.6, 3.2, 0.13, 0.01)))
     # engine humps and nacelles
+    rim = np.clip(d / 0.85, 0, 1) ** 2 * (3 - 2 * np.clip(d / 0.85, 0, 1)) if x > -0.1 else 1.0     # fade to the thin edge (LEVCON hinge, glove)
+    if x < 4.4: k = lerp(x, 2.6, 4.4, 0, 1); up = deck + (up - deck) * (rim + (1 - rim) * k * k * (3 - 2 * k))
     if NACELLE_END <= x <= 2.30:
-        h = cap(zz, f(HUMP_ZC, x), f(HUMP_W, x), yc, float(f(HUMP_TOP, x)) - yc, 2.4, 2.4)
-        up = smax(up, np.nan_to_num(h, nan=-NONE))
+        q = lerp(x, -3.0, -5.0, 2.4, 2.05)
+        h = cap(zz, f(HUMP_ZC, x), f(HUMP_W, x), yc, float(f(HUMP_TOP, x)) - yc, q, q)
+        up = smax(up, deck + (np.nan_to_num(h, nan=-NONE) - deck) * np.maximum(rim, 1e-3),
+                  float(lerp(x, -3.8, -4.7, 0.12, 0.035)) * np.clip((np.nan_to_num(h, nan=yc) - yc) / 0.06, 0.02, 1))      # no step where the hump runs out
     if NACELLE_END <= x <= 2.17:
         outer = float(f(NAC_BOT, x))
-        lip = intake_lip_y(x) if x <= INTAKE_LIP["x_top"] else yc
+        lip = np.minimum(intake_lip_y(x, np.clip(zz, INTAKE_LIP["z0"], INTAKE_LIP["z1"])), yc)
         zc, wn = float(f(NAC_ZC, x)), float(f(NAC_W, x))
-        w = np.clip((INTAKE_LIP["z1"] - zz) / 0.05, 0, 1)      # recessed inboard of the protruding outer wall
-        depth = outer + w * (max(outer, lip) - outer) - yc
+        w = 1.0                                                # everything ahead of the lip plane is cut back to it
+        depth = outer + w * (np.maximum(outer, lip) - outer) - yc
         u = (zz - (zc - wn)) / (2 * wn)
-        n = np.where((u > 0) & (u < 1), yc + depth * np.interp(u, NAC_TEMPLATE[:, 0], NAC_TEMPLATE[:, 1]), np.nan)
+        boxy = np.interp(u, NAC_TEMPLATE[:, 0], NAC_TEMPLATE[:, 1])
+        k = float(lerp(x, -2.2, -5.2, 0.0, 1.0)); k = k * k * (3 - 2 * k)       # boxy intake trunk -> round engine
+        round_ = np.sqrt(np.clip(1 - np.abs(2 * u - 1) ** 2.1, 0, None))
+        n = np.where((u > 0) & (u < 1), yc + depth * (boxy + k * (round_ - boxy)), np.nan)
         lo = smin(lo, np.nan_to_num(n, nan=NONE), 0.02)
     lo = np.minimum(lo, up - 0.004)
     return up, lo
@@ -236,3 +255,18 @@ def fuselage_section(x, n_up=64, n_lo=64, dense=700):
 def section_center_y(x):
     """Mid height of the body at the centre line (used to tell upper from lower surfaces for UVs)."""
     return chine_y(x)
+
+# ---------------------------------------------------------------- shared by build_exterior.py and make_textures.py
+CANOPY_GLASS_AFT = 5.02        # the glazing ends here; behind it the canopy is painted metal
+# Under-wing-root fairing beside the nacelle: side weapon bay forward, main gear bay aft. Flat floor so the doors
+# close flush. (x, depth fraction) of the floor between the wing skin and y_bot.
+FAIRING = dict(z_in=2.02, z_floor=2.72, z_out=2.96, y_bot=-0.52,
+               prof=np.array([(-4.75, 0.0), (-4.3, 0.16), (-3.9, 0.44), (-3.4, 0.74), (-2.6, 0.95), (-1.7, 1.0), (-0.3, 1.0),
+                              (0.4, 0.88), (0.9, 0.60), (1.3, 0.28), (1.55, 0.10), (1.72, 0.0)]))
+_FX = np.linspace(-4.75, 1.72, 131)
+_FP = np.convolve(np.pad(np.interp(_FX, *FAIRING["prof"].T), 6, mode="edge"), np.ones(13) / 13, "valid")      # smoothed
+def fairing_z_out(x): return float(min(FAIRING["z_out"], fuselage_halfwidth(x) - 0.03 if x > -0.5 else 9.0))
+def fairing_floor_y(x):
+    wing = float(section_surfaces(x, np.array([2.4]))[1][0]) if fuselage_halfwidth(x) > 2.4 else -0.1
+    return wing + (FAIRING["y_bot"] - wing) * float(np.interp(x, _FX, _FP))
+DUCT = dict(x_end=-1.9, c=(1.42, -0.18), r=0.46)      # intake duct: ends in the (dark) compressor face, circle (z, y), radius

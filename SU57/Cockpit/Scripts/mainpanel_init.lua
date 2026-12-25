@@ -79,7 +79,7 @@ need_to_be_closed = true
 -- Rear-view mirrors (roadmap CP-8): DCS renders one rear view and shows it on the model's mirror-shader surfaces
 -- (build_cockpit.py mirror_material). Mirror position in the cockpit frame; angles and clipping in our own layout.
 mirrors_data = {
-	center_point    = { 0.59, 0.32, 0.00 },       -- the middle mirror on the canopy bow
+	center_point    = { 0.65, 0.30, 0.00 },       -- the middle mirror on the canopy bow
 	width           = 1.2,
 	aspect          = 2.5,
 	rotation        = math.rad(-8),

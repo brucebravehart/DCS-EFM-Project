@@ -76,7 +76,7 @@ SU57.sln                 Visual Studio solution (SU57_EFM project)
 |---|---|
 | `common/` | `paths.py` (all repository paths), `blender_edm.py` (Blender + EDM exporter helpers used by both builders) |
 | `exterior/` | `trace_3view.py` (three-view drawing -> `su57_outlines.py`), `geometry.py` (airframe shape), `make_mesh.py` (-> `su57_base.obj`), `make_textures.py` (-> livery DDS), `build_exterior.py` (Blender: scene, animation, collision, lights -> `Su-57.edm`), `render_preview.py`, `preview_uv.py` (checks) |
-| `cockpit/` | `layout.py` (where every panel, switch, gauge and lamp sits), `make_textures.py` (panel artwork from the layout), `shapes.py` (mesh and animation primitives), `build_cockpit.py` (Blender -> `Cockpit_Su-57.edm`) |
+| `cockpit/` | `layout.py` (where every panel, switch, gauge and lamp sits), `parts.py` / `meshlib.py` (geometry), `make_textures.py` (panel artwork from the layout), `bake.py` (materials), `build_cockpit.py` (Blender -> `Cockpit_Su-57.edm`), `make_display_art.py` (display pictures), `render_pages.py` / `render_photo.py` (previews) |
 | `menu_art/` | `render_menu_art.py` (Blender renders of the model), `make_menu_art.py` (module tile, menu background, loading screen) |
 | `missions/` | `make_quickstart.py` (writes the Instant Action `.miz` files from scratch) |
 | `kneeboard/` | `make_kneeboard.py` (kneeboard pages from the mod's own data) |
@@ -140,7 +140,7 @@ All scripts find the repository through `tools/common/paths.py`, so they can be 
 
 Everything in `SU57/` that is marked *generated* above is produced by these steps. Commands are run from the
 repository root; `blender` stands for your `blender.exe` and `python` for `.venv\Scripts\python`.
-Only run the steps whose inputs you changed. Each step lists what it writes.
+Only run the steps whose inputs you changed. After a mesh change run step 4 before step 3: the textures need its UV map. Each step lists what it writes.
 
 | # | Command | Writes |
 |---|---|---|
@@ -148,7 +148,7 @@ Only run the steps whose inputs you changed. Each step lists what it writes.
 | 2 | `python tools/exterior/make_mesh.py` | `SU57/Shapes/Source/su57_base.obj/.mtl` |
 | 3 | `python tools/exterior/make_textures.py` (optional size, default 4096) | `SU57/Liveries/Su-57/default/*.dds` + previews |
 | 4 | `blender --background --python tools/exterior/build_exterior.py -- SU57/Shapes/Su-57.edm` | `Su-57.edm`, `Shapes/Source/su57_edm_setup.blend`, `SU57/Textures/*.png` |
-| 5 | `python tools/cockpit/make_textures.py` | `SU57/Cockpit/Textures/*.png` |
+| 5 | `python tools/cockpit/make_textures.py`, then `make_display_art.py` | sources for step 6; `su57_mfi_*.dds`, `MFI/sprites.lua` |
 | 6 | `blender --background --python tools/cockpit/build_cockpit.py -- SU57/Cockpit/Shape/Cockpit_Su-57.edm` | `Cockpit_Su-57.edm`, `Cockpit/Shape/Source/cockpit_su57.blend` |
 | 7 | `blender --background SU57/Shapes/Source/su57_edm_setup.blend --python tools/menu_art/render_menu_art.py` | `SU57/Shapes/Source/menu_*.png` |
 | 8 | `python tools/menu_art/make_menu_art.py` | `SU57/Skins/1/**`, `SU57/ImagesGUI/Su-57.png` |
@@ -189,7 +189,7 @@ and `Views.lua` in sync.
 
 **Animation (draw arguments).** One Blender action per moving object, named `<arg>_<anything>`. The EDM exporter
 reads the argument from the leading number. Key frames 0 / 100 / 200 are argument −1 / 0 / +1, and keys must be
-linear. Rotations larger than about 180° are keyed in steps (see `cockpit/shapes.key`).
+linear. Rotations larger than about 180° are keyed in steps (see `animate` in `cockpit/build_cockpit.py`).
 
 **Exterior draw arguments** (set by `SU57_EFM/src/EFM.cpp` and the Lua lights device; modelled in `build_exterior.py`):
 
@@ -198,7 +198,7 @@ linear. Rotations larger than about 180° are keyed in steps (see `cockpit/shape
 | 0, 3, 5 | gear nose / right / left (1 = down), with doors | 26, 27 | main / side weapon bay doors (1 = open) |
 | 2 | nose-wheel steering | 28, 29 | afterburner *(no flame model yet)* |
 | 11, 12 | flaperons L / R | 38 | canopy (1 = open) |
-| 13, 14 | LEVCON L / R | 89, 90 | nozzle area |
+| 13, 14 | LEVCON and leading-edge flap L / R | 89, 90 | nozzle area |
 | 15, 16 | stabilators L / R | 91, 92 | TVC pitch L / R |
 | 17, 18 | fins L / R | 93, 94 | TVC yaw L / R |
 | 21 | speedbrake | 190-195 | nav L/R, tail, strobes, formation lights |
@@ -208,7 +208,7 @@ linear. Rotations larger than about 180° are keyed in steps (see `cockpit/shape
 entry in `clickabledata.lua`. Gauge needles use args 200, 202, 204 and 212, annunciators 217-230 and 234, stick
 231/232, throttle 233, and the gear lever 120. `tools/cockpit/layout.py` is the single source for switch
 positions and args, and the panel texture painter uses it as well. Displays are drawn on the connectors
-`PNT_HUD_*`, `PNT_MFI_L_*` and `PNT_MFI_R_*` (`device_init.lua`).
+`PNT_HUD_*`, `PNT_MFI_L_*`, `PNT_MFI_R_*`, `PNT_UFCP_*` and `PNT_RCD_*` (`device_init.lua`).
 
 **EDM exporter rules** (they caused real bugs; see the docstring of `tools/common/blender_edm.py`):
 
@@ -265,7 +265,7 @@ Larger items, roughly in order of impact. Details and background are in `docs/DE
 - [ ] Exterior: simple damage marks exist (`DAMAGE` in `build_exterior.py`). The model is procedural; an artist-made model
       would be a big step up.
 - [x] Cockpit: panel backlighting. The painted legends glow on cockpit arg 300 (panel-lighting knob 129 x DC
-      power, `Systems/lights.lua`); glow maps `*_glow.png` from `tools/cockpit/make_textures.py`. *Confirmed in DCS.*
+      power, `Systems/lights.lua`); glow maps `*_glow.dds` from `tools/cockpit/make_textures.py`. *Confirmed in DCS.*
 - [x] Cockpit: normal maps, a flood light, mirrors. *Not yet checked in DCS.*
 - [x] Liveries: default VKS splinter, digital grey, dark grey low-visibility, arctic (`make_textures.py`; extra
       liveries carry only a base-colour texture and share the default's other maps). *Confirmed in DCS.*

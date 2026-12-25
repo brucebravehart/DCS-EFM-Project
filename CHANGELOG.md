@@ -7,6 +7,26 @@ Version policy (roadmap PK-2): `SU57/entry.lua` `version` is the mod version.
 Release zips come from `tools/release/make_release.py` (`dist/SU57-<version>.zip`).
 "Built-untested" means the code is in and the offline checks pass, but it has not been flown in DCS yet.
 
+## 0.9.0 (2026-12-25, built-untested)
+
+- Cockpit model rebuilt against two photos of the real cockpit: panels, consoles, glareshield, HUD frame, up-front unit,
+  stick, throttle, K-36 seat with ejection handles, canopy bow. Painted Russian legends, wear, normal maps, baked shading.
+- Displays redrawn after a night photo: ring plot, attitude ball, round dials with red arcs, engine and aircraft block.
+  White, green, yellow, cyan and red instead of one green. Free additions follow the style of the Su-35S.
+- New: the portrait display on the right console works (systems check page).
+- The left display starts on the tactical page (was: engines).
+- **Changed:** switches and display keys have new places. The pilot's head and the HUD are 9 cm higher.
+- Known differences from the photos: see `docs/DESIGN_REPORT.md`, section 9.
+
+## 0.8.0 (2026-12-24, built-untested)
+
+- Exterior model and paint reworked against photos: canopy, intakes, tail, engines, gear, "054" digital camouflage.
+- New moving leading-edge flaps. They use the LEVCON arguments 13 / 14, so they droop together.
+- **Changed:** landing gear moved to the positions measured on photos (wheelbase 5.99 m, track 5.14 m). The simulation
+  gives a nose-wheel lift at 171-173 km/h (was 166-167) and lift-off at 214-225 km/h (was 189-198).
+- Known differences from the photos: main gear doors are shorter, the legs do not extend in flight, gear and engine
+  detail is simpler, and the canopy glass looks darker in the offline renders.
+
 ## 0.7.0 (2026-12-12, built-untested)
 
 Controls

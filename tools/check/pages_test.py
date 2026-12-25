@@ -36,9 +36,9 @@ def load(page, side=None):
 def main():
     if not (COMMON / "elements_defs.lua").exists():
         sys.exit(f"pages test: DCS not found at {COMMON} (set DCS_INSTALL)")
-    defined = set(re.findall(r'(?:materials|fonts)\["(\w+)"\]', (SCRIPTS / "materials.lua").read_text(encoding="utf-8")))
+    defined = set(re.findall(r'(?:materials|fonts|textures)\["(\w+)"\]', (SCRIPTS / "materials.lua").read_text(encoding="utf-8")))
     pages = [("HUD/HUD_page.lua", None), ("MFI/MFI_pages.lua", "L"), ("MFI/MFI_pages.lua", "R"), ("HMD/HMD_page.lua", None),
-             ("UFCP/UFCP_page.lua", None)]
+             ("UFCP/UFCP_page.lua", None), ("RCD/RCD_page.lua", None)]
     pages += [(p.relative_to(SCRIPTS).as_posix(), None) for p in sorted((SCRIPTS / "KNEEBOARD" / "pages").glob("*.lua"))]
     errs = 0
     for page, side in pages:

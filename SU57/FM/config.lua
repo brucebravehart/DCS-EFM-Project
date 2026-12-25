@@ -3,8 +3,9 @@
 -- elements = the WHEEL_F / WHEEL_L / WHEEL_R damage cells (83 / 84 / 85, also in SU57.lua's Damage table and the
 -- collision shells of Su-57.edm), leg inertia, friction and damping scaled from the A-4E-C to the Su-57's weight.
 --
--- Loads: CG at x = 0 between the nose wheel (x 5.60) and the mains (x -1.20), so 18% on the nose and 41% on each
--- main; at 35 t (M_max) 60 kN nose, 141 kN per main. amortizer_static_force is a preload that must exceed that
+-- Wheel positions measured off photos (0.8.0; before, the wheelbase was too long and the track too narrow).
+-- Loads: CG at x = 0 between the nose wheel (x 3.41) and the mains (x -2.58), so 43% on the nose and 28% on each
+-- main; at 35 t (M_max) 148 kN nose, 98 kN per main. amortizer_static_force is a preload that must exceed that
 -- load (A-4E-C mains: 1.3 x the load at max weight; ED EFM template: 202 kN per main on a Su-27).
 --
 -- pos is the TOP of the shock absorber, not the wheel: DCS hangs the amortizer (amortizer_max_length) and the wheel
@@ -15,13 +16,13 @@
 
 -- Nose gear
 local NOSE_STROKE        = 0.45
-local NOSE_STATIC_FORCE  = 85000.0     -- 1.4 x nose load at 35 t
-local NOSE_SPRING, NOSE_SPRING_RATE = 990000.0, 1
-local NOSE_DAMPER        = 60000.0     -- extension; compression 0.75 x (A-4E-C ratio)
+local NOSE_STATIC_FORCE  = 205000.0    -- 1.4 x nose load at 35 t
+local NOSE_SPRING, NOSE_SPRING_RATE = 2400000.0, 1
+local NOSE_DAMPER        = 120000.0    -- extension; compression 0.75 x (A-4E-C ratio)
 
 -- Main gear
 local MAIN_STROKE        = 0.40
-local MAIN_STATIC_FORCE  = 200000.0    -- 1.4 x main load at 35 t
+local MAIN_STATIC_FORCE  = 200000.0    -- 2 x main load at 35 t (hard landings)
 local MAIN_SPRING, MAIN_SPRING_RATE = 50000.0, 3
 local MAIN_DAMPER        = 150000.0    -- extension; compression 0.75 x (A-4E-C: 70 kN for an 11 t jet)
 local MAIN_BRAKE_MOMENT  = 32000.0     -- N m at full brake (scaled by ED_FM_SUSPENSION_n_RELATIVE_BRAKE_MOMENT)
@@ -34,7 +35,7 @@ local NOSE_FRICTION = { static = 0.65, side = 0.55, roll = 0.05, glide = 0.60 }
 local function main_gear(side, args)   -- side -1 left, +1 right
 	return {
 		mass = 250,
-		pos  = { -1.20, -1.65 + MAIN_STROKE, 1.65 * side },
+		pos  = { -2.58, -1.60 + MAIN_STROKE, 2.57 * side },
 		damage_element    = args.cell,
 		moment_of_inertia = { 100.0, 10.0, 100.0 },   -- leg
 		self_attitude     = false,
@@ -54,7 +55,7 @@ local function main_gear(side, args)   -- side -1 left, +1 right
 		amortizer_back_damper_force_factor   = MAIN_DAMPER,
 
 		anti_skid_installed = true,
-		wheel_radius                 = 0.45,
+		wheel_radius                 = 0.50,
 		wheel_static_friction_factor = MAIN_FRICTION.static,
 		wheel_side_friction_factor   = MAIN_FRICTION.side,
 		wheel_roll_friction_factor   = MAIN_FRICTION.roll,
@@ -82,7 +83,7 @@ FM = {
 	suspension = {
 		{ -- Nose gear: castors, steered by the EFM (ED_FM_SUSPENSION_0_WHEEL_YAW)
 			mass = 120,
-			pos  = { 5.60, -1.75 + NOSE_STROKE, 0.00 },
+			pos  = { 3.41, -1.75 + NOSE_STROKE, 0.00 },
 			damage_element    = 83,                          -- WHEEL_F
 			moment_of_inertia = { 10.0, 0.5, 10.0 },         -- leg
 			self_attitude     = true,

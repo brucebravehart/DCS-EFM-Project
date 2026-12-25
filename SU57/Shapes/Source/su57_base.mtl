@@ -8,6 +8,8 @@ Kd 1 1 1
 map_Kd ../../Liveries/Su-57/default/su57_nozzle_diff.dds
 norm ../../Liveries/Su-57/default/su57_nozzle_nrm.dds
 
+newmtl SU57_Sensor
+Kd 0.2 0.2 0.2
 newmtl SU57_Glass
 Kd 0.35 0.30 0.20
 d 0.35

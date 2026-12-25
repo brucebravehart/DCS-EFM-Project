@@ -53,6 +53,9 @@ if ENABLE_DISPLAYS then
 	-- Up-front control panel display under the HUD: radio channel / frequency, fuel
 	indicators[#indicators + 1] = { "ccIndicator", LockOn_Options.script_path .. "UFCP/UFCP_init.lua", nil,
 		{ { "PNT_UFCP_CENTER", "PNT_UFCP_DOWN", "PNT_UFCP_RIGHT" } } }
+	-- Portrait display on the right console: systems check page
+	indicators[#indicators + 1] = { "ccIndicator", LockOn_Options.script_path .. "RCD/RCD_init.lua", nil,
+		{ { "PNT_RCD_CENTER", "PNT_RCD_DOWN", "PNT_RCD_RIGHT" } } }
 end
 -- Helmet-mounted display (HMD/HMD_init.lua): an indicator of type HELMET, drawn in front of the eyes, no connectors
 -- (as the Su-35S community mod's HMD). Its symbology hides while the pilot looks through the HUD (Systems/hmd.lua).
