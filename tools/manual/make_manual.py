@@ -25,11 +25,22 @@ def bindings():
     return out
 
 
+def sticks():
+    """Markdown tables of the ready-made stick and throttle layouts (Input/Su-57/stick_layouts.lua)."""
+    lay = LuaRuntime().execute(open(os.path.join(paths.MOD, "Input", "Su-57", "stick_layouts.lua"), encoding="utf-8").read()); out = []
+    num = lambda k: (not k.startswith("JOY_BTN"), "POV" in k, int("".join(c for c in k if c.isdigit()) or 0), k)
+    show = lambda k: k.replace("JOY_BTN_POV1_", "Hat ").replace("JOY_BTN", "Button ").replace("JOY_", "Axis ")
+    for dev in sorted(lay.keys()):
+        rows = {k: v for part in (lay[dev]["keys"], lay[dev]["axes"]) for k, v in part.items() if v}
+        out += [f"### {dev}", "", "| Control | Action |", "|---|---|"] + [f"| {show(k)} | {rows[k]} |" for k in sorted(rows, key=num)] + [""]
+    return "\n".join(out).rstrip()
+
+
 def text():
     tab = []
     for cat, rows in bindings().items():
         tab += [f"### {cat}", "", "| Key | Action |", "|---|---|"] + [f"| `{k}` | {n} |" for k, n in rows] + [""]
-    return open(os.path.join(HERE, "manual.md"), encoding="utf-8").read().replace("<!-- KEYS -->", "\n".join(tab).rstrip())
+    return open(os.path.join(HERE, "manual.md"), encoding="utf-8").read().replace("<!-- KEYS -->", "\n".join(tab).rstrip()).replace("<!-- STICKS -->", sticks())
 
 
 if __name__ == "__main__":

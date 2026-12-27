@@ -8,7 +8,7 @@ declare_plugin(self_ID, {
 	dirName       = current_mod_path,
 	displayName   = _("Su-57"),
 	developerName = _("Robert"),
-	version       = "0.10.0",
+	version       = "0.15.0",
 	state         = "installed",
 	info          = _("Su-57 (T-50) with a custom external flight model: Goman-Khrabrov stall model, NDI fly-by-wire, 3D TVC, internal bays."),
 	binaries      = { 'SU57_EFM.dll' },
@@ -39,6 +39,7 @@ dofile(current_mod_path .. '/features.lua')
 if SU57_FEATURES.custom_missiles then dofile(current_mod_path .. '/Weapons/SU57_Weapons.lua') end
 dofile(current_mod_path .. '/Views.lua')
 dofile(current_mod_path .. '/SU57.lua')
+if SU57_FEATURES.s70_wingman then dofile(current_mod_path .. '/S70.lua') end   -- AI only
 
 -- External flight model
 local cfg_path = current_mod_path .. "/FM/config.lua"

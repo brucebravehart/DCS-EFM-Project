@@ -131,4 +131,6 @@ function update()
 	end
 end
 
+switch_keys(dev, { [device_commands.RWRPowerToggle] = { { device_commands.RWRPower, 142, 1 } }, [device_commands.RWRVolumeCycle] = { { device_commands.RWRVolume, 143 }, steps = { 0, 0.5, 1 } } })
+
 need_to_be_closed = false

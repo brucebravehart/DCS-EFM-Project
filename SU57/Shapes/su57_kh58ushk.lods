@@ -1,0 +1,6 @@
+model = {
+	lods = {
+		{ "su57_kh58ushk.edm", 120.0 };
+		{ "su57_kh58ushk_lod1.edm", 20000.0 };
+	};
+}

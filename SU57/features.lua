@@ -4,11 +4,13 @@
 SU57_FEATURES = {
 	custom_missiles = true,    -- R-77M, R-74M2, R-37M, Kh-58UShK and the own FAB-500 (Weapons/SU57_Weapons.lua).
 	                           -- false: only DCS's own R-77, R-73, FAB-500 and FAB-250
+	strike_weapons  = true,    -- DCS's own Kh-31, Kh-35, Kh-29, Kh-59M, KAB-500 / KAB-1500 and RBK-500 on the pylons
 	drop_tanks      = true,    -- PTB-2000 fuel tanks on wing stations 3 and 10
 	ai_bay_doors    = true,    -- AI Su-57s open their weapon bays when they launch
 	missile_warning = true,    -- missile approach warning (SU57_EFM.dll reads DCS's own missile sensor)
 	datalink        = true,    -- data link: tracks from friendly AWACS and fighters
 	irst            = true,    -- infrared search and track (OLS)
+	s70_wingman     = true,    -- S-70 Okhotnik, an unarmed AI wingman (S70.lua)
 }
 -- missile_warning, datalink and irst call DCS's own program code, so they only run on the DCS version they were
 -- checked for (2.9.34.31370). On any other version they switch themselves off and the MFI shows "N/A". After a DCS

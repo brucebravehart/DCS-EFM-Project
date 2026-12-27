@@ -15,4 +15,59 @@ lessons = {
         ["name"] = _("Lesson 3 - Dogfight basics"),
         ["description"] = _("Corner speed, the limiter and a gun or R-73 shot on a slow drone."),
     },
+    {
+        ["file"] = "Su-57 Lesson 04 Takeoff.miz",
+        ["name"] = _("Lesson 4 - Take-off"),
+        ["description"] = _("Lights, runway take-off with afterburner, gear up and the first climb. Krymsk runway 04."),
+    },
+    {
+        ["file"] = "Su-57 Lesson 05 Displays.miz",
+        ["name"] = _("Lesson 5 - Displays and HUD"),
+        ["description"] = _("The two displays and their eight pages, the map, the HUD and the helmet display."),
+    },
+    {
+        ["file"] = "Su-57 Lesson 06 Radar.miz",
+        ["name"] = _("Lesson 6 - Radar and R-77M"),
+        ["description"] = _("Find, lock and shoot a transport 45 km away with the radar and a radar-guided missile from the bay."),
+    },
+    {
+        ["file"] = "Su-57 Lesson 07 Autopilot and Navigation.miz",
+        ["name"] = _("Lesson 7 - Autopilot and navigation"),
+        ["description"] = _("Altitude hold, attitude hold, return to level, steerpoints and radio beacons."),
+    },
+    {
+        ["file"] = "Su-57 Lesson 08 Bombing.miz",
+        ["name"] = _("Lesson 8 - Bombing"),
+        ["description"] = _("Dive bombing with the computed impact point: four FAB-500 from the main bays on parked trucks."),
+    },
+    {
+        ["file"] = "Su-57 Lesson 09 Anti-radar.miz",
+        ["name"] = _("Lesson 9 - Anti-radar missile"),
+        ["description"] = _("Kh-58UShK against the radar of an SA-6 battery, fired from outside its reach."),
+    },
+    {
+        ["file"] = "Su-57 Lesson 10 Defence.miz",
+        ["name"] = _("Lesson 10 - Defence"),
+        ["description"] = _("Radar warning, missile warning, countermeasures and the jammer against a real SA-6 battery."),
+    },
+    {
+        ["file"] = "Su-57 Lesson 11 Data Link and IRST.miz",
+        ["name"] = _("Lesson 11 - Data link and IRST"),
+        ["description"] = _("Attack without your own radar: targets from an A-50 and the infrared sensor, then a heat-seeking missile."),
+    },
+    {
+        ["file"] = "Su-57 Lesson 12 Thrust Vectoring.miz",
+        ["name"] = _("Lesson 12 - Thrust vectoring"),
+        ["description"] = _("The three flight control modes, high angle of attack and recovery. 8000 m, clean jet."),
+    },
+    {
+        ["file"] = "Su-57 Lesson 13 Refuelling.miz",
+        ["name"] = _("Lesson 13 - Air refuelling"),
+        ["description"] = _("Probe out, contact with an IL-78M and 300 kg of fuel. The hardest lesson: take your time."),
+    },
+    {
+        ["file"] = "Su-57 Lesson 14 Emergencies.miz",
+        ["name"] = _("Lesson 14 - Emergencies"),
+        ["description"] = _("An engine fails, then the hydraulics. Bring the jet home to Krymsk on what is left."),
+    },
 }

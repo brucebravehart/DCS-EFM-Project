@@ -146,6 +146,19 @@ for k, y in ipairs({ 0.07, 0.09 }) do
 	local e = lines("hud_ccip_off" .. k, bp, { { -0.06, y }, { 0.06, y } }, M)
 	e.element_params = { "HUD_CCIP_OFF" }; e.controllers = { { "parameter_in_range", 0, 0.5, 1.5 } }
 end
+-- Marked target (HUD_MARK_*, HUD_CCRP_*): small cross to mark with, box over the mark, steering line and seconds to release
+local sg = group("hud_sight", "HUD_SIGHT_VIS", 0.5, 1.5, "hud_root")
+lines("hud_sight_h", sg, { { -0.03, -0.346 }, { 0.03, -0.346 } }, M)
+lines("hud_sight_v", sg, { { 0, -0.376 }, { 0, -0.316 } }, M)
+local mk = moving_group("hud_mark", "hud_root", "HUD_MARK_VIS", "HUD_MARK_X", "HUD_MARK_Y")
+lines("hud_mark_b", mk, { { 0, 0.045 }, { 0.045, 0 }, { 0, -0.045 }, { -0.045, 0 }, { 0, 0.045 } }, M)
+local mo = lines("hud_mark_off", mk, { { -0.05, 0.06 }, { 0.05, 0.06 } }, M)
+mo.element_params = { "HUD_MARK_OFF" }; mo.controllers = { { "parameter_in_range", 0, 0.5, 1.5 } }
+local cr = moving_group("hud_ccrp", "hud_root", "HUD_CCRP_VIS", "HUD_CCRP_X", "HUD_CCRP_VIS0")
+lines("hud_ccrp_l", cr, { { 0, -0.30 }, { 0, 0.30 } }, M)
+local ct = group("hud_ccrp_txt", "HUD_CCRP_VIS", 0.5, 1.5, "hud_full")
+text("hud_ccrp_t", ct, 0.60, -0.44, "TR%2.0f", "HUD_CCRP_T", "LeftCenter", S * 0.75, F)
+label("hud_ccrp_on", ct, 0.60, -0.50, "AUTO", "LeftCenter", S * 0.75, F, "HUD_CCRP_ON", 0.5, 1.5)
 local bt = group("hud_ccip_txt", "HUD_CCIP_VIS", 0.5, 1.5, "hud_full")
 text("hud_ccip_km", bt, 0.86, -0.44, "D%4.1f", "DISP_CCIP_RANGE", "RightCenter", S * 0.75, F)
 text("hud_ccip_s", bt, 0.60, -0.44, "T%2.0f", "HUD_CCIP_S", "LeftCenter", S * 0.75, F)
@@ -157,7 +170,7 @@ label("hud_wpn_gun", full, 0.60, -0.56, "GUN",  "LeftCenter", S * 0.85, F, "HUD_
 label("hud_wpn_ag",  full, 0.60, -0.56, "A-G",  "LeftCenter", S * 0.85, F, "HUD_WPN_TYPE", 3.5, 4.5)
 label("hud_wpn_f5",  full, 0.56, -0.56, "FAB-500", "LeftCenter", S * 0.75, F, "HUD_WPN_TYPE", 4.5, 5.5)
 label("hud_wpn_f2",  full, 0.56, -0.56, "FAB-250", "LeftCenter", S * 0.75, F, "HUD_WPN_TYPE", 5.5, 6.5)
-for code, n in pairs({ [7] = "R-77M", [8] = "R-74M2", [9] = "R-37M", [10] = "KH-58" }) do
+for code, n in pairs({ [7] = "R-77M", [8] = "R-74M2", [9] = "R-37M", [10] = "KH-58", [12] = "KH-31", [13] = "KH-35", [14] = "RBK-500" }) do
 	label("hud_wpn_c" .. code, full, 0.56, -0.56, n, "LeftCenter", S * 0.8, F, "HUD_WPN_TYPE", code - 0.5, code + 0.5)
 end
 text("hud_wpn_n",    full, 0.86, -0.56, "%1.0f", "HUD_WPN_COUNT", "RightCenter", S * 0.85, F)
@@ -212,8 +225,13 @@ text("hud_ralt", ra, 0.62, -0.10, "R%4.0f", "DISP_RALT", "LeftCenter", S * 0.85,
 label("hud_ap1", root, -0.80, 0.56, "AP ATT", "LeftCenter", S * 0.85, F, "AP_MODE", 0.5, 1.5)
 label("hud_ap2", root, -0.80, 0.56, "AP ALT", "LeftCenter", S * 0.85, F, "AP_MODE", 1.5, 2.5)
 label("hud_ap3", root, -0.80, 0.56, "AP LVL", "LeftCenter", S * 0.85, F, "AP_MODE", 2.5, 3.5)
+label("hud_ap4", root, -0.80, 0.56, "AP RTE", "LeftCenter", S * 0.85, F, "AP_MODE", 3.5, 4.5)
+label("hud_ap5", root, -0.80, 0.56, "AP ILS", "LeftCenter", S * 0.85, F, "AP_MODE", 4.5, 5.5)
+local at = group("hud_at_g", "AT_ON", 0.5, 1.5, root)
+text("hud_at", at, -0.80, 0.48, "AT %4.0f", "AT_SPD", "LeftCenter", S * 0.85, F)
 label("hud_wpn_gnd", full, 0.60, -0.80, "SAFE GND", "LeftCenter", S * 0.75, F, "HUD_WPN_GND", 0.5, 1.5)
 label("hud_ecm", full, 0.80, -0.32, "ECM", "RightCenter", S * 0.85, F, "ECM_ON", 0.5, 1.5)
+label("hud_ecm_a", full, 0.80, -0.38, "ECM AUTO", "RightCenter", S * 0.7, F, "ECM_AUTO", 0.5, 1.5)
 -- refuelling probe out, fuel dump on, engine fire (EFM.cpp FM_PROBE, FM_DUMPING, FM_FIRE_*)
 label("hud_probe", root, -0.80, 0.18, "PROBE", "LeftCenter", S * 0.85, F, "FM_PROBE", 0.05, 1.5)
 label("hud_dump", root, -0.80, 0.26, "DUMP", "LeftCenter", S * 0.85, F, "FM_DUMPING", 0.5, 1.5)

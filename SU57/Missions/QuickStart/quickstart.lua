@@ -29,6 +29,10 @@ planes = {
         file = "Su-57 Caucasus BVR vs 2x F-15C.miz",
     },
     {
+        name = _("S-70 Wingman"),
+        file = "Su-57 S-70 Wingman.miz",
+    },
+    {
         name = _("Training - Autopilot and Navigation"),
         file = "Su-57 Training Autopilot.miz",
     },

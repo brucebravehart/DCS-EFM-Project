@@ -84,18 +84,18 @@ SHOCK = {"Nose": (1, 0.45), "Left": (6, 0.40), "Right": (4, 0.40)}
 # Outlines match the serrated door outlines painted by make_textures.py. Bays: arg 0 = closed, 1 = open
 # (FM_BAY_* from the FM). Gear doors open during the first 15% of the gear arg and stay open while down.
 # (name, arg, kind, x fwd, x aft, z of the hinge edge, z of the free edge, opening angle deg)
-# Main bays: two tandem bays between the nacelles, 3.9 m long each (an R-77 is 3.6 m), real cavities cut into the
+# Main bays: two tandem bays between the nacelles, 4.3 m long each (a Kh-58UShK is 4.2 m), real cavities cut into the
 # fuselage (MAIN_BAYS). Side bays: in the fairings under the wing roots beside the nacelles (SIDE_FAIRING), doors
 # on the fairing bottom ("side": flat at the fairing floor instead of following the skin).
-MAIN_BAYS = [(1.80, -2.10), (-2.30, -6.20)]       # (x fwd, x aft) of each main bay
+MAIN_BAYS = [(2.14, -2.18), (-2.30, -6.62)]       # (x fwd, x aft) of each main bay
 BAY_HALF = 0.60                                    # half width of the main bays
 BAY_TOP = 0.20                                     # DCS y of the main bay ceiling
 # The fairing itself is geometry.FAIRING.
 DOORS = [
-    ("Door_MainBay_FL", 26, "bay", 1.84, -2.14, -0.60, -0.003, 95),
-    ("Door_MainBay_FR", 26, "bay", 1.84, -2.14, 0.60, 0.003, 95),
-    ("Door_MainBay_RL", 26, "bay", -2.26, -6.24, -0.60, -0.003, 95),
-    ("Door_MainBay_RR", 26, "bay", -2.26, -6.24, 0.60, 0.003, 95),
+    ("Door_MainBay_FL", 26, "bay", 2.18, -2.22, -0.60, -0.003, 95),
+    ("Door_MainBay_FR", 26, "bay", 2.18, -2.22, 0.60, 0.003, 95),
+    ("Door_MainBay_RL", 26, "bay", -2.26, -6.66, -0.60, -0.003, 95),
+    ("Door_MainBay_RR", 26, "bay", -2.26, -6.66, 0.60, 0.003, 95),
     ("Door_SideBay_L", 27, "side", 1.30, -1.45, -2.68, -2.08, 100),    # hinged on the outboard edge
     ("Door_SideBay_R", 27, "side", 1.30, -1.45,  2.68,  2.08, 100),
     ("Door_NoseGear_L", 0, "nose", 5.55, 3.82, -0.33, -0.01, 95),      # closes again behind the extended leg
@@ -112,9 +112,11 @@ WELLS = [            # (name, x fwd, x aft, z0, z1): shown through the open door
 
 # Connectors (DCS frame). Pylon numbers match SU57.lua's Pylons table.
 CONNECTORS = {f"Pylon{n}": xyz for n, xyz in enumerate([
-    (-3.20, -0.15, -5.60), (-2.00, -0.20, -4.20), (-1.00, -0.25, -3.10), (-0.05, -0.08, -2.37),
-    (-0.15, 0.05, -0.30), (-4.25, 0.05, -0.30), (-4.25, 0.05, 0.30), (-0.15, 0.05, 0.30),
-    (-0.05, -0.08, 2.37), (-1.00, -0.25, 3.10), (-2.00, -0.20, 4.20), (-3.20, -0.15, 5.60)], 1)}
+    (-3.20, -0.42, -5.60), (-2.00, -0.46, -4.20), (-1.00, -0.50, -3.10), (-0.05, -0.08, -2.37),
+    (-0.02, 0.05, -0.30), (-4.46, 0.05, -0.30), (-4.46, 0.05, 0.30), (-0.02, 0.05, 0.30),
+    (-0.05, -0.08, 2.37), (-1.00, -0.50, 3.10), (-2.00, -0.46, 4.20), (-3.20, -0.42, 5.60)], 1)}
+# Wing pylons, shown by their argument (307 + station) while a store is loaded: station: (length, y inside the wing skin)
+WING_PYLONS = {1: (1.60, -0.07), 2: (2.00, -0.08), 3: (2.20, -0.09), 10: (2.20, -0.09), 11: (2.00, -0.08), 12: (1.60, -0.07)}
 # Bay stations (4-9) are recessed: the store (launch rail + missile, about 0.3 m below the attach point) hangs
 # inside the cavity / fairing with the doors closed. Raise or lower their y here if a store pokes through.
 CONNECTORS.update({
@@ -231,12 +233,58 @@ def livery_material(name, base, nrm=None, rm=None, glass=False):
     return m
 
 
-def solid_material(name, rgb, rough=0.6, metal=0.0):
-    """Plain material (gear, cockpit parts) with 16x16 PNGs in SU57/Textures: colour (sRGB) and RoughMet."""
+TILE = 0.5                                         # m covered by one repeat of a tiled surface (box_uv)
+TILED = {"strut": "cast", "hub": "cast", "steel": "metal", "tire": "rubber", "well": "ribs", "paintlight": "paint", "paintbelly": "paint",
+         "paintdark": "paint", "white": "paint", "primer": "paint", "chute": "cloth", "soot": "paint"}
+
+
+def tile_maps(kind, rgb, rough, metal, seed, n=512):
+    """Seamless surface: (colour, occlusion/roughness/metal, normal), arrays n x n x 3."""
+    r = np.random.default_rng(seed); f = np.hypot(np.fft.fftfreq(n)[:, None], np.fft.rfftfreq(n)[None]); fy, fx = np.abs(np.fft.fftfreq(n))[:, None], np.fft.rfftfreq(n)[None]
+    def noise(size, sx=1.0):                       # smooth periodic noise with grains of about `size` pixels, sx = stretch along u
+        k = np.exp(-((np.hypot(fx * sx, fy) if sx != 1 else f) * size) ** 2 * 6); a = np.fft.irfft2(np.fft.rfft2(r.standard_normal((n, n))) * k, (n, n)); return a / a.std()
+    big, mid, fine = noise(120), noise(28), noise(2.5); h = np.zeros((n, n)); ao = np.ones((n, n)); v = 1 + .045 * big + .035 * mid + .015 * fine; ro = rough + .05 * big + .04 * mid; me = np.full((n, n), float(metal)); px = 0.5 / n
+    if kind == "ribs":                             # sheet metal bay: stiffeners, rivet rows, lightening pads
+        y, x = np.mgrid[:n, :n] / n; rib = np.exp(-(((x * 4) % 1 - .5) / .075) ** 6) + np.exp(-(((y * 2) % 1 - .5) / .035) ** 6); h += .006 * np.clip(rib, 0, 1)
+        d = np.hypot(((x * 4) % 1 - .5) * .125, ((y * 16) % 1 - .5) * .03125); h += .0012 * np.clip(1 - d / .004, 0, 1); edge = np.clip(rib, 0, 1) * (1 - np.clip(rib, 0, 1)) * 4; ao -= .45 * edge; v -= .22 * edge; v -= .10 * np.clip(mid - .6, 0, 1)
+    elif kind == "cast": h += .00012 * fine + .00015 * noise(6); v -= .30 * np.clip(noise(16) - 1.3, 0, 1); ro += .12 * np.clip(mid, 0, 1)
+    elif kind == "metal": h += .00004 * noise(2.2, .05); v += .05 * noise(2.2, .05); ro += .04 * noise(3, .1)
+    elif kind == "rubber": h += .00022 * fine; dust = np.clip(big * .5 + mid * .4, 0, 1); v += .9 * dust; ro += .05 * dust
+    elif kind == "cloth": y, x = np.mgrid[:n, :n]; h += .0003 * np.sin(x * math.pi / 4) * np.sin(y * math.pi / 4) + .002 * noise(60)
+    else:                                          # paint: orange peel, a few scratches down to the primer
+        h += .00005 * fine + .00008 * noise(9); v = 1 + .014 * big + .010 * mid + .008 * fine; s = np.clip(noise(1.6, .03) - 3.1, 0, 1) * (mid > .8); v -= .25 * s; ro -= .1 * s
+    gy, gx = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) / (2 * px), (np.roll(h, -1, 1) - np.roll(h, 1, 1)) / (2 * px); nm = np.dstack([-gx, -gy, np.ones_like(h)]); nm /= np.linalg.norm(nm, axis=2, keepdims=True)
+    return np.clip(np.array(rgb) * v[..., None], 0, 1), np.clip(np.dstack([ao, np.clip(ro, .06, 1), me]), 0, 1), nm * .5 + .5
+
+
+def box_uv(ob):
+    """Project a small part's faces along their main axis, so that a tiled surface keeps its scale."""
+    me = ob.data; uv = me.uv_layers[0].data if me.uv_layers else me.uv_layers.new(name="UVMap").data
+    for p in me.polygons:
+        a = max(range(3), key=lambda i: abs(p.normal[i])); i, j = ((1, 2), (0, 2), (0, 1))[a]
+        for l in p.loop_indices: c = me.vertices[me.loops[l].vertex_index].co; uv[l].uv = (c[i] / TILE, c[j] / TILE)
+
+
+def sheet_material(name, folder, base):
+    """EDM material on existing <base>_{diff,nrm,RoughMet}.dds sheets (pilot, cockpit)."""
     m, g = new_material(name)
-    link_image(m, g, solid_image(name, paths.MOD_TEXTURES, rgb), "Base Color")
-    rm = solid_image(name + "_RoughMet", paths.MOD_TEXTURES, (1.0, rough, metal)); rm.colorspace_settings.name = "Non-Color"
-    if g is not None and "RoughMet (Non-Color)" in g.inputs: link_image(m, g, rm, "RoughMet (Non-Color)")
+    for suf, sock in (("diff", "Base Color"), ("RoughMet", "RoughMet (Non-Color)"), ("nrm", "Normal (Non-Color)")):
+        im = bpy.data.images.load(os.path.join(folder, f"{base}_{suf}.dds"), check_existing=True)
+        if suf != "diff": im.colorspace_settings.name = "Non-Color"
+        link_image(m, g, im, sock)
+    m["su57_tex"] = base; return m
+
+
+def solid_material(name, rgb, rough=0.6, metal=0.0):
+    """Material of the small parts, PNGs in SU57/Textures: a repeating painted surface with relief for the kinds in TILED,
+    one flat colour for the rest."""
+    m, g = new_material(name); kind = TILED.get(name.replace("su57_", ""))
+    if kind:
+        col, rm_, nm = tile_maps(kind, rgb, rough, metal, sum(map(ord, name))); n = col.shape[0]; px = lambda a: np.dstack([a, np.ones((n, n))]).astype(np.float32).ravel()
+        base, rm, nr = save_png(name, paths.MOD_TEXTURES, n, n, px(col), False), save_png(name + "_RoughMet", paths.MOD_TEXTURES, n, n, px(rm_), False), save_png(name + "_nrm", paths.MOD_TEXTURES, n, n, px(nm), False)
+        nr.colorspace_settings.name = "Non-Color"; link_image(m, g, nr, "Normal (Non-Color)"); m["su57_tex"] = name
+    else: base, rm = solid_image(name, paths.MOD_TEXTURES, rgb), solid_image(name + "_RoughMet", paths.MOD_TEXTURES, (1.0, rough, metal))
+    rm.colorspace_settings.name = "Non-Color"; link_image(m, g, base, "Base Color"); link_image(m, g, rm, "RoughMet (Non-Color)")
     m["su57"] = (*rgb, rough, metal)                       # read by tools/exterior/render_photo.py
     return m
 
@@ -253,6 +301,7 @@ SOLIDS = {
     "SU57_Seat": ((0.20, 0.21, 0.17), 0.9, 0.0), "SU57_SeatFrame": ((0.10, 0.11, 0.115), 0.5, 0.3),
     "SU57_Suit": ((0.22, 0.27, 0.22), 0.9, 0.0), "SU57_Visor": ((0.03, 0.03, 0.035), 0.06, 0.3),
     "SU57_Well": ((0.52, 0.55, 0.53), 0.6, 0.0), "SU57_Soot": ((0.045, 0.042, 0.04), 0.9, 0.0),
+    "SU57_Fan": ((0.50, 0.51, 0.53), 0.32, 0.75), "SU57_FanCase": ((0.36, 0.37, 0.38), 0.45, 0.4), "SU57_Turbine": ((0.36, 0.29, 0.23), 0.5, 0.6),
     "SU57_Hole": ((0.008, 0.008, 0.008), 1.0, 0.0), "SU57_Chute": ((0.86, 0.84, 0.78), 0.9, 0.0),
 }
 
@@ -285,6 +334,8 @@ def make_materials():
     for name, (rgb, rough, metal) in SOLIDS.items():
         MATS[name] = solid_material(name.lower().replace("su57_", "su57_"), rgb, rough, metal)
     MATS["SU57_HudGlass"] = MATS["SU57_Glass"]
+    MATS["SU57_Pilot"] = sheet_material("SU57_Pilot", paths.MOD_TEXTURES, "su57_pilot")
+    for k in ("atlas0", "atlas1", "plates"): MATS["su57_cpt_" + k] = sheet_material("SU57_Cpt_" + k, paths.COCKPIT_TEX, "su57_cpt_" + k)
 
 
 # ================================================================ OBJ import
@@ -519,9 +570,12 @@ def add_gear(name, arg, pivot_dcs, wheel_dcs, wheel_r, wheel_w, steer_arg=None):
 
 
 def cut_intakes(fus):
-    """Open the hull over the intake ducts: boolean difference with the duct shape, then drop the cutter's own faces."""
-    R = make_mesh.duct_rings(x_fwd=0.03); n = R.shape[1]
-    for sg in (1, -1):
+    """Open the hull over the intake ducts and, at the back, the nacelles' end caps where the jet pipes pass through them:
+    boolean difference with the duct / a cylinder, then drop the cutter's own faces."""
+    N = G.NOZZLE; q = np.linspace(0, 2 * np.pi, 48, endpoint=False); rc = N["r_out"] + .08
+    pipe = np.array([np.c_[np.full(48, N["x"] + dx), N["y"] + rc * np.sin(q), N["z"] + rc * np.cos(q)] for dx in (.12, -.25)])
+    for R, sg in ((make_mesh.duct_rings(x_fwd=0.03), 1), (make_mesh.duct_rings(x_fwd=0.03), -1), (pipe, 1), (pipe, -1)):
+        n = R.shape[1]
         pts = [d2b((x, y, sg * z)) for ring in R for x, y, z in ring]
         faces = [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j) for i in range(len(R) - 1) for j in range(n)]
         faces += [tuple(range(n)), tuple(range((len(R) - 1) * n, len(R) * n))]
@@ -538,23 +592,64 @@ def cut_intakes(fus):
         bm = bmesh.new(); bm.from_mesh(fus.data)
         dead = [f for f in bm.faces if f.material_index in k]; bmesh.ops.delete(bm, geom=dead, context="FACES")
         bm.to_mesh(fus.data); bm.free()
-        print("intake", sg, "faces", n0, "->", len(fus.data.polygons), "removed", len(dead))
-        assert dead, "the intake boolean cut nothing"
+        print("intake" if len(R) > 2 else "jet pipe", sg, "faces", n0, "->", len(fus.data.polygons), "removed", len(dead))
+        assert dead, "the boolean cut nothing"
     while len(fus.data.materials) > 1: fus.data.materials.pop(index=len(fus.data.materials) - 1)
 
 
 def add_cockpit():
-    """Cockpit fittings, seat and pilot under the canopy. The pilot follows arg 50 (pilot_body_arg in SU57.lua:
+    """The player's cockpit (tools/cockpit), without what cannot be seen from outside, and the pilot (build_pilot.py). The pilot follows arg 50 (pilot_body_arg in SU57.lua:
     1 = gone); everything here also hides on arg 114, so that it cannot stand in the player's own cockpit view."""
-    hide = empty("Cockpit_Exterior", tuple(np.array(G.COCKPIT_ORIGIN) + (0.24, 0.03, 0)), ROOT)
+    hide = empty("Cockpit_Exterior", G.COCKPIT_ORIGIN, ROOT)
     man = empty("Pilot", (0, 0, 0), hide)
     for e, a in ((hide, 114), (man, 50)):
         e.animation_data_create(); e.animation_data.action = bpy.data.actions.new(f"{a}_{e.name}")
         for fr, v in ((100, 1.0), (101, 0.001), (200, 0.001)):
             e.scale = (v, v, v); e.keyframe_insert("scale", frame=fr)
         e.scale = (1, 1, 1)
-    detail_object("Cockpit_Fit", DT.cockpit_fittings(G.COCKPIT_ORIGIN), parent=hide)
-    detail_object("Pilot_Body", DT.pilot(), parent=man)
+    detail_object("Cockpit_Deck", DT.rear_deck(), parent=hide)
+    old = set(bpy.data.objects); skip = ("Bow_", "Pedal", "Floor", "Lamp_", "Harness", "Oxygen_Hose", "Knee", "Plate_knee", "Body_knee", "Compass"); bpy.context.scene.frame_set(100)
+    with bpy.data.libraries.load(os.path.join(paths.COCKPIT_SRC, "cockpit_su57.blend")) as (src, dst):
+        dst.objects = [n for n in src.objects if not n.startswith(skip) and not n.endswith("_decal") and not (n.startswith("SW_") and "Lever" not in n)]
+    got = [o for o in dst.objects if o]
+    for o in got: bpy.context.scene.collection.objects.link(o)
+    bpy.context.view_layer.update(); by = {}
+    for o in got:
+        k = o.data.materials[0].name.split(".")[0] if o.type == "MESH" and o.data.materials else None; k = {"su57_cpt_hudglass": "SU57_Glass", "su57_cpt_mirror": "SU57_Lens"}.get(k, k)
+        if k in MATS: by.setdefault(k, []).append((o.data, o.matrix_world.copy()))
+    for k, parts in by.items():
+        bm = bmesh.new(); lay = None
+        for me, mw in parts:
+            t = bmesh.new(); t.from_mesh(me); t.transform(mw); bmesh.ops.delete(t, geom=[f for f in t.faces if max(v.co.z for v in f.verts) < -.62], context="FACES"); tmp = bpy.data.meshes.new("t")
+            t.to_mesh(tmp); t.free()
+            if tmp.uv_layers: tmp.uv_layers[0].name = "UVMap"
+            bm.from_mesh(tmp); bpy.data.meshes.remove(tmp)
+        me = bpy.data.meshes.new("Cockpit_" + k[-6:]); bm.to_mesh(me); bm.free(); me.materials.clear(); me.materials.append(MATS[k]); me.polygons.foreach_set("material_index", [0] * len(me.polygons))
+        if len(me.polygons) > 2000: thin(me, .45)                           # small bevels and screws do not show through the canopy
+        split_sharp(me, 35)
+        while len(me.uv_layers) > 1: me.uv_layers.remove(me.uv_layers[-1])
+        ob = bpy.data.objects.new(me.name, me); ob.parent = hide; EXPORT.objects.link(ob); ob.EDMProps.TWO_SIDED = k == "SU57_Glass"; print("cockpit", k, len(me.polygons), "faces")
+    for o in set(bpy.data.objects) - old:
+        if o.name not in EXPORT.objects: bpy.data.objects.remove(o)
+    with bpy.data.libraries.load(os.path.join(paths.SHAPES_SRC, "su57_pilot.blend")) as (src, dst): dst.objects = ["Pilot_Figure"]
+    o = dst.objects[0]; EXPORT.objects.link(o); o.parent = man; o.data.materials.append(MATS["SU57_Pilot"]); o.data.polygons.foreach_set("material_index", [0] * len(o.data.polygons)); o.data.attributes.remove(o.data.attributes["head"]) if "head" in o.data.attributes else None
+
+
+def thin(me, ratio):
+    """Collapse a mesh to `ratio` of its triangles."""
+    bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4); bm.to_mesh(me); bm.free()
+    ob = bpy.data.objects.new("thin", me); bpy.context.scene.collection.objects.link(ob); mod = ob.modifiers.new("d", "DECIMATE"); mod.ratio = ratio; mod.use_collapse_triangulate = True
+    with bpy.context.temp_override(object=ob, active_object=ob, selected_objects=[ob]): bpy.ops.object.modifier_apply(modifier=mod.name)
+    bpy.data.objects.remove(ob)
+
+
+def add_wing_pylons():
+    """Removable pylons under the wing, there only while something hangs on them."""
+    for n, (length, top) in WING_PYLONS.items():
+        x, y, z = CONNECTORS[f"Pylon{n}"]; e = empty(f"WingPylon_{n}", (x, y, z), ROOT); a = 307 + n
+        e.animation_data_create(); e.animation_data.action = bpy.data.actions.new(f"{a}_{e.name}")
+        for fr, v in ((100, .001), (101, 1.0), (200, 1.0)): e.scale = (v, v, v); e.keyframe_insert("scale", frame=fr)
+        e.scale = (1, 1, 1); detail_object(f"WingPylon{n}", DT.wing_pylon(length, top - y), parent=e)
 
 
 def wing_lower_y(x, z):
@@ -998,6 +1093,43 @@ def add_afterburner(objs):
         ob.scale = (0.02, 0.3, 0.3)
 
 
+# ================================================================ engine seen through the intake and the nozzle
+# Args 324 / 325 (EFM.cpp): rotation of the left / right engine's fan and turbine, 0..1 = one turn. AI jets keep them still.
+# Args 28 / 29 also light the inside of the nozzle: an additive skin just inside the jet pipe, gone without afterburner.
+SPIN_ARGS = {"L": 324, "R": 325}
+
+
+def nozzle_glow_material(side, arg):
+    m, g = new_material(f"SU57_NozzleGlow_{side}"); nv = 128; px = []
+    for j in range(nv):                                          # v 0 = exit .. 1 = middle of the turbine
+        t = j / (nv - 1); a = .10 + .90 * min(1, t / .62) ** 1.7; a *= 1 - .45 * max(0, (t - .86) / .14)
+        for i in range(32): f = a * (.93 + .07 * math.cos(i / 32 * 2 * math.pi * 4)); px += [f, f * (.36 + .30 * t), f * (.16 + .30 * t), 1.0]
+    link_image(m, g, save_png("su57_nozzle_glow", paths.MOD_TEXTURES, 32, nv, px, alpha=False), "Emissive")
+    link_image(m, g, solid_image("su57_black", paths.MOD_TEXTURES, (0, 0, 0)), "Base Color")
+    set_enum(g, ("SUM_BLENDING_SI", "SHADOW_CASTER_NO")); assert g.transparency == "SUM_BLENDING_SI", "the glow would be opaque"; nt = m.node_tree; ev = g.inputs["Emissive Value"]
+    nt.animation_data_create(); nt.animation_data.action = bpy.data.actions.new(f"{arg}_{m.name}")
+    for fr, v in ((100, 0.0), (110, .6), (200, 2.2)): ev.default_value = v; ev.keyframe_insert("default_value", frame=fr)
+    return m
+
+
+def add_engine_faces(objs):
+    xe, (cz, cy), r = G.DUCT["x_end"], G.DUCT["c"], G.DUCT["r"]; N = G.NOZZLE; turn = lambda a: 2 * math.pi * max(a, 0); fr = (100, 125, 150, 175, 200)
+    for sg, side in ((-1, "L"), (1, "R")):
+        o = (xe, cy, sg * cz); detail_object(f"Fan_Case_{side}", DT.fan_static(r), o)
+        rot = empty(f"Fan_{side}", o, ROOT); key_arg(rot, SPIN_ARGS[side], d2b((1, 0, 0)), turn, fr); detail_object(f"Fan_Blades_{side}", DT.fan_rotor(r), parent=rot)
+        noz = objs[f"Nozzle_{side}"]; x = N["x_exit"] + 1.70 - N["x"]; rt = N["r_out"] + .028      # they swing with the nozzle, like the jet pipe
+        detail_object(f"Turbine_{side}", DT.turbine_static(rt), (x, 0, 0), noz)
+        rot = empty(f"Turbine_Spin_{side}", (x, 0, 0), noz); key_arg(rot, SPIN_ARGS[side], d2b((1, 0, 0)), turn, fr); detail_object(f"Turbine_Blades_{side}", DT.turbine_rotor(rt), parent=rot)
+        ro, xx = N["r_out"], N["x_exit"] - N["x"]; prof = [(.03, ro - .036), (.16, ro - .062), (.42, ro - .078), (.62, ro - .042), (1.05, ro + .012), (1.33, ro + .012), (1.34, .30), (1.35, .12), (1.36, .01)]
+        me = bpy.data.meshes.new(f"Nozzle_Glow_{side}"); bm = bmesh.new(); uv = bm.loops.layers.uv.new("UVMap"); L = np.r_[0, np.cumsum(np.hypot(*np.diff(np.array(prof), axis=0).T))]; L /= L[-1]
+        for (xa, ra), (xb, rb), va, vb in zip(prof, prof[1:], L, L[1:]): cone_mesh(bm, uv, xx + xa, xx + xb, ra, rb, seg=32, rings=1, v0=va, v1=vb)
+        bm.to_mesh(me); bm.free(); arg = AB_ARGS[side]; me.materials.append(nozzle_glow_material(side, arg))
+        ob = bpy.data.objects.new(me.name, me); EXPORT.objects.link(ob); ob.parent = noz; ob.EDMProps.EMISSIVE_ARG = arg; ob.EDMProps.TWO_SIDED = True
+        ob.animation_data_create(); ob.animation_data.action = bpy.data.actions.new(f"{arg}_{ob.name}")
+        for f, v in ((100, .001), (101, 1.0), (200, 1.0)): ob.scale = (v, v, v); ob.keyframe_insert("scale", frame=f)
+        ob.scale = (.001, .001, .001)
+
+
 # ================================================================ drag chute
 # Cruciform-like landing chute (roadmap FM-12), drawn as a round canopy ~4.6 m across on 12 risers, 14 m behind
 # the tail container between the nozzles. Arg 35 (EFM.cpp FM_CHUTE_ARG): 0 = stowed (scaled to nothing),
@@ -1145,13 +1277,13 @@ def export_lods(scene):
         bpy.data.objects.remove(ob, do_unlink=True)
     for fn, ratio in LODS:
         for ob in exp.all_objects:
-            if ob.type != "MESH" or len(ob.data.polygons) < 40 or ob.name.startswith("AB_Flame"):
+            if ob.type != "MESH" or len(ob.data.polygons) < 40 or ob.name.startswith(("AB_Flame", "Nozzle_Glow")):
                 continue
             if ob.data.users > 1:
                 ob.data = ob.data.copy()
             bm = bmesh.new(); bm.from_mesh(ob.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)   # undo split_sharp
             bm.to_mesh(ob.data); bm.free()
-            mod = ob.modifiers.new("lod", "DECIMATE"); mod.ratio = ratio; mod.use_collapse_triangulate = True
+            mod = ob.modifiers.new("lod", "DECIMATE"); mod.ratio = ratio * (.3 if ob.name.startswith(("Cockpit_", "Pilot")) else 1); mod.use_collapse_triangulate = True
             with bpy.context.temp_override(object=ob, active_object=ob, selected_objects=[ob]):
                 bpy.ops.object.modifier_apply(modifier=mod.name)
         out = os.path.join(folder, fn)
@@ -1197,12 +1329,14 @@ def main():
     add_tvc(objs)
     if MESH_FLAMES:
         add_afterburner(objs)
+    add_engine_faces(objs)
 
     gear = {name: add_gear(name, *spec) for name, spec in GEAR.items()}
     add_doors()
     add_chute()
     add_probe()
     add_cockpit()
+    add_wing_pylons()
     add_small_parts()
     add_gear_covers()
     add_damage(objs)
@@ -1210,6 +1344,8 @@ def main():
     for ob in EXPORT.objects:
         if ob.type == "MESH" and ob.data.materials and ob.data.materials[0] in (MATS["SU57_Airframe"], MATS["SU57_Wings"], MATS["SU57_Nozzle"]):
             split_sharp(ob.data, 32 if ob.name.startswith("Boom") else 38, chine=ob.name == "Fuselage")
+    for ob in EXPORT.objects:
+        if ob.type == "MESH" and ob.data.materials and ob.data.materials[0].get("su57_tex", "")[5:] in TILED: box_uv(ob)
     unwrap.unwrap(EXPORT, {"SU57_Airframe": MATS["SU57_Airframe"], "SU57_Wings": MATS["SU57_Wings"]},
                   os.path.join(paths.SHAPES_SRC, "su57_uv.npz"))
     add_connectors()

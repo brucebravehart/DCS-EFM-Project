@@ -50,4 +50,6 @@ function update()
 	setp("GEAR_STATE", (g > 0.99 and 2) or (g < 0.01 and 0) or 1)
 end
 
+switch_keys(dev, { [device_commands.ParkingToggle] = { { device_commands.ParkingBrake, 121 } } })
+
 need_to_be_closed = false

@@ -13,6 +13,7 @@ make_default_activity(DT)
 local sensor = get_base_data and get_base_data() or nil
 
 local route, wp = {}, 1
+local leg, route_done = {}, false                -- route autopilot, see guide()
 
 -- Clock and stopwatch (roadmap AV-10), shown on the MFI NAV page and the up-front panel: CLOCK_H / _M / _S (mission
 -- time of day) and SW_VIS, SW_M, SW_S. One button: start, stop, reset.
@@ -102,14 +103,17 @@ end
 -- full scale 2.5 deg = 0.3), HUD_ILS_GS_VIS, HUD_ILS_GS (+ = glide path above, full scale 0.7 deg = 0.3),
 -- ILS_RANGE_KM, ILS_COURSE.
 local ils_t, ils_loc, ils_gs = 0, nil, nil
-local function ils_update(n, alt, e, hdg)
+local appr = nil                                  -- { course, vertical speed } for the approach autopilot
+local function ils_update(n, alt, e, hdg, gs)
+	appr = nil
 	setp("HUD_ILS_VIS", 0); setp("HUD_ILS_GS_VIS", 0)
 	if getp("GEAR_STATE") < 1.5 or #ils_locs == 0 then ils_loc = nil; return end
 	ils_t = ils_t - DT
 	if ils_t <= 0 or not ils_loc then ils_t = 2; ils_loc, ils_gs = NAV.ils_select(n, alt, e, hdg, ils_locs, ils_gss) end
 	if not ils_loc then return end
-	local d, g, rng, course = NAV.ils(n, alt, e, hdg, ils_loc, ils_gs)
+	local d, g, rng, course, r_gs = NAV.ils(n, alt, e, hdg, ils_loc, ils_gs)
 	if not d then ils_loc = nil; return end
+	appr = { NAV.approach(d, g, rng, course, r_gs, gs) }
 	setp("HUD_ILS_VIS", 1); setp("HUD_ILS_LOC", math.max(-0.36, math.min(0.36, d / 2.5 * 0.3)))
 	setp("ILS_RANGE_KM", rng / 1000); setp("ILS_COURSE", course)
 	if g then setp("HUD_ILS_GS_VIS", 1); setp("HUD_ILS_GS", math.max(-0.36, math.min(0.36, -g / 0.7 * 0.3))) end
@@ -146,18 +150,43 @@ function SetCommand(command, value)
 	if command == C.NavNext and on(value) then wp = NAV.step(wp, #route, 1)
 	elseif command == C.NavPrev and on(value) then wp = NAV.step(wp, #route, -1)
 	elseif command == C.NavKnob then wp = math.max(1, math.min(#route, math.floor(value / 0.05 + 0.5) + 1)) end
+	leg.min = nil
 	show_knob()
+end
+
+-- Autopilot guidance for SU57_EFM.dll: AP_NAV_OK 0 none / 1 route / 2 ILS approach, AP_NAV_TRK (course over the ground,
+-- deg true), AP_NAV_ALT (m, 0 = stay), AP_NAV_VS (m/s). While the route mode flies, waypoints change by themselves; after
+-- the last one the FM goes over to altitude hold. The approach is offered whenever the ILS is received (gear down).
+local function guide(n, e, gs)
+	local mode = getp("FM_AP_MODE")
+	if mode ~= 4 then route_done = false; leg.min = nil end
+	if mode == 5 or (mode ~= 4 and getp("AP_WANT") == 5) then
+		setp("AP_NAV_OK", appr and 2 or 0)
+		if appr then setp("AP_NAV_TRK", appr[1]); setp("AP_NAV_VS", appr[2]) end
+		return
+	end
+	local p = route[wp]
+	if not p or route_done or getp("INS_OK") < 0.5 then setp("AP_NAV_OK", 0); return end
+	local brg, rng = NAV.bearing_range(n, e, p.x, p.y)
+	if mode == 4 and NAV.reached(leg, rng, gs) then
+		leg.min = nil
+		if wp >= #route then route_done = true; setp("AP_NAV_OK", 0); return end
+		wp = wp + 1; show_knob()
+		brg = NAV.bearing_range(n, e, route[wp].x, route[wp].y)
+	end
+	setp("AP_NAV_OK", 1); setp("AP_NAV_TRK", brg); setp("AP_NAV_ALT", NAV.route_alt(route, wp))
 end
 
 function update()
 	clock_update()
-	if sensor and dc_power() then
-		local n, alt, e = sensor.getSelfCoordinates()
-		ils_update(n, alt, e, getp("FM_HEADING"))
-		beacon_update(n, alt, e)
-	else setp("HUD_ILS_VIS", 0); setp("HUD_ILS_GS_VIS", 0); setp("BCN_VALID", 0) end
 	local gs = 0
 	if sensor then local a, _, b = sensor.getSelfVelocity(); gs = math.sqrt(a * a + b * b) end
+	if sensor and dc_power() then
+		local n, alt, e = sensor.getSelfCoordinates()
+		ils_update(n, alt, e, getp("FM_HEADING"), gs)
+		beacon_update(n, alt, e)
+		guide(n, e, gs)
+	else setp("AP_NAV_OK", 0); setp("HUD_ILS_VIS", 0); setp("HUD_ILS_GS_VIS", 0); setp("BCN_VALID", 0) end
 	local aligned = ins_update(gs)
 	setp("NAV_NOROUTE", #route == 0 and 1 or 0)
 	local p = route[wp]

@@ -17,8 +17,13 @@ knows your throttle; otherwise bind **Thrust (both)** in Controls > Su-57 > Axis
 | Wheel Brakes (both, one axis), Differential | brakes for a single lever or rocker |
 | Rudder Left / Right (half axis) | two triggers or pedals as the rudder |
 | Throttle Slew | spring-centred stick moves the throttle |
+| Radar Cursor Horizontal, Vertical | mini-stick moves the radar cursor |
+| HUD Brightness, Panel Lighting | a spare dial |
 
-If an old profile still has the axes empty, use *Reset category to default* in the Controls screen.
+Buttons are set up for the T.16000M, TWCS Throttle, HOTAS Warthog and T.Flight Hotas X (section 11). On any other stick the
+trigger releases weapons. What you change in the Controls screen always wins.
+
+If an old profile still has empty axes or buttons, use *Reset category to default* in the Controls screen.
 
 ## 2. Engine start
 
@@ -33,7 +38,9 @@ Quick way: `RShift+Home`. By hand:
 After a cold start the inertial system needs 90 seconds standing still. The navigation page shows the progress. Moving
 the jet starts the alignment again, and until it is done there is no steering to waypoints.
 
-The training lesson *Engine start* goes through this one switch at a time.
+The training lesson *Engine start* goes through this one switch at a time. Lessons 4 to 14 in the Training menu teach one
+system each: take-off, displays, radar, autopilot, bombing, anti-radar missile, defence, data link and IRST, thrust
+vectoring, refuelling and emergencies.
 
 ## 3. Flight
 
@@ -52,6 +59,15 @@ Flight control modes (`LAlt+M`):
 - **DIRECT**: damping only, no limits. Also the fallback when the computer fails.
 
 Autopilot: attitude hold `A`, altitude hold `H`, return to level `Backspace`, off `LAlt+0` or a firm stick input.
+
+- **Route** (`RCtrl+A`, `AP RTE`): flies to the selected steerpoint at its planned altitude and goes on to the next one by
+  itself. After the last one it holds altitude. It banks up to 45 degrees and climbs when it is less than 150 m above the ground,
+  but it does not look ahead for mountains: check the planned altitudes.
+- **ILS approach** (`RAlt+A`, `AP ILS`): lower the gear first and fly roughly towards the runway until the ILS marks show on the
+  HUD. It turns onto the runway line, waits level for the glide path and follows it down. At 60 m above the ground it switches
+  off with a warning tone. **You land the jet yourself.**
+- **Auto-throttle** (`RCtrl+T`, `AT` and the speed on the HUD): holds the present speed, `RAlt+T` / `RShift+T` change it by
+  10 km/h. It never uses the afterburner. Moving a throttle lever or `LAlt+0` switches it off, then the levers count again.
 
 ## 4. Fuel
 
@@ -88,16 +104,36 @@ The navigation page also shows the nearest radio beacon within line of sight; st
 | R-77 / R-77M | radar-guided | R-77M: about 155 km | main bays, wings |
 | R-37M | radar-guided, against large or distant aircraft | about 285 km | wings |
 | R-73 / R-74M2 | heat-seeking, close in | R-74M2: about 40 km | side bays, wings |
-| Kh-58UShK | against radars on the ground | about 150 km | wings |
+| Kh-58UShK | against radars on the ground | about 150 km | main bays (fins folded), wings |
+| Kh-31P | against radars on the ground | DCS weapon | wings |
+| Kh-31A / Kh-35 | against ships: radar in ground mode, lock the ship first | DCS weapons | wings |
 
 Real shots are shorter: a target that turns away halves the range or worse. Missiles under the wings show on enemy radar.
 
 An R-73 or R-74M2 needs no radar lock: put the target in the seeker circle and wait for the steady tone.
 
+### S-70 Okhotnik wingman
+
+An unarmed AI drone that looks ahead while you stay back with the radar off. Fly the mission "S-70 Wingman", or place an S-70 on
+your side in the editor and run `Missions/Scripts/s70_wingman.lua` with the trigger action DO SCRIPT FILE.
+
+Orders are in the radio menu (`\`), F10 Other, S-70 Okhotnik:
+
+- Join me: it flies on your right. Its top speed is about 1000 km/h.
+- Scout 30 or 60 km ahead: it circles there. Hold here stops it where it is.
+- Go to my map marker: put a mark label with the text `S70` on the F10 map first.
+- Report contacts: a list with bearing and distance from you, and marks on the F10 map. New contacts it calls by itself.
+- Return to base. Settings: radar on or off, calls on or off.
+
 ## 7. Bombs and gun
 
 - Bombs: mode AG (`7`), dive at about 45 degrees and 900 km/h from 3,500 m, put the pipper on the target, press `Space`,
   hold the dive until the bomb is gone. The pipper does not allow for wind. Release above 1,000 m.
+- Automatic release, also from level flight: point the small HUD cross at the target and press `V`, or press `LShift+V` to
+  mark the steerpoint. A diamond shows the mark. Hold `Space` and steer until the vertical line is in the middle. **TR** counts
+  down; the bay opens and the bomb drops by itself. Let go of `Space` to stop. `LCtrl+V` clears the mark.
+- RBK-500 cluster bomb: aim it like a FAB-500.
+- Payloads named "AI only" (KAB, Kh-29, Kh-59M) cannot be aimed from this cockpit; the D key skips them.
 - Gun: mode GUN (`C`), then `Space`; or `LAlt+Space` in any mode. 150 rounds last six seconds. The stores page counts them.
 
 ## 8. Defence
@@ -108,6 +144,7 @@ The missile warning sees the rocket motor of any missile, including heat-seeking
 shows **MISSILE** (РАКЕТА) and its clock position, you hear a rising tone, and the EW page shows a red arrowhead that moves
 inwards as the time runs out. In AUTO, chaff and flares leave about 12 seconds before impact. A missile whose motor has
 burnt out is harder to see, so do not rely on it alone. `Insert` drops chaff, `Delete` flares, `E` toggles the jammer.
+`LShift+E` sets it to automatic: silent until a radar locks you or a missile is coming, off again 10 seconds after.
 
 ## 9. Emergencies
 
@@ -124,3 +161,7 @@ burnt out is harder to see, so do not rely on it alone. `Insert` drops chaff, `D
 ## 10. Default keys
 
 <!-- KEYS -->
+
+## 11. Stick and throttle layouts
+
+<!-- STICKS -->

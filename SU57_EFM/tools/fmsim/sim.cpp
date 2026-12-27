@@ -113,6 +113,7 @@ struct Sim {
     double beta() const { return asin(clamp(vb.y / V(), -1, 1)); }
 };
 
+static double casKmh(const Sim&) { return Param("FM_IAS").get(); }
 static void cmd(int c, float v) { ed_fm_set_command(c, v); }
 static void setFcs(int mode) { Param("FCS_MODE").set(mode); }
 
@@ -366,6 +367,59 @@ int main() {
         }
         P("AP return to level from 120 deg bank: end bank %.1f deg  end pitch %.1f deg  then altitude error %.1f m  mode %d\n",
           deg(phi), deg(th), dev, offline::apMode());
+    }
+    // Route (FM-14) and ILS approach (FM-16): the guidance of Systems/nav_math.lua written out again in C++.
+    auto guide = [&](double ok, double trk, double alt, double vs) {
+        Param("AP_NAV_OK").set(ok); Param("AP_NAV_TRK").set(trk); Param("AP_NAV_ALT").set(alt); Param("AP_NAV_VS").set(vs); };
+    static double atn = 0;
+    auto atReq = [&](int on, double kmh) { Param("AT_SPD").set(kmh); Param("AT_REQ").set(on); Param("AT_REQ_N").set(++atn); };
+    {
+        Sim s; s.init(3000, 800 / 3.6, rad(2)); ed_fm_set_internal_fuel(5200); throttle(0.7); setFcs(0);
+        const double wp[3][3] = {{25000, 0, 3500}, {40000, 25000, 4000}, {20000, 45000, 3000}};   // north, east, altitude
+        int i = 0; double miss = 0, near = 1e9, alt_err = 0; bool on = false;
+        while (i < 3 && s.t < 600) {
+            double dn = wp[i][0] - s.pos.x, de = wp[i][1] - s.pos.y, d = std::hypot(dn, de), gs = std::hypot(rot(s.q, s.vb).x, rot(s.q, s.vb).y);
+            guide(1, deg(std::atan2(de, dn)), wp[i][2], 0);
+            if (!on) { apReq(4); on = true; }
+            s.step(); near = std::min(near, d);
+            if (d < std::max(300.0, gs) || (near < 2500 && d > near + 200)) {
+                miss = std::max(miss, near); alt_err = std::max(alt_err, std::fabs(s.alt() - wp[i][2])); near = 1e9; ++i; }
+        }
+        P("AP route: points reached %d  largest miss %.0f m  altitude error %.0f m  mode %d\n", i, miss, alt_err, offline::apMode());
+        guide(0, 0, 0, 0); s.step();
+        P("AP route end: mode %d\n", offline::apMode());
+    }
+    {   // localizer antenna at the origin, landing north; glide path antenna 2 km before it; start 22 km out, 2 km off
+        Sim s; s.init(800, 340 / 3.6, rad(8)); s.pos = {-22000, 2000, -800}; ed_fm_set_internal_fuel(3000); throttle(0.5); setFcs(0);
+        cmd(431, 1); bool on = false; double off = 0, high = 0, spd = 0, t60 = 0;
+        while (s.t < 400) {
+            Vec3 v = rot(s.q, s.vb); double gs = std::hypot(v.x, v.y), r = std::hypot(s.pos.x + 2000, s.pos.y);
+            double trk = clamp(deg(std::atan(-s.pos.y / 1200)), -30, 30), path = -gs * std::tan(rad(3)), h = s.alt() - r * std::tan(rad(3));
+            bool gp = r < 20000 && std::fabs(deg(std::atan2(s.pos.y, -s.pos.x))) < 5;
+            guide(2, trk, 0, gp ? std::max(1.8 * path, std::min(0.0, path - 0.15 * h)) : 0);
+            if (!on && s.t > 1) { apReq(5); atReq(1, 300); on = true; }
+            if (on && s.t > 2 && offline::apMode() != 5) break;
+            off = s.pos.y; high = h; spd = casKmh(s); t60 = s.t;
+            s.step();
+        }
+        P("AP approach: ends at %.0f m  off centre line %.1f m  off glide path %.1f m  speed error %.1f km/h  after %.0f s\n", s.alt(), off, high, spd - 300, t60);
+        cmd(430, 1); guide(0, 0, 0, 0); atReq(0, 0);
+    }
+    // Auto-throttle (FM-15)
+    {
+        Sim s; s.init(3000, 750 / 3.6, rad(2)); ed_fm_set_internal_fuel(5200); throttle(0.6); setFcs(0);
+        for (int k = 0; s.t < 1; ++k) s.step();
+        apReq(2); atReq(1, 650); double lvl = 0, turn = 0;
+        while (s.t < 90) { s.step(); if (s.t > 50) lvl = std::max(lvl, std::fabs(casKmh(s) - 650)); }
+        // 2 g turn: 60 deg bank held by attitude mode
+        apReq(0); double phi = 0, th, psi;
+        for (double t0 = s.t; phi < rad(51) && s.t < t0 + 10;) { cmd(2002, 0.15f); s.step(); euler(s.q, phi, th, psi); }
+        cmd(2002, 0); for (double t0 = s.t; s.t < t0 + 0.5;) s.step();
+        apReq(1); for (double t0 = s.t; s.t < t0 + 60;) { s.step(); turn = std::max(turn, std::fabs(casKmh(s) - 650)); }
+        int held = offline::apMode();
+        P("Auto-throttle: level error %.1f km/h  in a 2 g turn %.1f km/h  load %.1f g  mode %d\n", lvl, turn, offline::nz(), held);
+        double on = Param("FM_AT").get(); throttle(0.3); for (int k = 0; k < 20; ++k) s.step();
+        P("Auto-throttle lever: before %.0f  after moving it %.0f\n", on, Param("FM_AT").get());
     }
     apReq(0);
     // Control-surface damage (roadmap FM-5): left stabilator shot off, full pull at 800 km/h.

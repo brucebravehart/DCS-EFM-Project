@@ -9,6 +9,9 @@ S = os.path.join(paths.MOD, "Cockpit", "Scripts")
 read = lambda f: open(f, encoding="utf-8").read()
 controls = read(os.path.join(S, "clickabledata.lua"))
 source = read(os.path.join(paths.ROOT, "SU57_EFM", "src", "EFM.cpp")) + "".join(map(read, glob.glob(os.path.join(S, "Systems", "*.lua"))))
+# names put together at run time: the pieces must still be in the source
+BUILT = {f"MFI_{s}_PAGE": '"MFI_" .. SIDE .. "_PAGE"' for s in "LR"} | {f"NAT_{n}": '"NAT_" .. name' for n in ("DL", "IRST", "MWS")}
+known = lambda p: f'"{p}"' in source or (p in BUILT and BUILT[p] in source)
 bad = []
 for folder, index, var in ((paths.QUICKSTART, "quickstart.lua", "planes"), (paths.TRAINING, "lessons.lua", "lessons"), (paths.CAMPAIGN, "Su-57 Black Sea Shield.cmp", "campaign")):
     L = LuaRuntime(); L.execute("_ = function(s) return s end"); L.execute(read(os.path.join(folder, index)))
@@ -31,7 +34,7 @@ for folder, index, var in ((paths.QUICKSTART, "quickstart.lua", "planes"), (path
             for code in (t.conditions[i], t.actions[i], t.func[i]):
                 if not L.eval("function(s) return (loadstring or load)(s) ~= nil end")(code): bad.append(f"{name} step {i}: {code}")
             bad += [f"{name} step {i}: no control {e}" for e in re.findall(r'"(PNT_\d+)"', t.actions[i]) if e not in controls]
-            bad += [f"{name} step {i}: no parameter {p}" for p in re.findall(r'param_in_range\("(\w+)"', t.conditions[i]) if f'"{p}"' not in source]
+            bad += [f"{name} step {i}: no parameter {p}" for p in re.findall(r'param_in_range\("(\w+)"', t.conditions[i]) if not known(p)]
             bad += [f"{name} step {i}: no text {k}" for k in re.findall(r"DictKey_\w+", t.actions[i]) if not g.dictionary[k]]
         print("ok   ", name, f"({n} steps)" if n else "")
 for b in bad: print("FAIL ", b)

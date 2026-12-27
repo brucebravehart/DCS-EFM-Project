@@ -48,8 +48,9 @@ SU57.sln                 Visual Studio solution (SU57_EFM project)
 | `Shapes/` | `Su-57.edm` exterior model (generated); `Su-57.lods` (LOD list and collision model: without it DCS loads no collision and the jet sinks through the ground); `Su-57-collision.edm` (collision shells for hits, plus collision lines named after the damage cells: the `WHEEL_F/L/R` lines the gear table's `collision_shell_name` refers to and airframe lines along the real hull, which DCS needs for body-ground contact; written by step 4 next to `Su-57.edm`); `Source/` has the OBJ, the Blender scene and render layers |
 | `Liveries/Su-57/default/` | Exterior textures (generated) plus `description.lua` |
 | `Textures/` | Gear, light glow and glass textures (generated) |
-| `Input/Su-57/` | Keyboard, joystick and mouse bindings |
+| `Input/Su-57/` | Keyboard, joystick and mouse bindings; `stick_layouts.lua` = default buttons per stick and throttle |
 | `Missions/QuickStart/` | Instant Action missions (generated) |
+| `S70.lua`, `Missions/Scripts/s70_wingman.lua` | S-70 Okhotnik AI wingman and its radio-menu orders |
 | `Skins/1/` | Module tile and main-menu art (generated) |
 | `Weapons/`, `UnitPayloads/` | Custom weapon declarations (generated; `features.lua` switches them) and default payloads |
 | `Encyclopedia/`, `Docs/CREDITS.md` | In-game encyclopedia entry and credits |
@@ -78,9 +79,10 @@ SU57.sln                 Visual Studio solution (SU57_EFM project)
 | `common/` | `paths.py` (all repository paths), `blender_edm.py` (Blender + EDM exporter helpers used by both builders) |
 | `exterior/` | `trace_3view.py` (three-view drawing -> `su57_outlines.py`), `geometry.py` (airframe shape), `make_mesh.py` (-> `su57_base.obj`), `make_textures.py` (-> livery DDS), `build_exterior.py` (Blender: scene, animation, collision, lights -> `Su-57.edm`), `render_preview.py`, `preview_uv.py` (checks) |
 | `cockpit/` | `layout.py` (where every panel, switch, gauge and lamp sits), `parts.py` / `meshlib.py` (geometry), `make_textures.py` (panel artwork from the layout), `bake.py` (materials), `build_cockpit.py` (Blender -> `Cockpit_Su-57.edm`), `make_display_art.py` (display pictures), `render_pages.py` / `render_photo.py` (previews) |
-| `menu_art/` | `render_menu_art.py` (Blender renders of the model), `make_menu_art.py` (module tile, menu background, loading screen) |
-| `missions/` | `make_quickstart.py` (writes the Instant Action, training and campaign missions from scratch) |
+| `menu_art/` | `render_clouds.py` (Blender: skies), `shots.json` (views for `exterior/render_photo.py`), `make_menu_art.py` (module tile, menu background, loading screen) |
+| `missions/` | `make_quickstart.py` (writes the Instant Action, training and campaign missions from scratch), `system_lessons.py` (lessons 4 to 14) |
 | `native/` | `dcs_build.py` (checks that the native sensors fit the installed DCS version) |
+| `drone/` | S-70 wingman: `s70_shape.py` (shape), `make_s70_textures.py` (paint), `build_s70.py` (Blender -> `su57_s70*.edm`) |
 | `kneeboard/` | `make_kneeboard.py` (kneeboard pages from the mod's own data) |
 | `sounds/` | `make_sounds.py` (synthesised engine and switch sounds, sdefs, sounder) |
 | `weapons/` | `flyout.py` (missile flyout physics -> `weapons.json`), `gen_lua.py` (-> `SU57/Weapons/SU57_Weapons.lua`) |
@@ -152,8 +154,12 @@ Only run the steps whose inputs you changed. After a mesh change run step 4 befo
 | 4 | `blender --background --python tools/exterior/build_exterior.py -- SU57/Shapes/Su-57.edm` | `Su-57.edm`, `Shapes/Source/su57_edm_setup.blend`, `SU57/Textures/*.png` |
 | 5 | `python tools/cockpit/make_textures.py`, then `make_display_art.py` | sources for step 6; `su57_mfi_*.dds`, `MFI/sprites.lua` |
 | 6 | `blender --background --python tools/cockpit/build_cockpit.py -- SU57/Cockpit/Shape/Cockpit_Su-57.edm` | `Cockpit_Su-57.edm`, `Cockpit/Shape/Source/cockpit_su57.blend` |
-| 7 | `blender --background SU57/Shapes/Source/su57_edm_setup.blend --python tools/menu_art/render_menu_art.py` | `SU57/Shapes/Source/menu_*.png` |
+| 6a | `blender --background --python tools/exterior/build_pilot.py`, then `python tools/exterior/make_textures.py --pilot` (needs step 6; then repeat step 4, which takes the cockpit and the pilot into the exterior) | `Shapes/Source/su57_pilot.blend`, `SU57/Textures/su57_pilot_*.dds` |
+| 6b | `blender --background SU57/Shapes/Source/su57_edm_setup.blend --python tools/exterior/bake_ao.py` (after step 4, before step 3) | `Shapes/Source/bake/ao_*.png` |
+| 6c | `python tools/weapons/make_missile_textures.py`, then `blender --background --python tools/weapons/build_missiles.py` | `SU57/Textures/su57_<weapon>_*.dds`, `SU57/Shapes/su57_<weapon>*` |
+| 7 | the two Blender commands at the top of `tools/menu_art/make_menu_art.py` | `SU57/Shapes/Source/menu/*.png` |
 | 8 | `python tools/menu_art/make_menu_art.py` | `SU57/Skins/1/**`, `SU57/ImagesGUI/Su-57.png` |
+| 8b | `python tools/exterior/make_flame.py` | `SU57/Textures/su57_afterburner*.dds` |
 | 9 | `python tools/missions/make_quickstart.py` | `SU57/Missions/QuickStart/*`, `SU57/Missions/Training/*` |
 | 10 | `SU57_EFM\build_mingw.bat` (UCRT64 g++ on PATH) or build `SU57_EFM` *Release / x64* in `SU57.sln` | `SU57/bin/SU57_EFM.dll` |
 | 11 | `python tools/kneeboard/make_kneeboard.py` | `SU57/Cockpit/KneeboardResources/*.dds`, `Cockpit/Scripts/KNEEBOARD/pages/*.lua` |
@@ -198,7 +204,7 @@ linear. Rotations larger than about 180° are keyed in steps (see `animate` in `
 | Arg | Part | Arg | Part |
 |---|---|---|---|
 | 0, 3, 5 | gear nose / right / left (1 = down), with doors | 26, 27 | main / side weapon bay doors (1 = open) |
-| 2 | nose-wheel steering | 28, 29 | afterburner *(no flame model yet)* |
+| 2 | nose-wheel steering | 28, 29 | afterburner: glow inside the nozzle (flame: `make_flame.py` textures) |
 | 11, 12 | flaperons L / R | 38 | canopy (1 = open) |
 | 13, 14 | LEVCON and leading-edge flap L / R | 89, 90 | nozzle area |
 | 15, 16 | stabilators L / R | 91, 92 | TVC pitch L / R |
@@ -277,7 +283,7 @@ Larger items, roughly in order of impact. Details and background are in `docs/DE
 **3D model and art**
 - [x] Exterior: weapon bay doors (args 26/27) and gear doors with dark bay liners (`DOORS` / `WELLS` in
       `build_exterior.py`). *Built into `Su-57.edm`; not yet checked in DCS.*
-- [x] Exterior: two LODs (`Su-57_lod1/2.edm`, listed in `Su-57.lods`). Afterburner flames come from DCS's own effect
+- [x] Exterior: two LODs (`Su-57_lod1/2.edm`, listed in `Su-57.lods`). Afterburner flames: own textures in DCS's own effect
       (`engines_nozzles` in `SU57.lua`); a mesh flame in `build_exterior.py` (`MESH_FLAMES`) is switched off because
       the two doubled up in game.
 - [ ] Exterior: simple damage marks exist (`DAMAGE` in `build_exterior.py`). The model is procedural; an artist-made model
@@ -329,11 +335,20 @@ Larger items, roughly in order of impact. Details and background are in `docs/DE
 - [ ] Check in DCS: controls indicator (RCtrl+Enter), sensors (`Sensors` in `SU57.lua`), cockpit near clip (`Z_test`).
 
 **Weapons**
-- [x] Own missiles (`SU57/Weapons/SU57_Weapons.lua`, from `tools/weapons`): R-77M, R-74M2, R-37M, Kh-58UShK. They use
-      stock 3D shapes. *Not yet checked in DCS*; if DCS stops while loading, set `custom_missiles = false` in
+- [x] Own missiles (`SU57/Weapons/SU57_Weapons.lua`, from `tools/weapons`): R-77M, R-74M2, R-37M, Kh-58UShK. DCS
+      starts with them (confirmed); flight *not yet checked in DCS*. If DCS stops while loading, set `custom_missiles = false` in
       `SU57/features.lua`.
 - [x] Drop tanks (PTB-2000), burnt first by the flight model (`Fuel.h`). *Not yet checked in DCS.*
-- [ ] Own 3D models for the missiles.
+- [x] Own 3D models for the missiles and the bomb, and wing pylons (`tools/weapons/build_missiles.py`). *Not yet checked in
+      DCS.*
+- [ ] Guided air-to-ground weapons: KAB-500, Kh-31, Kh-29, then own Kh-38M, Kh-69, Kh-35U, KAB-250 / UPAB-1500B and
+      "Drill" (roadmap W-10 to W-20). First question: how the player aims them (W-10).
+- [ ] Kh-58UShK in the main bays (W-14) and automatic bomb release (HUD-11).
+
+**Real Su-57 functions still missing** (roadmap, "Next: what the real Su-57 has and the mod does not")
+- [x] Autopilot: route following, auto-throttle, automatic approach (FM-14 to FM-16): built, not flown in DCS yet.
+- [ ] Research: several targets at once (AV-17), laser turrets and jammers (EW-10 to EW-12), targeting pod and thermal
+      camera (AV-18, AV-19).
 
 **Verification**
 - [x] Instant Action missions work (confirmed). - [ ] Check the module tile / menu art in DCS.

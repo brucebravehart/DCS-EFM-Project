@@ -1,6 +1,8 @@
 -- Flight aids: autopilot requests (the logic is in SU57_EFM.dll, roadmap FM-7), drag chute (FM-12),
 -- radar altimeter (AV-5) and bingo fuel (EN-4).
---   Autopilot: AP_REQ_MODE 0 off / 1 attitude hold / 2 altitude hold / 3 return to level; AP_REQ_N counts requests.
+--   Autopilot: AP_REQ_MODE 0 off / 1 attitude hold / 2 altitude hold / 3 return to level / 4 route / 5 ILS approach (guidance from
+--              Systems/nav.lua; AP_WANT = 5 asks it for the ILS); AP_REQ_N counts requests.
+--   Auto-throttle: AT_SPD km/h, AT_REQ 1 / 0, AT_REQ_N counts requests; the FM answers in FM_AT.
 --              The FM answers in FM_AP_MODE (it drops out on stick input, on the ground or in DIRECT).
 --   Chute:     CHUTE_CMD 1 = release, 2 = jettison. FM_CHUTE 0 stowed / 1 out / 2 gone (torn off above ~330 km/h).
 --   Radar altitude: RALT_M (FM_AGL, valid below 1500 m and 60 deg bank / pitch), RALT_VALID.
@@ -13,6 +15,8 @@ make_default_activity(DT)
 
 local req_n = 0
 local chute_cmd = 0
+local at_n, at_spd = 0, 0
+local appr_t = 0                                 -- s left to wait for the ILS guidance after the approach key
 local bingo = 2000
 local RALT_MAX = 1500
 
@@ -23,18 +27,26 @@ local EJECT = 83
 local eject_hold = (tonumber(plugin_option("ejectHoldTenths", 10)) or 10) / 10
 local eject_t, eject_sent = nil, 0
 
-for _, c in ipairs({ "APAtt", "APAlt", "APLevel", "APOff", "DragChute", "BingoUp", "BingoDown", "BingoKnob", "EjectHold" }) do
+for _, c in ipairs({ "APAtt", "APAlt", "APLevel", "APOff", "DragChute", "BingoUp", "BingoDown", "BingoKnob", "EjectHold",
+                     "APRoute", "APApproach", "ATToggle", "ATUp", "ATDown" }) do
 	dev:listen_command(device_commands[c])
 end
 
+local function at_request(want)
+	at_n = at_n + 1
+	setp("AT_SPD", at_spd); setp("AT_REQ", want); setp("AT_REQ_N", at_n)
+end
+
 local function ap_request(mode)
+	appr_t = 0; setp("AP_WANT", mode)
 	req_n = req_n + 1
 	setp("AP_REQ_MODE", mode)
 	setp("AP_REQ_N", req_n)
 end
 
 function post_initialize()
-	setp("AP_REQ_MODE", 0); setp("AP_REQ_N", 0); setp("CHUTE_CMD", 0)
+	setp("AP_REQ_MODE", 0); setp("AP_REQ_N", 0); setp("CHUTE_CMD", 0); setp("AP_WANT", 0)
+	setp("AT_REQ", 0); setp("AT_REQ_N", 0); setp("AT_SPD", 0)
 	bingo = tonumber(aircraft_property("BINGO")) or 2000
 	set_arg(156, bingo / 10000)
 	dev_log("ME BINGO=" .. tostring(aircraft_property("BINGO")) .. " bingo=" .. bingo)
@@ -55,7 +67,15 @@ function SetCommand(command, value)
 	if command == C.APAtt then ap_request(getp("FM_AP_MODE") == 1 and 0 or 1)       -- the keys toggle
 	elseif command == C.APAlt then ap_request(getp("FM_AP_MODE") == 2 and 0 or 2)
 	elseif command == C.APLevel then ap_request(3)
-	elseif command == C.APOff then ap_request(0)
+	elseif command == C.APOff then ap_request(0); at_request(0)
+	elseif command == C.APRoute then ap_request(getp("FM_AP_MODE") == 4 and 0 or 4)
+	elseif command == C.APApproach then
+		if getp("FM_AP_MODE") == 5 then ap_request(0) else setp("AP_WANT", 5); appr_t = 1 end
+	elseif command == C.ATToggle then
+		at_spd = math.floor(getp("FM_IAS") / 10 + 0.5) * 10
+		at_request(getp("FM_AT") > 0.5 and 0 or 1)
+	elseif command == C.ATUp then at_spd = math.min(1400, at_spd + 10); setp("AT_SPD", at_spd)
+	elseif command == C.ATDown then at_spd = math.max(220, at_spd - 10); setp("AT_SPD", at_spd)
 	elseif command == C.DragChute then
 		-- first press releases the chute, the second jettisons it (on the runway, before taxiing off)
 		local st = getp("FM_CHUTE")
@@ -74,6 +94,12 @@ function update()
 		setp("EJECT_HOLD", math.min(1, eject_t / math.max(0.1, eject_hold)))
 		if eject_t >= eject_hold and eject_sent < 3 then dispatch_action(nil, EJECT); eject_sent = eject_sent + 1 end
 	else setp("EJECT_HOLD", 0) end
+	-- approach key: wait up to a second for Systems/nav.lua to offer the ILS, then ask the FM
+	if appr_t > 0 then
+		appr_t = appr_t - DT
+		if getp("AP_NAV_OK") == 2 then ap_request(5) elseif appr_t <= 0 then setp("AP_WANT", 0) end
+	end
+	setp("AT_ON", getp("FM_AT"))
 	-- radar altimeter: needs DC power, works up to 1500 m and within 60 deg of level
 	local agl = getp("FM_AGL")
 	local roll, pitch = math.abs(getp("FM_ROLL")), math.abs(getp("FM_PITCH"))
@@ -83,7 +109,7 @@ function update()
 	-- bingo
 	setp("BINGO_KG", bingo)
 	setp("LAMP_BINGO", (dc_power() and getp("FM_FUEL") < bingo and getp("FM_WOW") < 0.5) and 1 or 0)
-	-- autopilot annunciation for the HUD / MFI: 1 ATT, 2 ALT, 3 LVL
+	-- autopilot annunciation for the HUD / MFI: 1 ATT, 2 ALT, 3 LVL, 4 RTE, 5 ILS
 	setp("AP_MODE", ac_power() and getp("FM_AP_MODE") or 0)
 end
 

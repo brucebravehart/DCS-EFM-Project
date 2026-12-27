@@ -28,6 +28,7 @@ function SetCommand(command, value)
 	elseif command == C.LandTaxi then landtaxi = math.floor(value * 2 + 0.5); set_arg(127, landtaxi / 2)   -- 0 off, 1 taxi, 2 landing
 	elseif command == C.Formation then formation = math.max(0, math.min(1, value)); set_arg(128, formation)
 	elseif command == C.PanelLights then panel = math.max(0, math.min(1, value)); set_arg(129, panel)
+	elseif command == C.PanelLightsAxis then panel = (1 - value) / 2; set_arg(129, panel)                      -- forward = bright
 	elseif command == C.FloodLight then flood = math.max(0, math.min(1, value)); set_arg(130, flood)
 	end
 end
@@ -48,5 +49,11 @@ function update()
 	set_arg(300, pwr and panel or 0)                                          -- panel backlighting (cockpit model glow)
 	set_arg(301, pwr and flood or 0)                                          -- flood light brightness
 end
+
+local C = device_commands
+dev:listen_command(C.PanelLightsAxis)
+switch_keys(dev, { [C.NavLightsToggle] = { { C.NavLights, 125 } }, [C.AntiCollToggle] = { { C.AntiColl, 126 } },
+                   [C.LandTaxiCycle] = { { C.LandTaxi, 127 }, steps = { 0, 0.5, 1 } }, [C.FormationCycle] = { { C.Formation, 128 }, steps = { 0, 0.5, 1 } },
+                   [C.PanelLightsCycle] = { { C.PanelLights, 129 }, steps = { 0, 0.5, 1 } }, [C.FloodLightCycle] = { { C.FloodLight, 130 }, steps = { 0, 0.5, 1 } } })
 
 need_to_be_closed = false

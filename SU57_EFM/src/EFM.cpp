@@ -61,8 +61,10 @@ struct Plane {
     double ias = 0, ias_frozen = 0;
     // Autopilot (roadmap FM-7): 0 off, 1 attitude hold, 2 altitude hold, 3 return to level.
     int ap_mode = 0; double ap_h = 0, ap_theta = 0, ap_phi = 0, ap_req_seen = 0;
+    bool at_on = false; double at_req_seen = 0, at_i = 0, at_out = 0, at_v = 0, at_acc = 0, at_lever[2] = {0, 0};   // auto-throttle
     // Drag chute (roadmap FM-12): 0 stowed, 1 out, 2 jettisoned or torn off. chute_arg = how far it is open.
     int chute = 0; double chute_arg = 0;
+    double fan[2] = {0, 0};                        // engine rotation for the 3D model, turns
     double hyd_avail = 1;   // hydraulic rate available from the pumps (1 normal, 0.35 windmilling only)
     Vec3 F_dcs, M_dcs;
     Plane() { for (double& v : integrity) v = 1; }
@@ -80,6 +82,8 @@ Param p_fcs_mode("FCS_MODE"), p_apu_sw("APU_SWITCH"), p_start_L("ENG_START_L"), 
 // state so the cockpit switches follow it (roadmap EN-8): 0 idle, 1 autostart running, 2 autostop (held 1 s).
 // Autopilot request (Systems/autopilot.lua): AP_REQ_N counts key presses, AP_REQ_MODE is the mode asked for.
 // Drag chute: CHUTE_CMD 1 = release, 2 = jettison.
+Param p_nav_ok("AP_NAV_OK"), p_nav_trk("AP_NAV_TRK"), p_nav_alt("AP_NAV_ALT"), p_nav_vs("AP_NAV_VS"),   // Systems/nav.lua
+      p_at_n("AT_REQ_N"), p_at_req("AT_REQ"), p_at_spd("AT_SPD"), x_at("FM_AT");                                  // auto-throttle
 Param p_ap_n("AP_REQ_N"), p_ap_mode("AP_REQ_MODE"), p_chute("CHUTE_CMD");
 Param x_ap("FM_AP_MODE"), x_chute("FM_CHUTE"), x_chute_arg("FM_CHUTE_ARG"),
       x_fail_engL("FM_FAIL_ENG_L"), x_fail_engR("FM_FAIL_ENG_R"), x_fail_genL("FM_FAIL_GEN_L"),
@@ -204,7 +208,7 @@ void exportParams() {
     x_wow.set(P.wow ? 1 : 0); x_bayM.set(P.bay_main); x_bayS.set(P.bay_side);
     x_pedal.set(P.pedal); x_trimP.set(P.trim_p); x_trimR.set(P.trim_r); x_trimY.set(P.trim_y);
     x_auto.set(P.autostart ? 1 : (autostop_t > 0 ? 2 : 0));
-    x_agl.set(P.agl); x_ap.set(P.ap_mode); x_chute.set(P.chute); x_chute_arg.set(P.chute_arg);
+    x_agl.set(P.agl); x_ap.set(P.ap_mode); x_at.set(P.at_on ? 1 : 0); x_chute.set(P.chute); x_chute_arg.set(P.chute_arg);
     x_fail_engL.set(P.fail_eng[0]); x_fail_engR.set(P.fail_eng[1]); x_fail_genL.set(P.fail_gen[0]);
     x_fail_genR.set(P.fail_gen[1]); x_fail_hyd.set(P.fail_hyd); x_fail_fcs.set(P.fail_fcs);
     x_fail_gear.set(P.fail_gear); x_fail_pitot.set(P.fail_pitot); x_fail_hyd2.set(P.fail_hyd2);
@@ -237,14 +241,26 @@ void autopilot(Plane& s, int fcs_mode, FcsInput& fi) {
         s.ap_req_seen = n;
         int m = (int)(p_ap_mode.get() + 0.5);
         if (m == 0 || s.wow || fcs_mode == 2) s.ap_mode = 0;
+        else if (m >= 4 && (int)(p_nav_ok.get() + 0.5) != m - 3) {}               // no route / no ILS: no change
         else if (m == 3 || attitude_ok) {
             s.ap_mode = m; s.ap_h = s.alt; s.ap_theta = s.theta;
-            s.ap_phi = std::fabs(s.phi) < rad(7) || m == 3 ? 0 : s.phi;
+            s.ap_phi = std::fabs(s.phi) < rad(7) || m >= 3 ? 0 : s.phi;
         }
     }
     if (s.ap_mode == 0) return;
     bool stick = std::fabs(s.stick_p) > data::ap_stick_out || std::fabs(s.stick_r) > data::ap_stick_out;
     if (stick || s.wow || fcs_mode == 2 || (s.ap_mode != 3 && std::fabs(s.phi) > rad(75))) { s.ap_mode = 0; return; }
+    // Route (4) and ILS approach (5): Systems/nav.lua gives the course over the ground and an altitude or a vertical
+    // speed. When it has nothing left to follow, altitude hold with the wings level takes over.
+    bool guided = s.ap_mode >= 4;
+    if (guided && (int)(p_nav_ok.get() + 0.5) != s.ap_mode - 3) { s.ap_mode = 2; s.ap_h = s.alt; s.ap_phi = 0; guided = false; }
+    if (s.ap_mode == 5 && s.agl < data::ap_decision_h) { s.ap_mode = 0; return; }
+    if (guided) {
+        double gs = std::hypot(w_vel.x, w_vel.z), track = std::atan2(w_vel.z, w_vel.x);
+        double turn = data::ap_trk_gain * wrapPi(rad(p_nav_trk.get()) - track);
+        double lim = rad(s.ap_mode == 4 ? data::ap_bank_route : data::ap_bank_appr);
+        s.ap_phi = clamp(std::atan(gs * turn / G0), -lim, lim);
+    }
     double V = std::max(s.V, 50.0), cphi = std::cos(s.phi), cth = std::cos(s.theta);
     double gamma = std::asin(clamp(s.vvi / V, -1, 1));
     double ephi = wrapPi(s.ap_phi - s.phi);
@@ -256,6 +272,11 @@ void autopilot(Plane& s, int fcs_mode, FcsInput& fi) {
         fi.ap_nz = nz_base + V * q_des / G0;
     } else {
         double vs = s.ap_mode == 2 ? clamp(data::ap_alt_gain * (s.ap_h - s.alt), -data::ap_vs_max, data::ap_vs_max) : 0;
+        if (s.ap_mode == 4) {
+            double want = p_nav_alt.get();                               // 0: the waypoint has no usable altitude
+            vs = clamp(data::ap_alt_gain * ((want > 0 ? want : s.ap_h) - s.alt), -data::ap_vs_route, data::ap_vs_route);
+            if (s.agl < data::ap_min_agl) vs = std::max(vs, 10.0);
+        } else if (s.ap_mode == 5) vs = clamp(p_nav_vs.get(), -10.0, 0.0);
         gamma_cmd = std::asin(clamp(vs / V, -0.5, 0.5));
         fi.ap_nz = nz_base + V / G0 * 1.0 * (gamma_cmd - gamma);
         if (s.ap_mode == 3) {
@@ -264,6 +285,26 @@ void autopilot(Plane& s, int fcs_mode, FcsInput& fi) {
         }
     }
     fi.ap = true;
+}
+
+// Auto-throttle (roadmap FM-15): holds the indicated speed AT_SPD (km/h) with dry thrust. The levers stay where they
+// are; moving one, landing, or losing an engine or the air data ends it and the levers count again.
+void autoThrottle(Plane& s, double dt) {
+    double v = s.ias / 3.6;
+    s.at_acc += ((v - s.at_v) / dt - s.at_acc) * std::min(1.0, dt / 0.5); s.at_v = v;
+    double n = p_at_n.get();
+    bool can = !s.wow && s.eng[0].running() && s.eng[1].running() && !s.fail_pitot;
+    if (n != s.at_req_seen) {
+        s.at_req_seen = n; bool want = p_at_req.get() > 0.5 && can;
+        if (want && !s.at_on) { s.at_acc = 0; s.at_i = std::min(0.5 * (s.thr[0] + s.thr[1]), data::at_max); s.at_lever[0] = s.thr[0]; s.at_lever[1] = s.thr[1]; }
+        s.at_on = want;
+    }
+    for (int i = 0; i < 2; ++i) if (std::fabs(s.thr[i] - s.at_lever[i]) > data::at_lever_out) s.at_on = false;
+    if (!can) s.at_on = false;
+    if (!s.at_on) return;
+    double e = clamp(p_at_spd.get() / 3.6 - v, -20, 20), raw = s.at_i + data::at_kp * e - data::at_kd * s.at_acc;
+    s.at_out = clamp(raw, 0.0, data::at_max);
+    if ((raw < data::at_max || e < 0) && (raw > 0 || e > 0)) s.at_i = clamp(s.at_i + data::at_ki * e * dt, 0.0, data::at_max);
 }
 } // namespace
 
@@ -298,6 +339,7 @@ EFM_API void ed_fm_simulate(double dt) {
     if (p_start_R.get() > 0.5) s.eng[1].startCmd();
     s.apu_rpm = rateLimit(s.apu_rpm, s.apu_on ? 1.0 : 0.0, s.apu_on ? 0.08 : 0.15, dt);
     bool fuel_ok = s.fuel.total() > 1.0 || s.unlimited_fuel;
+    autoThrottle(s, dt);
     double cut[2] = {p_cut_L.get(), p_cut_R.get()};
     for (int i = 0; i < 2; ++i) {
         bool air_src = s.apu_rpm > 0.9 || s.eng[1 - i].n2() > 0.6;
@@ -305,7 +347,7 @@ EFM_API void ed_fm_simulate(double dt) {
         bool handle = (i ? p_fire_R : p_fire_L).get() > 0.5;
         bool cut_i = (cut[i] > 0.5 && !s.autostart) || handle;
         engineFire(s, i, handle, dt);
-        s.eng[i].update(dt, s.thr[i], s.mach, s.alt, s.T_amb,
+        s.eng[i].update(dt, s.at_on ? s.at_out : s.thr[i], s.mach, s.alt, s.T_amb,
                         fuel_ok && !cut_i && !s.fail_eng[i] && s.burn[i] > 0.05, air_src);
     }
     // Hydraulic pressure: engine-driven pumps at idle or above (or the APU on the ground) give full rate; a
@@ -334,6 +376,9 @@ EFM_API void ed_fm_simulate(double dt) {
     if (s.chute == 0 && ccmd == 1) s.chute = 1;
     if (s.chute == 1 && (ccmd == 2 || s.V > data::chute_v_tear)) s.chute = 2;
     s.chute_arg = s.chute == 1 ? rateLimit(s.chute_arg, 1.0, 1.0 / data::chute_open_s, dt) : 0.0;
+    // Visible fan and turbine (args 324 / 325, one turn = 0..1). About 4 turns/s at full speed: at the real 180 the picture
+    // rate would show a random blade position every frame.
+    for (int i = 0; i < 2; ++i) s.fan[i] = std::fmod(s.fan[i] + 4.2 * std::max(0.0, s.eng[i].n2()) * dt, 1.0);
     s.canopy = rateLimit(s.canopy, s.canopy_open ? 1.0 : 0.0, 1.0 / 5.0, dt);
     s.bay_main = rateLimit(s.bay_main, p_bay_main_cmd.get() > 0.5 ? 1.0 : 0.0, 1.0 / 0.9, dt);
     s.bay_side = rateLimit(s.bay_side, p_bay_side_cmd.get() > 0.5 ? 1.0 : 0.0, 1.0 / 0.6, dt);
@@ -542,6 +587,7 @@ EFM_API void ed_fm_set_draw_args_v2(float* a, size_t n) {
     a[89] = (float)s.eng[0].nozzleArea(); a[90] = (float)s.eng[1].nozzleArea();
     a[91] = nrm(f.tvc_pL, data::tvc_max); a[92] = nrm(f.tvc_pR, data::tvc_max);
     a[93] = nrm(f.tvc_yL, data::tvc_max); a[94] = nrm(f.tvc_yR, data::tvc_max);
+    a[324] = (float)s.fan[0]; a[325] = (float)s.fan[1];                  // fan and turbine, left / right
     a[337] = 1;                                                          // flown by this flight model (AiDoors.cpp)
     a[35] = (float)s.chute_arg;                                          // drag chute (FM-12)
 }
@@ -630,7 +676,7 @@ static void resetSpawn() {
     for (double& c : P.susp_comp) c = 0;
     P.wow = false; P.nz = 1; P.ny = 0; autostop_t = 0;
     clearFailures();
-    P.ap_mode = 0; P.ap_req_seen = p_ap_n.get(); P.chute = 0; P.chute_arg = 0;
+    P.ap_mode = 0; P.ap_req_seen = p_ap_n.get(); P.at_on = false; P.at_req_seen = p_at_n.get(); P.at_acc = 0; P.chute = 0; P.chute_arg = 0;
 }
 static void resetCommon() {
     resetSpawn();

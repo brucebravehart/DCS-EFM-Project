@@ -22,6 +22,7 @@ end
 
 function SetCommand(command, value)
 	if command == device_commands.HUDBright then bright = math.max(0, math.min(1, value)); set_arg(147, bright)
+	elseif command == device_commands.HUDBrightAxis then bright = (1 - value) / 2; set_arg(147, bright)       -- forward = bright
 	elseif command == device_commands.HUDMode then set_arg(148, on(value) and 1 or 0); if on(value) then declutter = not declutter end
 	elseif command == device_commands.ShowControls then if on(value) then show_controls = not show_controls end
 	end
@@ -67,5 +68,8 @@ function update()
 	setp("HUD_AOAB_VIS", (power and getp("GEAR_STATE") > 1.5 and getp("FM_WOW") < 0.5) and 1 or 0)
 	setp("HUD_AOAB_X", cx - 0.14); setp("HUD_AOAB_Y", cy - off)
 end
+
+dev:listen_command(device_commands.HUDBrightAxis)
+switch_keys(dev, { [device_commands.HUDBrightCycle] = { { device_commands.HUDBright, 147, 1 }, steps = { 0.3, 0.6, 1 } } })
 
 need_to_be_closed = false

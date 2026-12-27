@@ -1,0 +1,9 @@
+-- Written by tools/drone/build_s70.py
+model = {
+	lods = {
+		{ "su57_s70.edm", 150.0 };
+		{ "su57_s70_lod1.edm", 1500.0 };
+		{ "su57_s70_lod2.edm", 100000.0 };
+	};
+	collision_shell = "su57_s70-collision.edm";
+}

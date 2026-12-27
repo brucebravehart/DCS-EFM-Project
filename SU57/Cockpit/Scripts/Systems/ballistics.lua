@@ -52,6 +52,41 @@ function BALL.impact(b, x, y, z, vx, vy, vz, ground, dt, t_max)
 	return nil
 end
 
+-- Automatic release (CCRP, roadmap HUD-11): how far the impact point (ix, iz) still has to move along the ground track to
+-- reach the mark (mx, mz). Returns metres to go, metres the mark lies right of the track, seconds to go.
+function BALL.ccrp(mx, mz, ix, iz, vx, vz)
+	local v = math.max(1, math.sqrt(vx * vx + vz * vz))
+	local dn, de = mx - ix, mz - iz
+	local along, right = (dn * vx + de * vz) / v, (de * vx - dn * vz) / v
+	return along, right, along / v
+end
+
+-- Direction (north, up, east) of a line of sight given by to_body()'s angles: its inverse.
+function BALL.from_body(az, el, hdg, pitch, roll)
+	local h, p, r = math.rad(hdg), math.rad(pitch), math.rad(roll)
+	local f, rr, uu = math.cos(el) * math.cos(az), math.cos(el) * math.sin(az), math.sin(el)
+	local right, u = rr * math.cos(r) + uu * math.sin(r), uu * math.cos(r) - rr * math.sin(r)
+	local fwd = f * math.cos(p) - u * math.sin(p)
+	return fwd * math.cos(h) - right * math.sin(h), f * math.sin(p) + u * math.cos(p), fwd * math.sin(h) + right * math.cos(h)
+end
+
+-- Where the line from (x, y, z) along (dn, du, de) meets the ground: x, y, z; nil beyond reach (m).
+function BALL.sight(x, y, z, dn, du, de, ground, reach)
+	local a, step = 0, 100
+	while a < (reach or 30000) do
+		local b = a + step
+		if y + du * b <= ground(x + dn * b, z + de * b) then
+			for _ = 1, 10 do
+				local m = (a + b) / 2
+				if y + du * m <= ground(x + dn * m, z + de * m) then b = m else a = m end
+			end
+			return x + dn * b, ground(x + dn * b, z + de * b), z + de * b
+		end
+		a = b
+	end
+	return nil
+end
+
 -- World offset (north, up, east) -> angles seen from the cockpit: azimuth (+ right) and elevation (+ up) from the
 -- aircraft axis, radians. hdg, pitch, roll in degrees (roll + = right wing down).
 function BALL.to_body(dn, du, de, hdg, pitch, roll)

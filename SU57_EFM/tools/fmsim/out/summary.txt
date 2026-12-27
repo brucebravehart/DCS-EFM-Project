@@ -40,9 +40,14 @@ Respawn after wing + fin damage, hands-off 30 s: max bank 0.0 deg
 AP altitude hold M0.8 6 km, 60 s: max altitude error 0.8 m  mode 2
 AP stick input disengages: mode 0
 AP return to level from 120 deg bank: end bank 0.0 deg  end pitch 1.3 deg  then altitude error 0.6 m  mode 2
+AP route: points reached 3  largest miss 318 m  altitude error 0 m  mode 4
+AP route end: mode 2
+AP approach: ends at 60 m  off centre line -0.0 m  off glide path -0.0 m  speed error 0.0 km/h  after 225 s
+Auto-throttle: level error 0.2 km/h  in a 2 g turn 2.4 km/h  load 1.9 g  mode 1
+Auto-throttle lever: before 1  after moving it 0
 
 == Damage and failures ==
-Left stabilator shot off, full pull 800 km/h: nz 9.6  max roll rate 0.2 deg/s
+Left stabilator shot off, full pull 800 km/h: nz 9.7  max roll rate 0.2 deg/s
 Failure ENG_L, 6 s: thrust L -676 N  R 58327 N
 Windmill both engines out, 6 km M0.8, 40 s: N2 18 %  hydraulics 0.35
 Windmill air start 1.5 km M0.85 (no APU, no cross-bleed): left engine state 3 (3 = running)  N2 79 %

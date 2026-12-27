@@ -55,4 +55,6 @@ function update()
 	setp("LAMP_FCS_DIR",  mode == DIRECT and 1 or 0)
 end
 
+switch_keys(dev, { [device_commands.TVCToggle] = { { device_commands.TVCEnable, 117, 1 } } })
+
 need_to_be_closed = false

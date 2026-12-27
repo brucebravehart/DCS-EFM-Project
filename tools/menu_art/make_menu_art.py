@@ -1,184 +1,105 @@
-"""Builds the Su-57 module images for the DCS main menu from the Blender layers of render_menu_art.py.
+"""Composes the Su-57's module images in the layout of the stock DCS modules (own renders only, no DCS artwork):
 
-    python tools/menu_art/make_menu_art.py          (needs numpy + pillow)
+    Skins/1/ME/base-menu-window.png    main menu: two jets over a cloud deck
+    Skins/1/ME/loading-window.png      loading: the jet breaks out of a strip of sky on black
+    Skins/1/ME/BackGround-Su-57.png    the same, module background
+    Skins/1/ME/briefing-map-default.png, MainMenulogo.png, Skins/1/icon*.png, ImagesGUI/Su-57.png
 
-Writes SU57/Skins/1/:
-    icon.png, icon_active.png, icon_select.png (86x86), icon 76x76.png, icon-38x38.png   module tile
-    ME/base-menu-window.png, ME/loading-window.png (2560x2048), ME/MainMenulogo.png (256x128)
+    blender --background --python tools/menu_art/render_clouds.py -- SU57/Shapes/Source/menu
+    echo {} > cams.json
+    blender --background SU57/Shapes/Source/su57_edm_setup.blend --python tools/exterior/render_photo.py -- cams.json tools/menu_art/shots.json SU57/Shapes/Source/menu
+    .venv/Scripts/python.exe tools/menu_art/make_menu_art.py
 """
 import os, sys
+
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # tools/
+from scipy import ndimage
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from common import paths
 
-SRC = paths.SHAPES_SRC
-SKIN = paths.SKIN
-ME = os.path.join(SKIN, "ME")
-rng = np.random.default_rng(57)
+SRC = os.path.join(paths.SHAPES_SRC, "menu"); SKIN = os.path.join(paths.MOD, "Skins", "1"); ME = os.path.join(SKIN, "ME"); W, H = 2560, 2048; STRIP_TOP = 300        # row of the strip sky where the band starts
+F = lambda im: np.asarray(im, np.float32) / 255
+U = lambda a: Image.fromarray(np.clip(a * 255 + .5, 0, 255).astype(np.uint8))
+font = lambda px, name="ariblk.ttf": ImageFont.truetype("C:/Windows/Fonts/" + name, px)
+blur = lambda a, s: ndimage.gaussian_filter(a, (s, s, 0) if a.ndim == 3 else s)
 
-def font(size, bold=True):
-    for name in (("bahnschrift.ttf",) if bold else ()) + ("arialbd.ttf" if bold else "arial.ttf", "segoeuib.ttf"):
-        try:
-            f = ImageFont.truetype(os.path.join(os.environ.get("WINDIR", "C:/Windows"), "Fonts", name), size)
-            if name == "bahnschrift.ttf":
-                try: f.set_variation_by_name("Bold Condensed" if bold else "Regular")
-                except Exception: pass
-            return f
-        except OSError:
-            continue
-    return ImageFont.load_default()
 
-def lerp(a, b, t): return a + (b - a) * t
+def layer(name, width):
+    im = Image.open(os.path.join(SRC, f"r_{name}.png")).convert("RGBA"); im = im.crop(im.getbbox()); return im.resize((int(width), int(im.height * width / im.width)), Image.LANCZOS)
 
-# ---------------------------------------------------------------- backgrounds
-def noise(w, h, scales=((8, 0.5), (24, 0.3), (80, 0.2))):
-    """Smooth value noise in [0, 1] (sum of upscaled random grids)."""
-    acc = np.zeros((h, w))
-    for cells, amp in scales:
-        g = rng.random((max(2, h * cells // w), cells))
-        acc += amp * np.asarray(Image.fromarray((g * 255).astype(np.uint8)).resize((w, h), Image.BICUBIC)) / 255
-    acc -= acc.min(); return acc / acc.max()
 
-def sky(w, h, horizon, top, mid, haze, sea_hi, sea_lo, cloud_col, cloud_amt=0.55, sun=None):
-    y = np.linspace(0, 1, h)[:, None]
-    hz = horizon
-    t_sky = np.clip(y / hz, 0, 1) ** 1.6
-    img = np.zeros((h, w, 3))
-    for c in range(3):
-        upper = np.where(t_sky < 0.6, lerp(top[c], mid[c], t_sky / 0.6), lerp(mid[c], haze[c], (t_sky - 0.6) / 0.4))
-        t_sea = np.clip((y - hz) / (1 - hz), 0, 1) ** 0.7
-        lower = lerp(sea_hi[c], sea_lo[c], t_sea)
-        img[:, :, c] = np.where(y < hz, upper, lower) * np.ones((1, w))
-    # cloud deck: stretched noise, thicker towards the horizon
-    n = noise(w, h)
-    n = np.asarray(Image.fromarray((n * 255).astype(np.uint8)).resize((w, h))) / 255
-    band = np.exp(-((y - hz * 0.78) / 0.16) ** 2) * cloud_amt + np.exp(-((y - hz * 0.35) / 0.12) ** 2) * cloud_amt * 0.4
-    a = np.clip((n - 0.45) * 2.6, 0, 1) * band * (y < hz)
-    img = img * (1 - a[..., None]) + np.array(cloud_col)[None, None] * a[..., None]
-    # sea glitter / texture
-    s = noise(w, h, ((120, 0.6), (400, 0.4)))
-    img += ((y > hz) * (s - 0.5) * 0.05)[..., None]
-    if sun:
-        sx, sy, sr, sc_ = sun
-        yy, xx = np.mgrid[0:h, 0:w]
-        d = np.hypot((xx - sx * w) / w, (yy - sy * h) / w)
-        glow = np.exp(-(d / sr) ** 2)
-        img = img + glow[..., None] * np.array(sc_)[None, None]
-    # vignette
-    yy, xx = np.mgrid[0:h, 0:w]
-    r = np.hypot((xx / w - 0.5) * 1.2, (yy / h - 0.5))
-    img *= (1 - 0.45 * np.clip(r - 0.25, 0, 1) ** 1.5)[..., None]
-    return Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8), "RGB").convert("RGBA")
+def put(bg, im, centre, haze=0.0, tint=(1, 1, 1), soft=0.0, wrap=.35):
+    """Lay the jet into the picture: colour of the air in front of it, light of the sky wrapping round its edge."""
+    a = F(im); x, y = int(centre[0] - im.width / 2), int(centre[1] - im.height / 2); pad = 40; full = np.zeros((bg.shape[0] + 2 * pad, bg.shape[1] + 2 * pad, 4), np.float32)
+    x0, y0 = max(0, x + pad), max(0, y + pad); part = a[y0 - y - pad:, x0 - x - pad:][:full.shape[0] - y0, :full.shape[1] - x0]; part = part.copy(); part[..., :3] *= part[..., 3:]; full[y0:y0 + part.shape[0], x0:x0 + part.shape[1]] = part; full = full[pad:-pad, pad:-pad]
+    if soft: full = blur(full, soft)
+    al = full[..., 3:]; c = full[..., :3] * tint; air = blur(bg, 60); c = c * (1 - haze) + air * haze * al; edge = al * np.clip(1 - blur(al[..., 0], 7)[..., None], 0, 1) * 2; c = c + air * edge * wrap * .5
+    return bg * (1 - al) + c
 
-def place(bg, layer, centre, width, tint=None, shadow=True):
-    im = Image.open(os.path.join(SRC, layer)).convert("RGBA")
-    im = im.crop(im.getbbox())
-    s = width / im.width
-    im = im.resize((int(im.width * s), int(im.height * s)), Image.LANCZOS)
-    if tint:
-        arr = np.asarray(im).astype(float)
-        arr[..., :3] = arr[..., :3] * (1 - tint[3]) + np.array(tint[:3]) * 255 * tint[3]
-        im = Image.fromarray(arr.astype(np.uint8), "RGBA")
-    x, y = int(centre[0] - im.width / 2), int(centre[1] - im.height / 2)
-    bg.alpha_composite(im, (x, y))
-    return bg
 
-def caption(img, text, sub, xy, size, col=(235, 238, 242)):
-    d = ImageDraw.Draw(img)
-    f1, f2 = font(size), font(int(size * 0.32), bold=False)
-    for o, c in (((4, 4), (0, 0, 0, 120)), ((0, 0), col + (255,))):
-        d.text((xy[0] + o[0], xy[1] + o[1]), text, font=f1, fill=c)
-    if sub:
-        d.text((xy[0] + 6, xy[1] + size * 1.08), sub, font=f2, fill=col + (210,))
+def finish(a, vig=.35, grain=.012, contrast=1.10, sat=1.08, seed=1):
+    """Photo finish: glow of the highlights, contrast, vignette, a little grain."""
+    lum = a.mean(-1, keepdims=True); a = a + blur(np.clip(a - .72, 0, 1), 26) * .35; a = lum + (a - lum) * sat; a = (a - .42) * contrast + .42; a = a + np.array((.010, .016, .026)) * np.clip(1 - a * 3, 0, 1)
+    h, w = a.shape[:2]; y, x = np.mgrid[:h, :w]; r = np.hypot((x / w - .5) * 1.05, (y / h - .5) * 1.1); a = a * (1 - vig * np.clip((r - .28) / .5, 0, 1) ** 1.6)[..., None]
+    return a + ndimage.gaussian_filter(np.random.default_rng(seed).standard_normal((h, w)), .7)[..., None] * grain
 
-# ---------------------------------------------------------------- icon
-def icon(border=None, size=86, ss=4):
-    S = size * ss
-    im = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    m = int(S * 0.05); r = int(S * 0.13)
-    # badge body: vertical gradient, Russian-blue to dark slate
-    grad = np.linspace(0, 1, S)[:, None, None]
-    body = lerp(np.array([62, 96, 140]), np.array([18, 28, 44]), grad) * np.ones((1, S, 1))
-    body = Image.fromarray(body.astype(np.uint8), "RGB").convert("RGBA")
-    mask = Image.new("L", (S, S), 0)
-    ImageDraw.Draw(mask).rounded_rectangle((m, m, S - m, S - m), r, fill=255)
-    # drop shadow
-    sh = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    ImageDraw.Draw(sh).rounded_rectangle((m + 6, m + 10, S - m + 6, S - m + 10), r, fill=(0, 0, 0, 140))
-    im.alpha_composite(sh.filter(ImageFilter.GaussianBlur(ss * 2)))
-    im.paste(body, (0, 0), mask)
-    # plan-view silhouette, nose up
-    plan = Image.open(os.path.join(SRC, "menu_plan.png")).convert("RGBA").rotate(-90, expand=True)
-    plan = plan.crop(plan.getbbox())
-    h = int(S * 0.56); plan = plan.resize((int(plan.width * h / plan.height), h), Image.LANCZOS)
-    a = np.asarray(plan)[..., 3]
-    sil = Image.new("RGBA", plan.size, (240, 244, 248, 255)); sil.putalpha(Image.fromarray(a))
-    glow = Image.new("RGBA", plan.size, (0, 0, 0, 0)); glow.putalpha(Image.fromarray((a * 0.6).astype(np.uint8)))
-    px, py = (S - plan.width) // 2, int(S * 0.10)
-    tmp = Image.new("RGBA", (S, S), (0, 0, 0, 0)); tmp.alpha_composite(glow, (px + ss * 2, py + ss * 3))
-    im.alpha_composite(tmp.filter(ImageFilter.GaussianBlur(ss * 2)))
-    im.alpha_composite(sil, (px, py))
-    # red star on the plan form centre
-    cx, cy, rs = S // 2, py + int(h * 0.60), int(S * 0.045)
-    pts = [(cx + rs * (1 if k % 2 == 0 else 0.42) * np.sin(k * np.pi / 5),
-            cy - rs * (1 if k % 2 == 0 else 0.42) * np.cos(k * np.pi / 5)) for k in range(10)]
-    ImageDraw.Draw(im).polygon(pts, fill=(205, 30, 36, 255))
-    # name
-    d = ImageDraw.Draw(im)
-    f = font(int(S * 0.25))
-    tw = d.textlength("SU-57", font=f)
-    tx, ty = (S - tw) / 2, S * 0.64
-    d.text((tx + ss * 1.5, ty + ss * 2), "SU-57", font=f, fill=(0, 0, 0, 160))
-    d.text((tx, ty), "SU-57", font=f, fill=(255, 196, 40, 255))
-    # gloss on the upper half
-    gl = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    ImageDraw.Draw(gl).ellipse((-S * 0.3, -S * 0.95, S * 1.3, S * 0.42), fill=(255, 255, 255, 38))
-    gm = Image.new("L", (S, S), 0); gm.paste(mask, (0, 0))
-    clipped = Image.new("RGBA", (S, S), (0, 0, 0, 0)); clipped.paste(gl, (0, 0), gm)
-    im.alpha_composite(clipped)
-    # rim / selection border
-    ImageDraw.Draw(im).rounded_rectangle((m, m, S - m, S - m), r, outline=border or (10, 14, 22, 255),
-                                         width=ss * (3 if border else 1))
-    return im.resize((size, size), Image.LANCZOS)
+
+def sky(name, size, box=None):
+    im = Image.open(os.path.join(SRC, f"sky_{name}.png")).convert("RGB"); im = im.crop(box) if box else im; return F(im.resize(size, Image.LANCZOS))
+
+
+def flare(a, x, y, r, col=(1, .96, .86), power=1.0):
+    """Landing light: hot core, halo and a faint star."""
+    yy, xx = np.mgrid[:a.shape[0], :a.shape[1]]; d = np.hypot(xx - x, yy - y); g = np.exp(-(d / r) ** 2) * 1.5 + .30 * np.exp(-d / (r * 2.6)) + .35 * np.exp(-np.abs(yy - y) / (r * .10)) * np.exp(-np.abs(xx - x) / (r * 3)); return a + g[..., None] * np.array(col) * power
+
+
+def strip(jet_w=.70, flip=False):
+    """The stock loading picture's layout: black, a band of sky across the middle, the jet larger than the band."""
+    y0, y1 = 840, 1212; s = sky("strip", (W, int(W * 570 / 1920)), (0, 0, 1920, 570)); s = s[STRIP_TOP:STRIP_TOP + y1 - y0]; s = finish(s, 0, .010, 1.12, 1.10)
+    a = np.zeros((H, W, 3), np.float32); a[y0:y1] = s; e = np.ones(H, np.float32); im = layer("menu_front", W * jet_w); im = im.transpose(Image.FLIP_LEFT_RIGHT) if flip else im
+    bottom = y1 + 46; cy = bottom - im.height / 2; b = put(np.where(a.sum(-1, keepdims=True) > 0, a, 0), im, (W / 2, cy), haze=.03, wrap=.25); lum = b.mean(-1, keepdims=True); b = lum + (b - lum) * 1.06
+    for dx, dy, r, p in ((.0175, .735, 9, .9), (.0345, .735, 9, .9)): b = flare(b, W / 2 + dx * im.width, cy - im.height / 2 + dy * im.height, r, power=p)
+    b = b + ndimage.gaussian_filter(np.random.default_rng(4).standard_normal((H, W)), .7)[..., None] * .008 * (b.max(-1, keepdims=True) > .02); return b
+
+
+# ---------------------------------------------------------------- icon and logo
+def icon(size, frame=None, grey=False, ss=8):
+    """Red tile like the other Russian jets', with the Su-57's own plan form."""
+    n = size * ss; m, r = int(n * .055), int(n * .10); im = Image.new("RGBA", (n, n)); sh = Image.new("RGBA", (n, n)); ImageDraw.Draw(sh).rounded_rectangle((m + ss, m + 2 * ss, n - m + ss, n - m + 2 * ss), r, fill=(0, 0, 0, 170)); im.alpha_composite(sh.filter(ImageFilter.GaussianBlur(ss * 1.4)))
+    mask = Image.new("L", (n, n)); ImageDraw.Draw(mask).rounded_rectangle((m, m, n - m, n - m), r, fill=255); t = np.linspace(0, 1, n)[:, None, None]; body = (np.array([186, 40, 36.]) * (1 - t) + np.array([98, 14, 16.]) * t) * np.ones((1, n, 1)); im.paste(Image.fromarray(body.astype(np.uint8)).convert("RGBA"), (0, 0), mask)
+    band = Image.new("RGBA", (n, n)); d = ImageDraw.Draw(band); d.polygon([(0, n * .70), (n, n * .58), (n, n), (0, n)], fill=(255, 255, 255, 30)); im.paste(Image.alpha_composite(im, band), (0, 0), mask)
+    plan = Image.open(os.path.join(SRC, "r_menu_plan.png")).convert("RGBA").getchannel("A"); plan = plan.crop(plan.getbbox()); h = int(n * .60); plan = plan.resize((int(plan.width * h / plan.height), h), Image.LANCZOS); x, y = (n - plan.width) // 2, int(n * .095)
+    dark = Image.new("RGBA", (n, n)); dark.paste((60, 0, 0, 190), (x + ss, y + 2 * ss), plan); im.alpha_composite(dark.filter(ImageFilter.GaussianBlur(ss * .9))); im.paste((250, 250, 250, 255), (x, y), plan)
+    d = ImageDraw.Draw(im); f = font(int(n * .175)); s = "СУ-57"; b = d.textbbox((0, 0), s, font=f); px, py = (n - b[2] - b[0]) / 2, n * .885 - b[3]; d.text((px + ss * .7, py + ss), s, font=f, fill=(50, 0, 0, 220)); d.text((px, py), s, font=f, fill=(255, 255, 255, 255))
+    gl = Image.new("RGBA", (n, n)); ImageDraw.Draw(gl).ellipse((-n * .4, -n * 1.05, n * 1.4, n * .30), fill=(255, 255, 255, 34)); im.paste(Image.alpha_composite(im, gl), (0, 0), mask); d = ImageDraw.Draw(im); d.rounded_rectangle((m, m, n - m, n - m), r, outline=frame or (232, 120, 110, 150), width=int(ss * (3 if frame else 1)))
+    out = im.resize((size, size), Image.LANCZOS)
+    if grey: a = np.asarray(out).copy(); a[..., :3] = a[..., :3].mean(-1, keepdims=True); out = Image.fromarray(a)
+    return out
+
+
+def logo(first, second, ss=4):
+    """Heavy slanted name over the reporting name."""
+    w, h = 256 * ss, 128 * ss; im = Image.new("RGBA", (w, h))
+    for s, px, top, c0, c1 in ((first, 62, 8, (190, 192, 200), (150, 152, 160)), (second, 34, 72, (240, 222, 120), (206, 184, 70))):
+        f = font(px * ss); b = f.getbbox(s); t = Image.new("L", (b[2] + 8, b[3] + 8)); ImageDraw.Draw(t).text((0, 0), s, font=f, fill=255); t = t.crop(t.getbbox()); k = .24
+        t = t.transform((int(t.width + k * t.height), t.height), Image.AFFINE, (1, k, -k * t.height, 0, 1, 0), Image.BICUBIC); t = t.resize((min(t.width, int(w * .92)), t.height), Image.LANCZOS); g = np.linspace(0, 1, t.height)[:, None, None]; col = Image.fromarray(np.uint8((np.array(c0) * (1 - g) + np.array(c1) * g) * np.ones((1, t.width, 1)))); x = int(10 * ss); y = int(top * ss)
+        sh = Image.new("RGBA", (w, h)); sh.paste((0, 0, 0, 170), (x + ss, y + ss), t); im.alpha_composite(sh.filter(ImageFilter.GaussianBlur(ss * .7))); im.paste(col, (x, y), t)
+    return im.resize((256, 128), Image.LANCZOS)
+
 
 def main():
     os.makedirs(ME, exist_ok=True)
-    icon().save(os.path.join(SKIN, "icon.png"))
-    icon((250, 250, 250, 255)).save(os.path.join(SKIN, "icon_active.png"))
-    icon((110, 200, 255, 255)).save(os.path.join(SKIN, "icon_select.png"))
-    icon(size=76).save(os.path.join(SKIN, "icon 76x76.png"))
-    icon(size=38, ss=8).save(os.path.join(SKIN, "icon-38x38.png"))
-
-    W, H = 2560, 2048
-    bg = sky(W, H, 0.60, top=(0.10, 0.17, 0.30), mid=(0.30, 0.42, 0.58), haze=(0.72, 0.76, 0.80),
-             sea_hi=(0.30, 0.36, 0.42), sea_lo=(0.06, 0.10, 0.15), cloud_col=(0.85, 0.87, 0.90))
-    place(bg, "menu_hero.png", (W * 0.60, H * 0.43), W * 0.62)
-    bg.convert("RGB").save(os.path.join(ME, "base-menu-window.png"))
-
-    bg = sky(W, H, 0.64, top=(0.07, 0.09, 0.18), mid=(0.38, 0.30, 0.36), haze=(0.95, 0.66, 0.42),
-             sea_hi=(0.42, 0.30, 0.26), sea_lo=(0.05, 0.06, 0.09), cloud_col=(0.55, 0.42, 0.45),
-             cloud_amt=0.45, sun=(0.22, 0.62, 0.16, (0.55, 0.35, 0.12)))
-    place(bg, "menu_hero_low.png", (W * 0.56, H * 0.46), W * 0.70, tint=(0.95, 0.60, 0.35, 0.10))
-    caption(bg, "Su-57", "External flight model  -  thrust vectoring  -  internal bays", (W * 0.06, H * 0.80), 190)
-    bg.convert("RGB").save(os.path.join(ME, "loading-window.png"))
-
-    logo = Image.new("RGBA", (256, 128), (0, 0, 0, 0))
-    d = ImageDraw.Draw(logo)
-    f = font(78)
-    tw = d.textlength("Su-57", font=f)
-    for o, c in (((3, 3), (0, 0, 0, 150)), ((0, 0), (240, 242, 246, 255))):
-        d.text(((256 - tw) / 2 + o[0], 8 + o[1]), "Su-57", font=f, fill=c)
-    f2 = font(17, bold=False)
-    t2 = "FIFTH-GENERATION FIGHTER"
-    d.text(((256 - d.textlength(t2, font=f2)) / 2, 98), t2, font=f2, fill=(255, 196, 40, 255))
-    logo.save(os.path.join(ME, "MainMenulogo.png"))
-    # Mission-editor unit picture (SU57.lua Picture): the stock modules ship 1024x512 RGBA PNGs in ImagesGUI
-    gui = os.path.join(paths.MOD, "ImagesGUI"); os.makedirs(gui, exist_ok=True)
-    pic = Image.new("RGBA", (2048, 1024), (0, 0, 0, 0))
-    place(pic, "menu_hero.png", (1024, 512), 1950)
-    pic.resize((1024, 512), Image.LANCZOS).save(os.path.join(gui, "Su-57.png"))
+    a = sky("menu", (W, H)); a = put(a, layer("menu_wing", W * .30), (W * .235, H * .235), haze=.16, soft=.8); a = put(a, layer("menu_hero", W * .80), (W * .535, H * .50), haze=.03); U(finish(a)).save(os.path.join(ME, "base-menu-window.png"))
+    s = strip(); U(s).save(os.path.join(ME, "loading-window.png")); U(s).save(os.path.join(ME, "BackGround-Su-57.png"))
+    q = 1024; a = sky("brief", (q, q)); a = put(a, layer("menu_brief", q * .93), (q * .50, q * .50), haze=.02); U(finish(a, .5)).resize((512, 512), Image.LANCZOS).save(os.path.join(ME, "briefing-map-default.png"))
+    logo("Su-57", "FELON").save(os.path.join(ME, "MainMenulogo.png"))
+    for n, size, fr in (("icon", 86, None), ("icon_active", 86, (255, 255, 255, 255)), ("icon_select", 86, (110, 205, 250, 255)), ("icon 76x76", 76, None), ("icon-38x38", 38, None)): icon(size, fr).save(os.path.join(SKIN, n + ".png"))
+    icon(86, grey=True).save(os.path.join(SKIN, "icon_buy.png"))
+    im = layer("menu_hero", 1000); pic = Image.new("RGBA", (1024, 512)); im.thumbnail((1000, 500), Image.LANCZOS); pic.alpha_composite(im, ((1024 - im.width) // 2, (512 - im.height) // 2)); gui = os.path.join(paths.MOD, "ImagesGUI"); os.makedirs(gui, exist_ok=True); pic.save(os.path.join(gui, "Su-57.png"))      # unit picture of the mission editor
     print("wrote", SKIN)
+
 
 if __name__ == "__main__":
     main()

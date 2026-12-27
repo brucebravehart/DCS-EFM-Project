@@ -6,10 +6,11 @@ A declaration without a table its scheme needs stops DCS at start-up (utils.lua:
 2. SU57.lua loads with every feature on and with every feature off; each pylon store is declared, and each payload of
    the first case fits its pylon.
 3. Values: masses, motor times and launch tables make sense together.
+4. Models: the shapes, their distance lists and textures are in the mod; the wing pylons follow their stores.
 
     python tools/check/weapons_test.py          # exit 0 = pass
 """
-import os, sys
+import os, re, sys
 from pathlib import Path
 import lupa
 from lupa import LuaRuntime
@@ -97,9 +98,14 @@ def structure():
 
 
 def pylons():
-    names = ["custom_missiles", "drop_tanks", "ai_bay_doors", "missile_warning", "datalink", "irst"]
+    names = ["custom_missiles", "strike_weapons", "drop_tanks", "ai_bay_doors", "missile_warning", "datalink", "irst"]
     stock = {"{B4C01D60-A8A3-4237-BD72-CA7655BC0FE9}", "{FBC29BFE-3D24-4C64-B81D-941239D12249}", "{37DCC01E-9E02-432F-B61D-10C166CA2798}",
              "{3C612111-C7AD-476E-8A8E-2485812F4E5C}", "{16602053-4A12-40A2-B214-AB60D481B20E}"}
+    strike = set(runtime([MOD / "Weapons/SU57_Weapons.lua", MOD / "SU57.lua"], {})["SU57_STRIKE"].values())
+    if DCS.exists():                                 # each one is used by a stock aircraft or declared in the weapon pack
+        used = "".join(p.read_text(encoding="utf-8", errors="replace") for p in [*(DCS / "MissionEditor/data/scripts/UnitPayloads").glob("Su-*.lua"), WP / "KABs.lua"])
+        check("strike stores are pylon stores of stock aircraft", all(c in used for c in strike), str([c for c in strike if c not in used] or f"{len(strike)}"))
+    stock |= strike
     fit = {}
     for state in (True, False):
         g = runtime([MOD / "Weapons/SU57_Weapons.lua", MOD / "SU57.lua"], {n: state for n in names})
@@ -130,6 +136,29 @@ def values():
     check("Kh-58UShK maximum beyond minimum everywhere", all(a > b for a, b in zone))
 
 
-structure(); pylons(); values()
+def models():
+    """Our own shapes: model, distance list and every texture they name are in the mod."""
+    d = runtime([MOD / "Weapons/SU57_Weapons.lua"])["DECL"]; tex = {p.name.lower() for f in ("Textures", "Cockpit/Textures", "Liveries/Su-57/default") for p in (MOD / f).iterdir()}
+    stems = {Path(t).stem for t in tex}
+    for f in sorted({w["model"] for w in d.values()} | {"su57_kh58ushk_f"}):
+        ok = all((MOD / "Shapes" / n).exists() for n in (f + ".edm", f + "_lod1.edm", f + ".lods")); check(f"model {f}", ok)
+        if ok: raw = (MOD / "Shapes" / (f + ".edm")).read_bytes(); check(f"textures of {f}", all(f"{f.removesuffix('_f')}_{k}".lower().encode() in raw and f"{f.removesuffix('_f')}_{k}".lower() in stems for k in ("diff", "nrm", "RoughMet")))
+    named = {m.decode().lower() for m in re.findall(rb"su57_[A-Za-z0-9_]+?(?:_diff|_nrm|_roughmet)(?![A-Za-z0-9_])", (MOD / "Shapes/Su-57.edm").read_bytes())}
+    check("textures of Su-57.edm", not named - stems, str(sorted(named - stems) or f"{len(named)} sheets"))
+    g = runtime([MOD / "Weapons/SU57_Weapons.lua", MOD / "SU57.lua"], {"custom_missiles": True}); wing = [p for p in g["CRAFT"][1]["Pylons"].values() if p["n"] <= 3 or p["n"] >= 10]
+    check("wing pylons show with a store", all(p["params"]["arg"] == 307 + p["n"] and p["params"]["arg_value"] == 0 and all(e["arg_value"] == 1 for e in p["launchers"].values()) for p in wing))
+
+
+def flame():
+    """The afterburner textures named in SU57.lua exist in the layout DCS's effect expects."""
+    g = runtime([MOD / "Weapons/SU57_Weapons.lua", MOD / "SU57.lua"], {"custom_missiles": True})
+    for i, n in g["CRAFT"][1]["engines_nozzles"].items():
+        for suf, size, mips in (("", (512, 64), 8), ("_circle", (32, 64), 5)):
+            p = MOD / "Textures" / f"{n['afterburner_effect_texture']}{suf}.dds"; h = p.read_bytes()[:128] if p.exists() else bytes(128)
+            got = (int.from_bytes(h[16:20], "little"), int.from_bytes(h[12:16], "little")), int.from_bytes(h[28:32], "little"), h[84:88]
+            check(f"nozzle {i} flame{suf}", got == (size, mips, b"DXT5"), str(got))
+
+
+structure(); pylons(); values(); models(); flame()
 print("PASS" if not fails else f"{fails} FAILED")
 sys.exit(1 if fails else 0)

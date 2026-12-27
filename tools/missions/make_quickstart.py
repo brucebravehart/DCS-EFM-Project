@@ -9,6 +9,7 @@ usage: python tools/missions/make_quickstart.py            (needs no extra packa
 import math, os, sys, zipfile
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # tools/
 from common import paths
+from missions import system_lessons
 
 ROOT = paths.ROOT
 OUT, TRAINING, CAMPAIGN = paths.QUICKSTART, paths.TRAINING, paths.CAMPAIGN
@@ -65,6 +66,7 @@ class Mission:
         self.gid = self.uid = 0
         self.failures = {}
         self.steps = []
+        self.script = None         # mission script run once at the start (DO SCRIPT)
         self.win = None            # campaign missions: ([groups to destroy], [groups to protect])
 
     def step(self, text, *conds, show=30, light=None):
@@ -113,6 +115,13 @@ class Mission:
             trig["func"][i] = f"if mission.trig.conditions[{i}]() then mission.trig.actions[{i}]() end"
             trig["flag"][i] = True
             rules[i] = {"predicate": "triggerOnce", "comment": f"Step {i}", "eventlist": "", "rules": rr, "actions": ra}
+        if self.script:
+            i = len(self.steps) + 1; q = self.script.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
+            trig["conditions"][i] = "return(c_time_after(1) )"; trig["actions"][i] = f'a_do_script("{q}"); mission.trig.func[{i}]=nil;'
+            trig["func"][i] = f"if mission.trig.conditions[{i}]() then mission.trig.actions[{i}]() end"; trig["flag"][i] = True
+            rules[i] = {"predicate": "triggerOnce", "comment": "Script", "eventlist": "",
+                        "rules": [{"predicate": "c_time_after", "coalitionlist": "red", "zone": "", "seconds": 1}],
+                        "actions": [{"predicate": "a_do_script", "text": self.script, "ai_task": ai}]}
         return trig, rules
 
     def result(self):
@@ -386,6 +395,7 @@ def build():
               skill="Excellent")
     m.save("Su-57 Caucasus BVR vs 2x F-15C.miz", (10000, 215000))
 
+    build_wingman()
     build_training()
     build_tests()
     build_lessons()
@@ -410,7 +420,7 @@ def build_training():
                 "3. Roll into a 60 degree bank and press Backspace: return to level flight.\n"
                 "4. LAlt+0: autopilot off.\n"
                 "5. Step the MFI page to MAP: the route, the steerpoint (big circle) and airfields. "
-                "Change the range with the MFI Map Range key (bind it in Controls).\n"
+                "Change the range with RCtrl+=.\n"
                 "6. Follow the HUD steering to each waypoint (NAV page shows distance and time).", "CAP")
     m.player("air", payload=LOAD_CLEAN, fuel=6000, x=x0, y=y0, alt=7000, hdg=hdg, speed_kmh=900, route=route)
     m.save("Su-57 Training Autopilot.miz", (x0 - 25000, y0 - 25000))
@@ -439,8 +449,8 @@ def build_training():
                 "TRAINING. 40 km south-west of Krymsk, 4000 m, heading for the airfield. Something will fail in "
                 "the next few minutes.\n\n"
                 "- Engine failure: the red warning, ENGINE voice and the MFI caution page tell you which. The dead "
-                "engine windmills (N2 about 15-20 %). Air start: above about Mach 0.8 the windmill alone turns the "
-                "engine fast enough to light; select its engine start. If both engines stop, the windmill keeps the "
+                "engine windmills (N2 about 15-20 %) and will not start again. "
+                "If both engines stop, the windmill keeps the "
                 "hydraulics working at reduced rate above about Mach 0.45.\n"
                 "- Hydraulic failure: the controls move at half rate; fly gently.\n"
                 "- Land on runway 04 on one engine: expect yaw towards the dead engine with power changes; keep the "
@@ -534,6 +544,7 @@ def build_lessons():
     m.step("Armed. Put the drone in the seeker circle and wait for the steady tone, then fire the R-73 with Space. Or use the gun "
            "inside 800 m.\n\nLesson complete.", ("param", "LAMP_MASTER_ARM", 0.5, 1.5), show=120)
     m.save("Su-57 Lesson 3 Dogfight.miz", (-12000, 215000), TRAINING)
+    system_lessons.build(sys.modules[__name__])          # lessons 4 to 14, one system each
 
 
 # ---------------------------------------------------------------- test missions (docs/TEST_CHECKLIST.md)
@@ -602,6 +613,25 @@ def build_tests():
     m.bandits("Eagle", 1, 30000, 215000, 7000, math.pi, 900, {1: AIM120C, 3: AIM9M, 9: AIM9M, 11: AIM120C})
     m.player("hot")
     m.save("Su-57 Test AI vs AI.miz", (5000, 215000))
+
+
+def build_wingman():
+    """S-70 Okhotnik wingman (roadmap AV-20): the radio-menu orders of Missions/Scripts/s70_wingman.lua."""
+    m = Mission("Su-57 S-70 Wingman",
+                "An unarmed S-70 Okhotnik flies on your right. It is your scout: it looks ahead while you stay back and silent.\n\n"
+                "Orders: radio menu (\\), F10 Other, S-70 Okhotnik.\n"
+                "- Join me, Scout 30 / 60 km ahead, Hold here, Return to base\n"
+                "- Go to my map marker: put a mark label with the text S70 on the F10 map first\n"
+                "- Report contacts: a list with bearing and distance from you, and marks on the F10 map\n\n"
+                "Somewhere north of you are a supply column with an SA-8 and one drone. Find them.", "CAP")
+    m.player("air", payload=LOAD_BAYS, fuel=8000, x=-45000, y=300000, alt=7000, hdg=0.0, speed_kmh=800)
+    m.air("red", "Okhotnik", "S-70", "Reconnaissance", -45300, 300300, 7050, 0.0, 800, fuel=8000, leg_m=60000)
+    m.ground("blue", "Column", [("Ural-375", 30 * i, 0) for i in range(5)] + [("Osa 9A33 ln", 60, 250)], 12000, 300000)
+    m.air("blue", "Drone", "MQ-1A Predator", "Reconnaissance", 5000, 290000, 4000, math.radians(90), 200, fuel=300, skill="Average")
+    with open(os.path.join(paths.MOD, "Missions", "Scripts", "s70_wingman.lua"), encoding="utf-8") as f: m.script = f.read()
+    m.step("The S-70 is on your right. Open the radio menu (\\), F10 Other, S-70 Okhotnik, and send it 30 km ahead.", ("wait", 6), show=40)
+    m.step("Slow down and let it look. It calls new contacts by itself; Report contacts also marks them on the F10 map.", ("wait", 60), show=40)
+    m.save("Su-57 S-70 Wingman.miz", (-15000, 300000))
 
 
 # ---------------------------------------------------------------- campaign (roadmap ME-9)

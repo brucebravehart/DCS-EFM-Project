@@ -7,6 +7,59 @@ Version policy (roadmap PK-2): `SU57/entry.lua` `version` is the mod version.
 Release zips come from `tools/release/make_release.py` (`dist/SU57-<version>.zip`).
 "Built-untested" means the code is in and the offline checks pass, but it has not been flown in DCS yet.
 
+## 0.15.0 (2026-12-25, built-untested)
+
+- S-70 Okhotnik: an unarmed AI wingman that scouts for you, with its own 3D model and textures. AI only; place it in the mission
+  editor (Russia and the CJTF countries) or fly the new Instant Action mission "S-70 Wingman".
+- Orders in the radio menu (F10 Other, S-70 Okhotnik): join, scout 30 or 60 km ahead, hold, go to a map marker, report contacts,
+  return to base, radar on / off. It calls new contacts by itself and marks them on the F10 map when you ask for a report.
+- For your own missions: Missions/Scripts/s70_wingman.lua with the trigger action DO SCRIPT FILE.
+- Switch: s70_wingman in features.lua.
+
+## 0.14.0 (2026-12-25, built-untested)
+
+- Automatic bomb release: mark a target under the HUD cross (V) or at the steerpoint (LShift+V), hold Space, fly the line; the
+  computer opens the bay and drops. LCtrl+V clears the mark. Works from level flight.
+- Four Kh-58UShK with folded fins fit inside the main bays. The bays and their doors are 0.4 m longer for it.
+- Jammer: automatic mode (LShift+E). It is silent until a radar locks the jet or a missile is on its way.
+- DCS's own strike weapons on the Su-57: Kh-31P and RBK-500 for you, Kh-31A and Kh-35 with a ship locked on the radar;
+  KAB-500 / KAB-1500, Kh-29 and Kh-59M for AI pilots only, because the cockpit cannot aim them.
+  New payloads and the anti-ship and pinpoint strike tasks. Switch: strike_weapons in features.lua.
+
+## 0.13.0 (2026-12-25, built-untested)
+
+- Autopilot follows the route (RCtrl+A): steerpoint after steerpoint at the planned altitudes, then altitude hold.
+- Automatic ILS approach (RAlt+A, gear down): onto the runway line and down the glide path to 60 m, then the pilot lands.
+- Auto-throttle (RCtrl+T, speed with RAlt+T / RShift+T): holds the speed with dry thrust; moving a lever ends it.
+
+## 0.12.0 (2026-12-25, built-untested)
+
+- Engines you can see: from the front the inlet guide vanes, nose cone and fan at the end of the intake duct, from the back the
+  turbine, exhaust cone and flame holders in the jet pipe. Fan and turbine turn with the engine (args 324 / 325; AI jets keep
+  them still). The inside of the nozzle glows orange in afterburner.
+- Own afterburner flame: a see-through violet plume with bright shock diamonds instead of DCS's orange default.
+- Default controls: ready-made layouts for the T.16000M, TWCS Throttle, HOTAS Warthog and T.Flight Hotas X; the trigger releases
+  weapons on every stick; toe brakes on the pedals DCS knows; new axes for the radar cursor, HUD brightness and panel lights.
+- Keyboard: one key for every cockpit switch (battery, APU, pumps, masters, lights, parking brake, display pages ...), chosen after
+  the stock modules. Changed: left throttle is RAlt+PageUp / PageDown and right throttle RShift+PageUp / PageDown, navigation
+  lights RCtrl+L, gear light RAlt+L.
+- Eleven new training lessons (4 to 14), one system each, that wait for you to do every step.
+- Fixed: the nacelle end caps hid the inside of the nozzles.
+
+## 0.11.0 (2026-12-25, built-untested)
+
+Looks only; flight model and systems are unchanged. DCS starting with the own missiles (checklist 10-1) is confirmed.
+
+- Own 3D models and textures for the R-77M, R-74M2, R-37M, Kh-58UShK and FAB-500 M-62, instead of DCS's stock shapes: own fin
+  shapes, folding joints, seeker heads, stencils, screws and wear, with a lighter model for distance.
+- Wing pylons with ejector shoe and sway braces. They show only on stations that carry something.
+- Exterior skin: deeper panel joints and relief (normal map), satin paint that reflects differently from panel to panel, and
+  shadowing in corners, ducts and under edges computed from the model. Gear, bays and small parts have textures instead of
+  flat colours.
+- New pilot: helmet with visor, mask and hose, flight suit with folds, vest, harness, gloves. From outside you now see the
+  real cockpit (panels, displays, seat, controls) instead of a few boxes.
+- Loading screen, menu background, briefing picture, logo and tiles redone in the layout of the stock modules.
+
 ## 0.10.0 (2026-12-25, built-untested)
 
 Every block below can be switched off on its own in `SU57/features.lua`, to find out which one causes a problem.

@@ -1,0 +1,15 @@
+S-70
+Plane/S-70.png
+su57_s70
+
+
+Name: S-70 Okhotnik (AI wingman of the Su-57 mod)
+Type: Unmanned reconnaissance aircraft
+Crew: none
+Length: 14.1 m
+Wing span: 19.4 m
+Max speed: about 1000 km/h
+Max takeoff weight: about 22,000 kg
+
+Heavy flying-wing drone, meant to fly with the Su-57. Here it is an unarmed scout.
+Little is published about the real aircraft: the figures are estimates.

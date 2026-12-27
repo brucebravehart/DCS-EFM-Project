@@ -123,6 +123,9 @@ Items marked **(wishlist)** are recorded so they are not forgotten. They are not
 | FM-11 | Real Su-57 aero and engine data **(wishlist)** | blocked | – | – | Not public | – | – | – |
 | FM-12 | **Drag chute**: drag in the FM, a model arg, a key and switch, deploy and jettison, a sound | built-untested (2026-12-11) | M | P3 | High | SN-3 (switch later via CP-7) | – | `EFM.cpp`, `Data.h` (`dCD_chute`), `tools/exterior/build_exterior.py`, `command_defs.lua`, `common_bindings.lua`, `tools/sounds/make_sounds.py` |
 | FM-13 | **Ejection seat and canopy**: `crew_members` uses `ejection_seat_name = 0` / `drop_canopy_name = 0` (`SU57.lua:135`). The earlier `db_units:34` assert happened with `pilot_name` missing **and** seat 17 / canopy 41 together (`SU57.lua:132-134`); seat 17 (the A-4E-C's, `A-4E-C.lua:667`) on its own was never tested | todo | S | P2 | Med | – | [DCS] one-variable tests, each with the current `pilot_name`, one per start: (1) seat 17, canopy 0; (2) canopy 41, seat 0. Each loads without an assert, and Eject (LCtrl+E ×3) shows the part separating | `SU57.lua` |
+| FM-14 | **Autopilot: follow the route** (heading and altitude to the next waypoint) | built-untested 0.13.0 | M | P2 | High | FM-7, AV-4 | [off] fmsim flies a three-point route within 500 m of each point | `FCS.h/.cpp`, `EFM.cpp`, `Systems/nav.lua` |
+| FM-15 | **Auto-throttle** (holds the set speed) | built-untested 0.13.0 | S | P2 | High | FM-7 | [off] fmsim holds speed within 10 km/h in level flight and in a 2 g turn | `Engine.*`, `EFM.cpp`, `command_defs.lua` |
+| FM-16 | **Automatic landing approach** on the ILS | built-untested 0.13.0 | M | P3 | Med | FM-14, FM-15, AV-6 | – | `FCS.h/.cpp`, `EFM.cpp` |
 
 ## 2. Engines and fuel
 
@@ -157,6 +160,10 @@ Items marked **(wishlist)** are recorded so they are not forgotten. They are not
 | AV-14 | **SA / map MFI page**: own ship at the centre, route lines, bullseye, RWR bearing lines, airfields from `Terrain.getRunwayList`; range scale keys | built-untested 0.4.0 / 0.5.0 (tactical page) | M | P2 | High | AV-4 | [DCS] airfields and the route sit at the right bearings, checked against the F10 map | `MFI/MFI_pages.lua`, `Systems/nav.lua`, `Systems/mfi_common.lua` |
 | AV-15 | IFF / transponder (`avTransponder`, research) | closed: `avTransponder` in `CockpitBase.dll` has no commands and no readable state, and DCS identifies aircraft by coalition. The radar's L-band IFF covers it | S | P3 | Low | AV-11 | – | `devices.lua`, `device_init.lua` |
 | AV-16 | Oxygen / OBOGS. The FM returns a constant `ED_FM_OXYGEN_SUPPLY` **(wishlist)** | built-untested 0.7.0 | S | P3 | High | – | – | `EFM.cpp`, `Systems/warning_system.lua` |
+| AV-17 | **Attack several targets at once** (published: 16 of 60 tracked). DCS's simple radar holds one track; check how the F-22 mod guides several missiles | todo (research) | L | P2 | Low | AV-12 | [DCS] two R-77M launched at two targets each hit their own | `Systems/radar.lua`, `SU57_EFM/src/Native.cpp` |
+| AV-18 | **Targeting pod** (101KS-N): camera page, laser, target point for W-10. The pod was still in development in 2018, current status unclear | todo (research) | L | P3 | Low | W-10 | – | `MFI/MFI_pages.lua`, `tools/exterior/*` |
+| AV-19 | **Thermal camera for low flight and landing** (101KS-P) as an MFI page. Research whether a mod cockpit can show a second camera view | todo (research) | M | P3 | Low | – | – | `MFI/MFI_pages.lua` |
+| AV-20 | **S-70 Okhotnik teaming**: still being developed in reality too **Now:** unarmed AI scout with own model, orders in the radio menu. | built-untested 0.15.0 | L | P3 | Low | AV-13 | [off] `tools/check/s70_test.py`. [DCS] it follows the orders and reports contacts | `S70.lua`, `Missions/Scripts/s70_wingman.lua`, `tools/drone/*` |
 | CM-1 | **Test the default radio menu** (no `comm.lua`): wingman, ATC, AWACS, tanker, ground crew (rearm, refuel, ground power) | todo | S | P1 | Med | – | [DCS] round 1: each menu entry answers; ground crew rearms through the ME payloads | – |
 | CM-2 | Custom `comm.lua` (as the A-4E-C passes to `make_flyable`), only if CM-1 shows gaps | todo, only if CM-1 shows gaps | M | P3 | High | CM-1 | – | new `SU57/comm.lua`, `entry.lua` |
 
@@ -174,6 +181,7 @@ Items marked **(wishlist)** are recorded so they are not forgotten. They are not
 | HUD-9a | **IR missile seeker cue**: R-73 seeker circle and lock from `WS_IR_MISSILE_*` (`avSimpleWeaponSystem`) | built-untested (2026-12-11) | M | P1 | Med (needs one test that stock R-73 drives them on our device) | – (sibling of W-7: same params, built together) | [DCS] round 2: in AA mode with an R-73 selected the circle follows `SEEKER_DESIRED`; it jumps to the target and `LOCK` = 1 behind an F-15 | `HUD/HUD_page.lua`, `Systems/weapon_system.lua` |
 | HUD-9b | Radar missile launch zone and target box | built-untested 0.5.0 | – | – | Needs AV-12 | AV-12 | – | – |
 | HUD-10 | Helmet-mounted cueing **(wishlist)** | built-untested 0.4.0 (HMD) | – | – | Needs AV-12 / W-7 | – | – | – |
+| HUD-11 | **Automatic bomb release** (CCRP): mark the target, hold the release button, the computer drops at the right moment | built-untested 0.14.0 | M | P2 | High | HUD-8 | [off] the release point matches the ballistics test. [DCS] a FAB-500 from level flight at 3 km lands within 50 m of the mark | `Systems/hud.lua`, `Systems/ballistics.lua`, `Systems/weapon_system.lua`, `HUD/HUD_page.lua` |
 
 *(HUD-7 is folded into AV-4.)*
 
@@ -190,6 +198,17 @@ Items marked **(wishlist)** are recorded so they are not forgotten. They are not
 | W-7 | **IR seeker tone (R-73 growl)**: search tone and lock tone from `WS_IR_MISSILE_LOCK`, as the A-4E-C does (`weapon_system.lua:422-423`, `:1029-1036`). Not blocked | built-untested (2026-12-11) | M | P1 | Med (one test that the stock R-73 on our pylons drives the params) | T-3 | [DCS] round 2: tone with an R-73 selected and master arm on; the pitch rises on lock behind an F-15 | `Systems/weapon_system.lua`, `tools/sounds/make_sounds.py`, `sounds.lua`, `sounds_init.lua` |
 | W-8 | External fuel tanks **(wishlist)** | built-untested 0.10.0 (PTB-2000; fmsim test) | M | P3 | Med | – | – | `EFM.cpp`, `Fuel.h`, `SU57.lua` |
 | W-9 | Gun ammo count on STRS / HUD and a gun-port cover animation | built-untested 0.7.0 (gun count; no gun-port cover) | S | P3 | Med | AV-11 | – | `Systems/weapon_system.lua`, `tools/exterior/build_exterior.py` |
+| W-10 | **How the player aims guided air-to-ground weapons** (research): how stock and open-source mods pass a target point, laser spot, TV picture or radar lock to a weapon from a mod cockpit. First places to look: the F-22 and Su-35S mods, stock definitions. Decides which of W-11 to W-20 work for the player and which only for the AI **Now:** anti-radiation missiles aim themselves and radar-guided anti-ship missiles take the radar lock. TV, laser and satellite weapons need a target point the simple cockpit weapon system cannot pass on. | partly answered | M | P1 | Low | – | [off] a written answer per guidance type (coordinates, TV, laser, radar) with the pattern it comes from. [DCS] one stock guided weapon hits an aimed target | `docs/`, `Systems/weapon_system.lua` |
+| W-11 | **Stock guided bombs**: KAB-500Kr (TV, on DCS's AI Su-34) and KAB-500S (satellite, `KABs.lua`) as KAB-500 stand-ins **Now:** for AI pilots only (W-10). | built-untested 0.14.0 | M | P2 | Med | W-10 | [DCS] DCS starts without a `db_units` assert; a KAB-500 released from a main bay hits the aimed target | `SU57.lua`, `UnitPayloads/Su-57.lua`, `Systems/weapon_system.lua` |
+| W-12 | **Kh-31A / Kh-31P** (anti-ship / anti-radar), stock pylon stores from the Su-34 payload file, wing stations. Brings back the anti-ship task **Now:** Kh-31P aims itself; Kh-31A needs a ship locked on the radar. | built-untested 0.14.0 | M | P2 | Med | W-10 | [DCS] a Kh-31A hits a ship and a Kh-31P hits a switched-on radar | `SU57.lua`, `UnitPayloads/Su-57.lua`, `Systems/weapon_system.lua` |
+| W-13 | **Kh-29T / Kh-29L** (TV / laser), stock stores, as Kh-38M stand-ins until W-15 **Now:** for AI pilots only (W-10). | built-untested 0.14.0 | M | P2 | Med | W-10 | [DCS] a Kh-29T locks and hits a vehicle from a wing station | `SU57.lua`, `UnitPayloads/Su-57.lua`, `Systems/weapon_system.lua` |
+| W-14 | **Kh-58UShK in the main bays**, 4 in all. Today: 2, wings only. Check that the folded-fin missile fits the bay model **Now:** bays 4.32 m long; closed doors clear the missile by at least 0.13 m. | built-untested 0.14.0 | S | P2 | Med | W-6 | [off] the missile fits inside the closed bay in a preview render. [DCS] it leaves the bay without touching the doors | `tools/weapons/*`, `SU57/Weapons/SU57_Weapons.lua`, `SU57.lua` |
+| W-15 | **Kh-38M** (own model; the export jet has the Kh-38MLE), 4 carried | todo | L | P2 | Low | W-10, W-13 | [DCS] it hits an aimed vehicle from a bay station | `tools/weapons/*`, `SU57/Weapons/SU57_Weapons.lua` |
+| W-16 | **Kh-69** stealth cruise missile (own model), up to 4 in the main bays. Left out in 0.10.0 because it needs target coordinates from the launch system | todo | L | P2 | Low | W-10 | [DCS] it flies to a map point and hits within 20 m | `tools/weapons/*`, `SU57/Weapons/SU57_Weapons.lua` |
+| W-17 | **Kh-35U** anti-ship missile (own model), 2 carried | todo | L | P3 | Low | W-10, W-12 | – | `tools/weapons/*`, `SU57/Weapons/SU57_Weapons.lua` |
+| W-18 | **KAB-250** (export: KAB-250LG-E, laser) and **UPAB-1500B** glide bomb (own models) | todo | L | P3 | Low | W-10, W-11 | – | `tools/weapons/*`, `SU57/Weapons/SU57_Weapons.lua` |
+| W-19 | **"Drill"** 500 kg cluster bomb with self-guided anti-tank submunitions. A stock RBK-500 could stand in **Now:** stock RBK-500 as stand-in; unguided bomblets. | built-untested 0.14.0 | M | P3 | Med | W-2 | – | `tools/weapons/*`, `SU57/Weapons/SU57_Weapons.lua`, `SU57.lua`, `UnitPayloads/Su-57.lua`, `Systems/weapon_system.lua` |
+| W-20 | **S-71K Kovyor** and **Grom-E1** **(wishlist)**: too little reliable public data today; sources disagree on the S-71K's warhead and range | todo | L | P3 | Low | W-16 | – | `tools/weapons/*`, `SU57/Weapons/SU57_Weapons.lua` |
 
 ## 6. EW and defensive systems
 
@@ -203,6 +222,9 @@ Items marked **(wishlist)** are recorded so they are not forgotten. They are not
 | EW-6 | CM program contents as ME options: salvo count `comboList` values 1/2/4/8, interval 0.25/0.5/1.0 s, chaff:flare ratio 1:1 / 2:1 / 1:2 | built-untested 0.4.0 (Options > Special instead of ME options) | S | P3 | High | ME-5 | – | `SU57.lua`, `Systems/weapon_system.lua` |
 | EW-7 | **ECM toggle** through `set_ECM_status(true/false)` on the weapon / CM device (A-4E-C `countermeasures.lua:461-464`), a key and a switch, an ECM lamp. Key-only first; the switch comes with CP-7. Uses the `Sorbciya` declared in `Countermeasures`. Absorbs old EW-9 (jamming) | built-untested (2026-12-11) | S | P2 | High | – | [DCS] with ECM on, an AI F-15's R-77 shots are delayed or burn-through is shorter (Tacview comparison of two runs) | `Systems/weapon_system.lua`, `command_defs.lua`, `common_bindings.lua`, `HUD/HUD_page.lua` |
 | EW-8 | Missile approach warning (UV/IR) | built-untested 0.10.0 | M | P2 if unblocked | Low | AV-11 | – | `Systems/rwr.lua` or new `Systems/mlws.lua`, `MFI/MFI_pages.lua` |
+| EW-10 | **Laser turrets against heat-seeking missiles** (101KS-O): one behind the canopy, one under the cockpit. Research whether a mod can affect an incoming missile's seeker; the turret models are possible either way | todo (research) | L | P3 | Low | EW-8 | – | `tools/exterior/*`, `SU57_EFM/src/Native.cpp` |
+| EW-11 | **L402 jammer modes**: more than today's on/off (EW-7), including the wing L-band arrays' jamming role. DCS's jammer may offer nothing beyond on/off **Now:** automatic mode. DCS offers no jamming techniques beyond on and off. | built-untested 0.14.0 | M | P3 | Low | EW-7 | – | `Systems/weapon_system.lua`, `MFI/MFI_pages.lua` |
+| EW-12 | **Disposable jammers** from the tail dispensers. No known DCS pattern for a fighter's jammer decoy | todo (research) | M | P3 | Low | EW-2 | – | `SU57.lua`, `Systems/weapon_system.lua` |
 
 ## 7. Cockpit 3D and interaction (`tools/cockpit`)
 
@@ -344,7 +366,23 @@ Items marked **(wishlist)** are recorded so they are not forgotten. They are not
 
 Anything AV-11 unblocks (radar, MAW, altimeter, transponder) is planned after round 1a, once the dump is read.
 
-## Next 10 (in order)
+## Next: what the real Su-57 has and the mod does not (added 2026-12-25)
+
+From a comparison of published Su-57 weapons and systems with the mod. The full weapon list is not public and sources
+disagree on some loads. Items that are already built but untested stay in `docs/TEST_CHECKLIST.md`; rounds 10 and 12
+come first, because the new weapons use the same launch code.
+
+1. Test 0.13.0 to 0.15.0 (rounds 13 to 15).
+2. Open: player aiming of TV, laser and satellite weapons (rest of W-10), own models W-15 to W-18, AV-17 several targets at
+   once, EW-10 laser turrets, EW-12 disposable jammers, AV-18 targeting pod, AV-19 thermal camera.
+3. Later: W-20 S-71K and Grom-E1.
+
+Sources: [export weapon list, Asian Defence Journal](https://adj.com.my/2026/08/04/rosoboronexport-present-latest-missile-for-su-57e/),
+[Wikipedia, Sukhoi Su-57](https://en.wikipedia.org/wiki/Sukhoi_Su-57),
+[Dubai Air Show 2025, The News Mill](https://thenewsmill.com/2025/11/russia-displays-su-57e-aerobatics-introduces-new-defence-systems-at-dubai-air-show-2025/) (Grom-E1),
+[Butowski 2018](https://www.scribd.com/document/401327736/Su-57-Piotr-Butowski) (101KS-N status).
+
+## Next 10 (2026-12-11 list, all built)
 
 1. **T-3 Lua check gate.**
 2. **T-4 fmsim regression gate**, starting with step 0: rebuild and rerun fmsim to refill the empty

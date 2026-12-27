@@ -39,6 +39,7 @@ local mode, wide, lband = 1, 0, 1
 local range_i = 4
 local cur_x, cur_y = 0, 0   -- cursor, B-scope page units
 local slew_x, slew_y = 0, 0
+local axis_x, axis_y = 0, 0 -- the same from a mini-stick (-1..1)
 local lock_step = 0         -- 1: start sent, 2: finish sent (waiting for STT)
 local lock_wait, unlock_wait = 0, 0
 local slots = {}            -- per DCS slot: last range and the time it last changed
@@ -50,7 +51,7 @@ local atan2 = math.atan2 or math.atan      -- Lua 5.1 (DCS) has atan2; newer Lua
 
 local C = device_commands
 for _, c in ipairs({ "RadarPower", "RadarMode", "RadarArrays", "RadarLband", "RadarIFF", "RadarLock", "RadarNext",
-                     "RadarRangeUp", "RadarRangeDown", "RadarCurUp", "RadarCurDown", "RadarCurLeft", "RadarCurRight" }) do
+                     "RadarRangeUp", "RadarRangeDown", "RadarCurUp", "RadarCurDown", "RadarCurLeft", "RadarCurRight", "RadarCurXAxis", "RadarCurYAxis" }) do
 	dev:listen_command(C[c])
 end
 
@@ -104,6 +105,9 @@ local function designate(next_one)
 	if best then lock_at(best.az, best.r) end
 end
 
+-- mini-stick: dead zone, then finer near the centre
+local function stick(v) local a = math.max(0, math.abs(v) - 0.10) / 0.90; return (v < 0 and -1 or 1) * a * (0.4 + 0.6 * a) end
+
 function SetCommand(command, value)
 	if command == C.RadarPower then
 		if on(value) then power = (power + 1) % 3; if power < 2 and locked() then unlock() end end
@@ -122,6 +126,8 @@ function SetCommand(command, value)
 	elseif command == C.RadarCurDown then slew_y = on(value) and -1 or 0
 	elseif command == C.RadarCurLeft then slew_x = on(value) and -1 or 0
 	elseif command == C.RadarCurRight then slew_x = on(value) and 1 or 0
+	elseif command == C.RadarCurXAxis then axis_x = stick(value)
+	elseif command == C.RadarCurYAxis then axis_y = -stick(value)      -- forward (-1) = far
 	end
 end
 
@@ -175,8 +181,8 @@ function update()
 	setp("RDR_IFF_ACTIVE", ident and 1 or 0)
 
 	-- cursor
-	cur_x = math.max(-X_HALF, math.min(X_HALF, cur_x + slew_x * 0.8 * DT))
-	cur_y = math.max(Y_LO, math.min(Y_HI, cur_y + slew_y * 0.8 * DT))
+	cur_x = math.max(-X_HALF, math.min(X_HALF, cur_x + (slew_x + axis_x) * 0.8 * DT))
+	cur_y = math.max(Y_LO, math.min(Y_HI, cur_y + (slew_y + axis_y) * 0.8 * DT))
 	setp("RDR_CUR_X", cur_x); setp("RDR_CUR_Y", cur_y)
 	setp("RDR_CUR_RANGE_KM", RANGES[range_i] * (cur_y - Y_LO) / (Y_HI - Y_LO))
 

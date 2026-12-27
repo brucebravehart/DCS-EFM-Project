@@ -8,7 +8,7 @@
 --   profile path), P.external_profile, P.tr (the translation function `_`),
 --   P.assign (DCS's defaultDeviceAssignmentFor) and P.thrust (MultiEngineDefaultDeviceAssignmentForThrust): the
 --   axis each known stick / throttle uses for roll, pitch, rudder and thrust. Joystick profile only.
---   P.mirrors: DCS's iCommandToggleMirrors.
+--   P.mirrors: DCS's iCommandToggleMirrors. P.device: the device's name (joystick profile only).
 return function(P)
 local KEYS = P.keys
 local _ = P.tr or _ or function(s) return s end
@@ -43,20 +43,20 @@ local SU57_KEYS = {
 	-- Throttle / engines (EFM)
 	{ combos = k("Num+"), pressed = 1032, name = _("Throttle Up"),   category = ENG },
 	{ combos = k("Num-"), pressed = 1033, name = _("Throttle Down"), category = ENG },
-	{ combos = k("PageUp", "RShift"),   pressed = 161, name = _("Throttle Left Up"),    category = ENG },
-	{ combos = k("PageDown", "RShift"), pressed = 162, name = _("Throttle Left Down"),  category = ENG },
-	{ combos = k("PageUp", "RCtrl"),    pressed = 163, name = _("Throttle Right Up"),   category = ENG },
-	{ combos = k("PageDown", "RCtrl"),  pressed = 164, name = _("Throttle Right Down"), category = ENG },
+	{ combos = k("PageUp", "RAlt"),     pressed = 161, name = _("Throttle Left Up"),    category = ENG },
+	{ combos = k("PageDown", "RAlt"),   pressed = 162, name = _("Throttle Left Down"),  category = ENG },
+	{ combos = k("PageUp", "RShift"),   pressed = 163, name = _("Throttle Right Up"),   category = ENG },
+	{ combos = k("PageDown", "RShift"), pressed = 164, name = _("Throttle Right Down"), category = ENG },
 	{ combos = k("Home", "RShift"), down = 309, name = _("Autostart (both engines)"), category = ENG },
 	{ combos = k("End", "RShift"),  down = 310, name = _("Engines Stop"),   category = ENG },
 	{ down = 311, name = _("Left Engine Start (direct)"),  category = ENG },
 	{ down = 312, name = _("Right Engine Start (direct)"), category = ENG },
-	{ down = 313, name = _("Left Engine Stop"),  category = ENG },
-	{ down = 314, name = _("Right Engine Stop"), category = ENG },
+	{ combos = k("End", "RAlt"), down = 313, name = _("Left Engine Stop"),  category = ENG },
+	{ combos = k("End", "RCtrl"), down = 314, name = _("Right Engine Stop"), category = ENG },
 	{ down = C.APU, value_down = 1, cockpit_device_id = D.ENGINE_APU, name = _("APU ON"),  category = ENG },
 	{ down = C.APU, value_down = 0, cockpit_device_id = D.ENGINE_APU, name = _("APU OFF"), category = ENG },
-	{ down = C.EngStartL, up = C.EngStartL, value_down = 1, value_up = 0, cockpit_device_id = D.ENGINE_APU, name = _("Engine Start Button L"), category = ENG },
-	{ down = C.EngStartR, up = C.EngStartR, value_down = 1, value_up = 0, cockpit_device_id = D.ENGINE_APU, name = _("Engine Start Button R"), category = ENG },
+	{ combos = k("Home", "RAlt"), down = C.EngStartL, up = C.EngStartL, value_down = 1, value_up = 0, cockpit_device_id = D.ENGINE_APU, name = _("Engine Start Button L"), category = ENG },
+	{ combos = k("Home", "RCtrl"), down = C.EngStartR, up = C.EngStartR, value_down = 1, value_up = 0, cockpit_device_id = D.ENGINE_APU, name = _("Engine Start Button R"), category = ENG },
 	{ down = C.EngMasterL, value_down = 1, cockpit_device_id = D.ENGINE_APU, name = _("Engine Master L ON"),  category = ENG },
 	{ down = C.EngMasterL, value_down = 0, cockpit_device_id = D.ENGINE_APU, name = _("Engine Master L OFF"), category = ENG },
 	{ down = C.EngMasterR, value_down = 1, cockpit_device_id = D.ENGINE_APU, name = _("Engine Master R ON"),  category = ENG },
@@ -68,15 +68,15 @@ local SU57_KEYS = {
 
 	-- Systems (EFM)
 	{ combos = k("G"),  down = 68,  name = _("Landing Gear Up/Down"), category = SYS },
-	{ down = 430, name = _("Landing Gear Up"),   category = SYS },
-	{ down = 431, name = _("Landing Gear Down"), category = SYS },
+	{ combos = k("G", "LCtrl"), down = 430, name = _("Landing Gear Up"),   category = SYS },
+	{ combos = k("G", "LShift"), down = 431, name = _("Landing Gear Down"), category = SYS },
 	{ combos = k("W"),  down = 74, up = 75, name = _("Wheel Brakes"), category = SYS },
 	{ combos = k("B"),  down = 73,  name = _("Airbrake"), category = SYS },
 	{ combos = k("B", "LShift"), down = 147, name = _("Airbrake ON"),  category = SYS },
 	{ combos = k("B", "LCtrl"),  down = 148, name = _("Airbrake OFF"), category = SYS },
 	{ combos = k("F"),  down = 72,  name = _("Flaps (landing) toggle"), category = SYS },
-	{ down = 146, name = _("Flaps Down"), category = SYS },
-	{ down = 145, name = _("Flaps Up"),   category = SYS },
+	{ combos = k("F", "LShift"), down = 146, name = _("Flaps Down"), category = SYS },
+	{ combos = k("F", "LCtrl"), down = 145, name = _("Flaps Up"),   category = SYS },
 	{ combos = k("C", "LCtrl"), down = 71, name = _("Canopy Open/Close"), category = SYS },
 	{ down = C.Battery, value_down = 1, cockpit_device_id = D.ELECTRIC_SYSTEM, name = _("Battery ON"),  category = SYS },
 	{ down = C.Battery, value_down = 0, cockpit_device_id = D.ELECTRIC_SYSTEM, name = _("Battery OFF"), category = SYS },
@@ -84,9 +84,9 @@ local SU57_KEYS = {
 	{ down = C.GenL, value_down = 0, cockpit_device_id = D.ELECTRIC_SYSTEM, name = _("Generator L OFF"), category = SYS },
 	{ down = C.GenR, value_down = 1, cockpit_device_id = D.ELECTRIC_SYSTEM, name = _("Generator R ON"),  category = SYS },
 	{ down = C.GenR, value_down = 0, cockpit_device_id = D.ELECTRIC_SYSTEM, name = _("Generator R OFF"), category = SYS },
-	{ combos = k("L", "RShift"), down = C.NavLights, value_down = 1, cockpit_device_id = D.LIGHTS, name = _("Navigation Lights ON"),  category = SYS },
+	{ down = C.NavLights, value_down = 1, cockpit_device_id = D.LIGHTS, name = _("Navigation Lights ON"),  category = SYS },
 	{ down = C.NavLights, value_down = 0, cockpit_device_id = D.LIGHTS, name = _("Navigation Lights OFF"), category = SYS },
-	{ combos = k("L", "LAlt"), down = C.LandTaxi, value_down = 1, cockpit_device_id = D.LIGHTS, name = _("Landing Light ON"), category = SYS },
+	{ down = C.LandTaxi, value_down = 1, cockpit_device_id = D.LIGHTS, name = _("Landing Light ON"), category = SYS },
 	{ down = C.LandTaxi, value_down = 0, cockpit_device_id = D.LIGHTS, name = _("Landing/Taxi Light OFF"), category = SYS },
 	{ down = C.GearLever, value_down = 1, cockpit_device_id = D.GEAR, name = _("Gear Lever DOWN"), category = SYS },
 	{ down = C.GearLever, value_down = 0, cockpit_device_id = D.GEAR, name = _("Gear Lever UP"), category = SYS },
@@ -94,7 +94,7 @@ local SU57_KEYS = {
 	{ down = C.ParkingBrake, value_down = 0, cockpit_device_id = D.GEAR, name = _("Parking Brake OFF"), category = SYS },
 	{ down = C.CanopySw, value_down = 1, cockpit_device_id = D.GEAR, name = _("Canopy Switch OPEN"), category = SYS },
 	{ down = C.CanopySw, value_down = 0, cockpit_device_id = D.GEAR, name = _("Canopy Switch CLOSE"), category = SYS },
-	{ down = C.EmergGear, value_down = 1, cockpit_device_id = D.GEAR, name = _("Emergency Gear Extension PULL"), category = SYS },
+	{ combos = k("G", "LAlt"), down = C.EmergGear, value_down = 1, cockpit_device_id = D.GEAR, name = _("Emergency Gear Extension PULL"), category = SYS },
 	{ down = C.EmergGear, value_down = 0, cockpit_device_id = D.GEAR, name = _("Emergency Gear Extension RESET"), category = SYS },
 	{ down = C.AntiColl, value_down = 1, cockpit_device_id = D.LIGHTS, name = _("Anti-Collision Lights ON"), category = SYS },
 	{ down = C.AntiColl, value_down = 0, cockpit_device_id = D.LIGHTS, name = _("Anti-Collision Lights OFF"), category = SYS },
@@ -114,7 +114,7 @@ local SU57_KEYS = {
 	  cockpit_device_id = D.FCS_PANEL, name = _("AoA Limiter Override Paddle (hold)"), category = FCS },
 	{ down = C.TVCEnable, value_down = 1, cockpit_device_id = D.FCS_PANEL, name = _("Thrust Vectoring ON"), category = FCS },
 	{ down = C.TVCEnable, value_down = 0, cockpit_device_id = D.FCS_PANEL, name = _("Thrust Vectoring OFF"), category = FCS },
-	{ down = C.FCSReset, up = C.FCSReset, value_down = 1, value_up = 0, cockpit_device_id = D.FCS_PANEL, name = _("FCS Reset"), category = FCS },
+	{ combos = k("R", "LShift"), down = C.FCSReset, up = C.FCSReset, value_down = 1, value_up = 0, cockpit_device_id = D.FCS_PANEL, name = _("FCS Reset"), category = FCS },
 
 	-- Weapons / countermeasures
 	{ combos = k("Space"), down = C.WeaponRelease, up = C.WeaponRelease, value_down = 1, value_up = 0,
@@ -133,11 +133,11 @@ local SU57_KEYS = {
 	{ down = C.CMMode, value_down = 0,   cockpit_device_id = D.WEAPON_SYSTEM, name = _("Countermeasures OFF"), category = WPN },
 	{ down = C.CMMode, value_down = 0.5, cockpit_device_id = D.WEAPON_SYSTEM, name = _("Countermeasures MAN"), category = WPN },
 	{ down = C.CMMode, value_down = 1,   cockpit_device_id = D.WEAPON_SYSTEM, name = _("Countermeasures AUTO"), category = WPN },
-	{ down = C.CMDispense, up = C.CMDispense, value_down = 1, value_up = 0, cockpit_device_id = D.WEAPON_SYSTEM, name = _("Countermeasures Program Dispense"), category = WPN },
+	{ combos = k("Q"), down = C.CMDispense, up = C.CMDispense, value_down = 1, value_up = 0, cockpit_device_id = D.WEAPON_SYSTEM, name = _("Countermeasures Program Dispense"), category = WPN },
 
 	-- Displays / warnings
-	{ down = C.MFILPage, up = C.MFILPage, value_down = 1, value_up = 0, cockpit_device_id = D.MFI_L, name = _("MFI Left: Next Page"),  category = DSP },
-	{ down = C.MFIRPage, up = C.MFIRPage, value_down = 1, value_up = 0, cockpit_device_id = D.MFI_R, name = _("MFI Right: Next Page"), category = DSP },
+	{ combos = k("M", "LShift"), down = C.MFILPage, up = C.MFILPage, value_down = 1, value_up = 0, cockpit_device_id = D.MFI_L, name = _("MFI Left: Next Page"),  category = DSP },
+	{ combos = k("M", "RShift"), down = C.MFIRPage, up = C.MFIRPage, value_down = 1, value_up = 0, cockpit_device_id = D.MFI_R, name = _("MFI Right: Next Page"), category = DSP },
 	{ combos = k("H", "LShift"), down = C.HUDMode, up = C.HUDMode, value_down = 1, value_up = 0, cockpit_device_id = D.HUD, name = _("HUD Declutter"), category = DSP },
 	{ combos = k("Enter", "RCtrl"), down = C.ShowControls, value_down = 1, cockpit_device_id = D.HUD, name = _("Controls Indicator On/Off"), category = DSP },
 	{ combos = k("H", "RCtrl"),   down = C.RadioChanUp,     value_down = 1, cockpit_device_id = D.RADIO_CTRL, name = _("Radio Channel Up"),   category = SYS },
@@ -146,21 +146,26 @@ local SU57_KEYS = {
 	{ down = C.HUDBright, value_down = 1, cockpit_device_id = D.HUD, name = _("HUD Brightness MAX"), category = DSP },
 	{ down = C.HUDBright, value_down = 0.6, cockpit_device_id = D.HUD, name = _("HUD Brightness MEDIUM"), category = DSP },
 	{ down = C.HUDBright, value_down = 0.3, cockpit_device_id = D.HUD, name = _("HUD Brightness LOW"), category = DSP },
-	{ down = C.WarnTest, up = C.WarnTest, value_down = 1, value_up = 0, cockpit_device_id = D.WARNING, name = _("Warning Lamp Test (hold)"), category = DSP },
-	{ down = C.NavNext, value_down = 1, cockpit_device_id = D.NAV, name = _("Steerpoint Next"),     category = SYS },
-	{ down = C.NavPrev, value_down = 1, cockpit_device_id = D.NAV, name = _("Steerpoint Previous"), category = SYS },
+	{ combos = k("N", "RCtrl"), down = C.WarnTest, up = C.WarnTest, value_down = 1, value_up = 0, cockpit_device_id = D.WARNING, name = _("Warning Lamp Test (hold)"), category = DSP },
+	{ combos = k("`", "LCtrl"), down = C.NavNext, value_down = 1, cockpit_device_id = D.NAV, name = _("Steerpoint Next"),     category = SYS },
+	{ combos = k("`", "LShift"), down = C.NavPrev, value_down = 1, cockpit_device_id = D.NAV, name = _("Steerpoint Previous"), category = SYS },
 
 	-- Flight aids (Systems/flight_aids.lua): autopilot, drag chute, bingo. Default keys as the DCS Su-27 (FC3).
 	{ combos = k("A"),         down = C.APAtt,   value_down = 1, cockpit_device_id = D.FLIGHT_AIDS, name = _("Autopilot - Attitude Hold On/Off"), category = FC },
 	{ combos = k("H"),         down = C.APAlt,   value_down = 1, cockpit_device_id = D.FLIGHT_AIDS, name = _("Autopilot - Altitude Hold On/Off"), category = FC },
 	{ combos = k("Back"),      down = C.APLevel, value_down = 1, cockpit_device_id = D.FLIGHT_AIDS, name = _("Autopilot - Return to Level Flight"), category = FC },
 	{ combos = k("0", "LAlt"), down = C.APOff,   value_down = 1, cockpit_device_id = D.FLIGHT_AIDS, name = _("Autopilot - Disengage"), category = FC },
+	{ combos = k("A", "RCtrl"), down = C.APRoute, value_down = 1, cockpit_device_id = D.FLIGHT_AIDS, name = _("Autopilot - Follow Route On/Off"), category = FC },
+	{ combos = k("A", "RAlt"), down = C.APApproach, value_down = 1, cockpit_device_id = D.FLIGHT_AIDS, name = _("Autopilot - ILS Approach On/Off"), category = FC },
+	{ combos = k("T", "RCtrl"), down = C.ATToggle, value_down = 1, cockpit_device_id = D.FLIGHT_AIDS, name = _("Auto-Throttle On/Off (present speed)"), category = FC },
+	{ combos = k("T", "RAlt"), down = C.ATUp, value_down = 1, cockpit_device_id = D.FLIGHT_AIDS, name = _("Auto-Throttle Speed +10 km/h"), category = FC },
+	{ combos = k("T", "RShift"), down = C.ATDown, value_down = 1, cockpit_device_id = D.FLIGHT_AIDS, name = _("Auto-Throttle Speed -10 km/h"), category = FC },
 	{ combos = k("P"),         down = C.DragChute, value_down = 1, cockpit_device_id = D.FLIGHT_AIDS, name = _("Drag Chute - Release / Jettison"), category = SYS },
-	{ down = C.BingoUp,   value_down = 1, cockpit_device_id = D.FLIGHT_AIDS, name = _("Bingo Fuel +500 kg"), category = SYS },
-	{ down = C.BingoDown, value_down = 1, cockpit_device_id = D.FLIGHT_AIDS, name = _("Bingo Fuel -500 kg"), category = SYS },
+	{ combos = k("B", "RShift"), down = C.BingoUp,   value_down = 1, cockpit_device_id = D.FLIGHT_AIDS, name = _("Bingo Fuel +500 kg"), category = SYS },
+	{ combos = k("B", "RCtrl"), down = C.BingoDown, value_down = 1, cockpit_device_id = D.FLIGHT_AIDS, name = _("Bingo Fuel -500 kg"), category = SYS },
 	{ combos = k("E", "LCtrl"), down = C.EjectHold, up = C.EjectHold, value_down = 1, value_up = 0, cockpit_device_id = D.FLIGHT_AIDS, name = _("Eject (hold)"), category = SYS },
 	{ combos = k("H", "LAlt"), down = C.HMDToggle, value_down = 1, cockpit_device_id = D.HMD, name = _("Helmet Display On/Off"), category = DSP },
-	{ down = C.MapRange, value_down = 1, cockpit_device_id = D.MAP, name = _("MFI Map Range Step"), category = DSP },
+	{ combos = k("=", "RCtrl"), down = C.MapRange, value_down = 1, cockpit_device_id = D.MAP, name = _("MFI Map Range Step"), category = DSP },
 	{ combos = k("D", "LCtrl"), down = C.DatalinkMode, value_down = 1, cockpit_device_id = D.SENSORS, name = _("Data Link: Send + Receive / Receive / Off"), category = RDR },
 	{ combos = k("O", "LCtrl"), down = C.IRSTToggle, value_down = 1, cockpit_device_id = D.SENSORS, name = _("IRST On/Off"), category = RDR },
 	-- N036 radar (Systems/radar.lua)
@@ -177,8 +182,31 @@ local SU57_KEYS = {
 	{ combos = k("."), down = C.RadarCurDown,  up = C.RadarCurDown,  value_down = 1, value_up = 0, cockpit_device_id = D.RADAR_CTRL, name = _("Radar Cursor Down (near)"), category = RDR },
 	{ combos = k(","), down = C.RadarCurLeft,  up = C.RadarCurLeft,  value_down = 1, value_up = 0, cockpit_device_id = D.RADAR_CTRL, name = _("Radar Cursor Left"), category = RDR },
 	{ combos = k("/"), down = C.RadarCurRight, up = C.RadarCurRight, value_down = 1, value_up = 0, cockpit_device_id = D.RADAR_CTRL, name = _("Radar Cursor Right"), category = RDR },
+	-- One key per cockpit switch: on / off, or the next position (switch_keys in Systems/common.lua)
+	{ combos = k("L", "RShift"), down = C.BatteryToggle, value_down = 1, cockpit_device_id = D.ELECTRIC_SYSTEM, name = _("Battery On/Off"), category = SYS },
+	{ combos = k("G", "RShift"), down = C.GensToggle, value_down = 1, cockpit_device_id = D.ELECTRIC_SYSTEM, name = _("Generators On/Off (both)"), category = SYS },
+	{ combos = k("A", "RShift"), down = C.APUToggle, value_down = 1, cockpit_device_id = D.ENGINE_APU, name = _("APU On/Off"), category = ENG },
+	{ combos = k("F", "RShift"), down = C.PumpsToggle, value_down = 1, cockpit_device_id = D.ENGINE_APU, name = _("Fuel Pumps On/Off (both)"), category = ENG },
+	{ combos = k("F", "RCtrl"), down = C.MastersToggle, value_down = 1, cockpit_device_id = D.ENGINE_APU, name = _("Engine Masters On/Off (both)"), category = ENG },
+	{ combos = k("W", "RShift"), down = C.ParkingToggle, value_down = 1, cockpit_device_id = D.GEAR, name = _("Parking Brake On/Off"), category = SYS },
+	{ combos = k("T", "LShift"), down = C.TVCToggle, value_down = 1, cockpit_device_id = D.FCS_PANEL, name = _("Thrust Vectoring On/Off"), category = FCS },
+	{ combos = k("L", "RCtrl"), down = C.NavLightsToggle, value_down = 1, cockpit_device_id = D.LIGHTS, name = _("Navigation Lights On/Off"), category = SYS },
+	{ combos = k("L", "LCtrl"), down = C.AntiCollToggle, value_down = 1, cockpit_device_id = D.LIGHTS, name = _("Anti-Collision Lights On/Off"), category = SYS },
+	{ combos = k("L", "RAlt"), down = C.LandTaxiCycle, value_down = 1, cockpit_device_id = D.LIGHTS, name = _("Gear Light: Off / Taxi / Landing"), category = SYS },
+	{ combos = k("L"), down = C.PanelLightsCycle, value_down = 1, cockpit_device_id = D.LIGHTS, name = _("Panel Lighting: Off / Dim / Bright"), category = SYS },
+	{ combos = k("L", "LShift"), down = C.FloodLightCycle, value_down = 1, cockpit_device_id = D.LIGHTS, name = _("Flood Light: Off / Dim / Bright"), category = SYS },
+	{ combos = k("K", "LShift"), down = C.FormationCycle, value_down = 1, cockpit_device_id = D.LIGHTS, name = _("Formation Lights: Off / Dim / Bright"), category = SYS },
+	{ combos = k("A", "LCtrl"), down = C.MasterArmToggle, value_down = 1, cockpit_device_id = D.WEAPON_SYSTEM, name = _("Master Arm On/Off"), category = WPN },
+	{ combos = k("Q", "LShift"), down = C.CMModeCycle, value_down = 1, cockpit_device_id = D.WEAPON_SYSTEM, name = _("Countermeasures Mode: Off / Manual / Auto"), category = WPN },
+	{ combos = k("R", "RShift"), down = C.RWRPowerToggle, value_down = 1, cockpit_device_id = D.RWR, name = _("RWR Power On/Off"), category = WPN },
+	{ combos = k("R", "RAlt"), down = C.RWRVolumeCycle, value_down = 1, cockpit_device_id = D.RWR, name = _("RWR Volume: Off / Medium / Loud"), category = WPN },
+	{ combos = k("H", "RCtrl", "RShift"), down = C.HUDBrightCycle, value_down = 1, cockpit_device_id = D.HUD, name = _("HUD Brightness: Low / Medium / Max"), category = DSP },
 	{ combos = k("E"),         down = C.ECM,     value_down = 1, cockpit_device_id = D.WEAPON_SYSTEM, name = _("ECM On/Off"), category = WPN },
-	{ down = C.MasterCaution, up = C.MasterCaution, value_down = 1, value_up = 0, cockpit_device_id = D.WARNING, name = _("Master Caution Reset"), category = DSP },
+	{ combos = k("E", "LShift"), down = C.ECMAuto, value_down = 1, cockpit_device_id = D.WEAPON_SYSTEM, name = _("ECM Automatic Mode On/Off"), category = WPN },
+	{ combos = k("V"), down = C.MarkSight, value_down = 1, cockpit_device_id = D.WEAPON_SYSTEM, name = _("Mark Target under the HUD Cross"), category = WPN },
+	{ combos = k("V", "LShift"), down = C.MarkPoint, value_down = 1, cockpit_device_id = D.WEAPON_SYSTEM, name = _("Mark Steerpoint as Target"), category = WPN },
+	{ combos = k("V", "LCtrl"), down = C.MarkClear, value_down = 1, cockpit_device_id = D.WEAPON_SYSTEM, name = _("Clear Target Mark"), category = WPN },
+	{ combos = k("N", "RShift"), down = C.MasterCaution, up = C.MasterCaution, value_down = 1, value_up = 0, cockpit_device_id = D.WARNING, name = _("Master Caution Reset"), category = DSP },
 	-- 0.7.0: probe, fuel system, fire handles, flood light, EW panel, beacons, direct MFI pages
 	{ combos = k("R", "LCtrl"), down = C.ProbeToggle, value_down = 1, cockpit_device_id = D.ENGINE_APU, name = _("Refuelling Probe In/Out"), category = SYS },
 	{ down = C.Probe, value_down = 1, cockpit_device_id = D.ENGINE_APU, name = _("Refuelling Probe OUT"), category = SYS },
@@ -186,7 +214,7 @@ local SU57_KEYS = {
 	{ combos = k("R", "LAlt"), down = C.FuelDumpToggle, value_down = 1, cockpit_device_id = D.ENGINE_APU, name = _("Fuel Dump On/Off"), category = SYS },
 	{ down = C.FuelDump, value_down = 1, cockpit_device_id = D.ENGINE_APU, name = _("Fuel Dump ON"), category = SYS },
 	{ down = C.FuelDump, value_down = 0, cockpit_device_id = D.ENGINE_APU, name = _("Fuel Dump OFF"), category = SYS },
-	{ down = C.CrossfeedToggle, value_down = 1, cockpit_device_id = D.ENGINE_APU, name = _("Fuel Crossfeed On/Off"), category = ENG },
+	{ combos = k("X", "LCtrl"), down = C.CrossfeedToggle, value_down = 1, cockpit_device_id = D.ENGINE_APU, name = _("Fuel Crossfeed On/Off"), category = ENG },
 	{ down = C.Crossfeed, value_down = 1, cockpit_device_id = D.ENGINE_APU, name = _("Fuel Crossfeed ON"), category = ENG },
 	{ down = C.Crossfeed, value_down = 0, cockpit_device_id = D.ENGINE_APU, name = _("Fuel Crossfeed OFF"), category = ENG },
 	{ down = C.FireHandleL, value_down = 1, cockpit_device_id = D.ENGINE_APU, name = _("Fire Handle L PULL"), category = ENG },
@@ -201,25 +229,25 @@ local SU57_KEYS = {
 	{ down = C.RWRVolume, value_down = 1, cockpit_device_id = D.RWR, name = _("RWR Volume LOUD"), category = WPN },
 	{ down = C.RWRVolume, value_down = 0.5, cockpit_device_id = D.RWR, name = _("RWR Volume MEDIUM"), category = WPN },
 	{ down = C.RWRVolume, value_down = 0, cockpit_device_id = D.RWR, name = _("RWR Volume OFF"), category = WPN },
-	{ down = C.CMProgram, up = C.CMProgram, value_down = 1, value_up = 0, cockpit_device_id = D.WEAPON_SYSTEM, name = _("Countermeasures Program Select"), category = WPN },
-	{ down = C.TacanNext, value_down = 1, cockpit_device_id = D.NAV, name = _("Radio Beacon Next (farther)"), category = SYS },
-	{ down = C.TacanPrev, value_down = 1, cockpit_device_id = D.NAV, name = _("Radio Beacon Previous (nearer)"), category = SYS },
-	{ down = C.MFILSelect, up = C.MFILSelect, value_down = 0.1, value_up = 0, cockpit_device_id = D.MFI_L, name = _("MFI Left: Engines Page"), category = DSP },
-	{ down = C.MFILSelect, up = C.MFILSelect, value_down = 0.2, value_up = 0, cockpit_device_id = D.MFI_L, name = _("MFI Left: Flight Page"), category = DSP },
-	{ down = C.MFILSelect, up = C.MFILSelect, value_down = 0.3, value_up = 0, cockpit_device_id = D.MFI_L, name = _("MFI Left: Stores Page"), category = DSP },
-	{ down = C.MFILSelect, up = C.MFILSelect, value_down = 0.4, value_up = 0, cockpit_device_id = D.MFI_L, name = _("MFI Left: EW Page"), category = DSP },
-	{ down = C.MFILSelect, up = C.MFILSelect, value_down = 0.5, value_up = 0, cockpit_device_id = D.MFI_L, name = _("MFI Left: Navigation Page"), category = DSP },
-	{ down = C.MFILSelect, up = C.MFILSelect, value_down = 0.6, value_up = 0, cockpit_device_id = D.MFI_L, name = _("MFI Left: Cautions Page"), category = DSP },
-	{ down = C.MFILSelect, up = C.MFILSelect, value_down = 0.7, value_up = 0, cockpit_device_id = D.MFI_L, name = _("MFI Left: Tactical Page"), category = DSP },
-	{ down = C.MFILSelect, up = C.MFILSelect, value_down = 0.8, value_up = 0, cockpit_device_id = D.MFI_L, name = _("MFI Left: Radar Page"), category = DSP },
-	{ down = C.MFIRSelect, up = C.MFIRSelect, value_down = 0.1, value_up = 0, cockpit_device_id = D.MFI_R, name = _("MFI Right: Engines Page"), category = DSP },
-	{ down = C.MFIRSelect, up = C.MFIRSelect, value_down = 0.2, value_up = 0, cockpit_device_id = D.MFI_R, name = _("MFI Right: Flight Page"), category = DSP },
-	{ down = C.MFIRSelect, up = C.MFIRSelect, value_down = 0.3, value_up = 0, cockpit_device_id = D.MFI_R, name = _("MFI Right: Stores Page"), category = DSP },
-	{ down = C.MFIRSelect, up = C.MFIRSelect, value_down = 0.4, value_up = 0, cockpit_device_id = D.MFI_R, name = _("MFI Right: EW Page"), category = DSP },
-	{ down = C.MFIRSelect, up = C.MFIRSelect, value_down = 0.5, value_up = 0, cockpit_device_id = D.MFI_R, name = _("MFI Right: Navigation Page"), category = DSP },
-	{ down = C.MFIRSelect, up = C.MFIRSelect, value_down = 0.6, value_up = 0, cockpit_device_id = D.MFI_R, name = _("MFI Right: Cautions Page"), category = DSP },
-	{ down = C.MFIRSelect, up = C.MFIRSelect, value_down = 0.7, value_up = 0, cockpit_device_id = D.MFI_R, name = _("MFI Right: Tactical Page"), category = DSP },
-	{ down = C.MFIRSelect, up = C.MFIRSelect, value_down = 0.8, value_up = 0, cockpit_device_id = D.MFI_R, name = _("MFI Right: Radar Page"), category = DSP },
+	{ combos = k("Q", "LCtrl"), down = C.CMProgram, up = C.CMProgram, value_down = 1, value_up = 0, cockpit_device_id = D.WEAPON_SYSTEM, name = _("Countermeasures Program Select"), category = WPN },
+	{ combos = k("`", "RCtrl"), down = C.TacanNext, value_down = 1, cockpit_device_id = D.NAV, name = _("Radio Beacon Next (farther)"), category = SYS },
+	{ combos = k("`", "RShift"), down = C.TacanPrev, value_down = 1, cockpit_device_id = D.NAV, name = _("Radio Beacon Previous (nearer)"), category = SYS },
+	{ combos = k("1", "LAlt"), down = C.MFILSelect, up = C.MFILSelect, value_down = 0.1, value_up = 0, cockpit_device_id = D.MFI_L, name = _("MFI Left: Engines Page"), category = DSP },
+	{ combos = k("2", "LAlt"), down = C.MFILSelect, up = C.MFILSelect, value_down = 0.2, value_up = 0, cockpit_device_id = D.MFI_L, name = _("MFI Left: Flight Page"), category = DSP },
+	{ combos = k("3", "LAlt"), down = C.MFILSelect, up = C.MFILSelect, value_down = 0.3, value_up = 0, cockpit_device_id = D.MFI_L, name = _("MFI Left: Stores Page"), category = DSP },
+	{ combos = k("4", "LAlt"), down = C.MFILSelect, up = C.MFILSelect, value_down = 0.4, value_up = 0, cockpit_device_id = D.MFI_L, name = _("MFI Left: EW Page"), category = DSP },
+	{ combos = k("5", "LAlt"), down = C.MFILSelect, up = C.MFILSelect, value_down = 0.5, value_up = 0, cockpit_device_id = D.MFI_L, name = _("MFI Left: Navigation Page"), category = DSP },
+	{ combos = k("6", "LAlt"), down = C.MFILSelect, up = C.MFILSelect, value_down = 0.6, value_up = 0, cockpit_device_id = D.MFI_L, name = _("MFI Left: Cautions Page"), category = DSP },
+	{ combos = k("7", "LAlt"), down = C.MFILSelect, up = C.MFILSelect, value_down = 0.7, value_up = 0, cockpit_device_id = D.MFI_L, name = _("MFI Left: Tactical Page"), category = DSP },
+	{ combos = k("8", "LAlt"), down = C.MFILSelect, up = C.MFILSelect, value_down = 0.8, value_up = 0, cockpit_device_id = D.MFI_L, name = _("MFI Left: Radar Page"), category = DSP },
+	{ combos = k("1", "RAlt"), down = C.MFIRSelect, up = C.MFIRSelect, value_down = 0.1, value_up = 0, cockpit_device_id = D.MFI_R, name = _("MFI Right: Engines Page"), category = DSP },
+	{ combos = k("2", "RAlt"), down = C.MFIRSelect, up = C.MFIRSelect, value_down = 0.2, value_up = 0, cockpit_device_id = D.MFI_R, name = _("MFI Right: Flight Page"), category = DSP },
+	{ combos = k("3", "RAlt"), down = C.MFIRSelect, up = C.MFIRSelect, value_down = 0.3, value_up = 0, cockpit_device_id = D.MFI_R, name = _("MFI Right: Stores Page"), category = DSP },
+	{ combos = k("4", "RAlt"), down = C.MFIRSelect, up = C.MFIRSelect, value_down = 0.4, value_up = 0, cockpit_device_id = D.MFI_R, name = _("MFI Right: EW Page"), category = DSP },
+	{ combos = k("5", "RAlt"), down = C.MFIRSelect, up = C.MFIRSelect, value_down = 0.5, value_up = 0, cockpit_device_id = D.MFI_R, name = _("MFI Right: Navigation Page"), category = DSP },
+	{ combos = k("6", "RAlt"), down = C.MFIRSelect, up = C.MFIRSelect, value_down = 0.6, value_up = 0, cockpit_device_id = D.MFI_R, name = _("MFI Right: Cautions Page"), category = DSP },
+	{ combos = k("7", "RAlt"), down = C.MFIRSelect, up = C.MFIRSelect, value_down = 0.7, value_up = 0, cockpit_device_id = D.MFI_R, name = _("MFI Right: Tactical Page"), category = DSP },
+	{ combos = k("8", "RAlt"), down = C.MFIRSelect, up = C.MFIRSelect, value_down = 0.8, value_up = 0, cockpit_device_id = D.MFI_R, name = _("MFI Right: Radar Page"), category = DSP },
 }
 if P.mirrors then       -- DCS's own mirror switch (iCommandToggleMirrors), not in the common profile
 	table.insert(SU57_KEYS, { combos = k("M"), down = P.mirrors, name = _("Toggle Mirrors"), category = DSP })
@@ -245,14 +273,19 @@ local SU57_AXES = {
 	{ combos = thrust,   action = 2004, name = _("Thrust (both)") },
 	{ combos = thrust_l, action = 2005, name = _("Thrust Left") },
 	{ combos = thrust_r, action = 2006, name = _("Thrust Right") },
-	-- our own ids, read directly by the flight model (no default axis)
-	{ action = A.BrakeLeft,    name = _("Wheel Brake Left") },
-	{ action = A.BrakeRight,   name = _("Wheel Brake Right") },
+	-- our own ids, read directly by the flight model (toe brakes: on the pedals DCS knows)
+	{ combos = default_axis("left_wheel_brake"),  action = A.BrakeLeft,    name = _("Wheel Brake Left") },
+	{ combos = default_axis("right_wheel_brake"), action = A.BrakeRight,   name = _("Wheel Brake Right") },
 	{ action = A.BrakeBoth,    name = _("Wheel Brakes (both, one axis)") },
 	{ action = A.BrakeDiff,    name = _("Wheel Brakes Differential (centre = none)") },
 	{ action = A.RudderLeft,   name = _("Rudder Left (half axis)") },
 	{ action = A.RudderRight,  name = _("Rudder Right (half axis)") },
 	{ action = A.ThrottleSlew, name = _("Throttle Slew (spring-centred axis)") },
+	-- axes read by cockpit devices
+	{ action = C.RadarCurXAxis,   cockpit_device_id = D.RADAR_CTRL, name = _("Radar Cursor Horizontal") },
+	{ action = C.RadarCurYAxis,   cockpit_device_id = D.RADAR_CTRL, name = _("Radar Cursor Vertical") },
+	{ action = C.HUDBrightAxis,   cockpit_device_id = D.HUD,        name = _("HUD Brightness (axis)") },
+	{ action = C.PanelLightsAxis, cockpit_device_id = D.LIGHTS,     name = _("Panel Lighting (axis)") },
 }
 
 -- DCS's common profile (views F1-F12, comms, game controls) plus the Su-57 bindings.
@@ -290,5 +323,42 @@ for i = #res.axisCommands, 1, -1 do
 	if ours[res.axisCommands[i].action] then table.remove(res.axisCommands, i) end
 end
 if not KEYS then for _, a in ipairs(SU57_AXES) do table.insert(res.axisCommands, a) end end
+-- Buttons and axes of the devices in stick_layouts.lua; the trigger of any other stick.
+if not KEYS then
+	local dev = tostring(P.device or ""):gsub("(.*)(%s{.*})", "%1")
+	local lay = dofile(P.folder .. "../stick_layouts.lua")[dev]
+	local function take(list, key)          -- free the key: nothing else may keep it
+		for _, c in ipairs(list) do
+			for i = #(c.combos or {}), 1, -1 do
+				local cb = c.combos[i]
+				if cb.key == key and not (cb.reformers and #cb.reformers > 0) then
+					local rest = {}                    -- a copy: DCS's profile may share the table between commands
+					for j, o in ipairs(c.combos) do if j ~= i then rest[#rest + 1] = o end end
+					c.combos = #rest > 0 and rest or nil
+					if not c.combos then break end
+				end
+			end
+		end
+	end
+	local function give(list, key, name)
+		local shown = _(name)
+		for _, c in ipairs(list) do
+			if c.name == name or c.name == shown then
+				local all = { { key = key } }
+				for _, o in ipairs(c.combos or {}) do all[#all + 1] = o end
+				c.combos = all; return
+			end
+		end
+	end
+	if lay then
+		for _, part in ipairs({ { res.keyCommands, lay.keys }, { res.axisCommands, lay.axes } }) do
+			for key in pairs(part[2]) do take(part[1], key) end
+			for key, name in pairs(part[2]) do if name then give(part[1], key, name) end end
+		end
+	elseif P.assign then
+		local found, fire = pcall(P.assign, "fire")
+		if found and fire and fire[1] and fire[1].key then take(res.keyCommands, fire[1].key); give(res.keyCommands, fire[1].key, "Weapon Release") end
+	end
+end
 return res
 end

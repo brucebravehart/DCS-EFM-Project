@@ -12,12 +12,33 @@ function getp(name) return P(name):get() end
 function setp(name, v) P(name):set(v) end
 
 local _panel
+local _args = {}                         -- last position of every switch this device moved
 function set_arg(arg, v)                 -- move a cockpit switch/lamp argument
+	_args[arg] = v
 	_panel = _panel or GetDevice(0)
 	if _panel then _panel:set_argument_value(arg, v) end
 end
 
 function on(v) return v ~= nil and v > 0.5 end
+
+-- One-key versions of cockpit switches. map[key command] = { { switch command, its argument, position before it was ever
+-- moved }, ... } plus an optional steps = { positions }. A press moves the switch to the other (next) position through the
+-- device's own SetCommand; several switches in one entry follow the first. Call it after SetCommand is defined.
+function switch_keys(dev, map)
+	local inner = SetCommand
+	for c in pairs(map) do dev:listen_command(c) end
+	function SetCommand(command, value)
+		local e = map[command]
+		if not e then return inner(command, value) end
+		if not on(value) then return end
+		local now, new = _args[e[1][2]] or e[1][3] or 0, nil
+		if e.steps then
+			for _, s in ipairs(e.steps) do if s > now + 0.01 then new = s; break end end
+			new = new or e.steps[1]
+		else new = now > 0.5 and 0 or 1 end
+		for _, s in ipairs(e) do inner(s[1], new) end
+	end
+end
 
 -- Calls a method on a C++ device if it exists; never lets an API mismatch stop the script.
 function try(obj, method, ...)

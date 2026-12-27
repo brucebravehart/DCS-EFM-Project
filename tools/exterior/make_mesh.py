@@ -259,8 +259,8 @@ def barrel(side):
     G = np.array(rows); p.quad_grid(G if side > 0 else G[:, ::-1], atlas_uv); return p
 
 def nozzle(side):
-    """Vectoring nozzle: 16 overlapping outer petals with a serrated exit, inner petals, and the turbine end with
-    the flame holder rings. Pivot at the nozzle root (TVC). u runs along the profile, v around the axis."""
+    """Vectoring nozzle: 16 overlapping outer petals with a serrated exit, inner petals and the jet pipe, closed behind
+    the turbine. Pivot at the nozzle root (TVC). u runs along the profile, v around the axis."""
     p = Part("Nozzle_" + ("R" if side > 0 else "L"), mat="SU57_Nozzle", arg=None)
     N = NOZZLE; x0, x1, ri, ro = N["x"], N["x_exit"], N["r_in"], N["r_out"]; NP = 16; k = 10
     t = np.linspace(0, 2 * np.pi, NP * k + 1); ph = (t * NP / (2 * np.pi)) % 1.0          # 0..1 across one petal
@@ -272,9 +272,8 @@ def nozzle(side):
             (x0 - 0.42, ri * 0.955, .009, 0, 0.27), (x0 - 0.44, ri * 0.935, .009, 0, 0.28),
             (x0 - 0.70, (ri * 1.05 + ro) / 2, .010, 0, 0.42), (x1 + 0.12, ro + 0.030, .010, .0, 0.53), (x1, ro, .004, 0, 0.60),
             (x1, ro - 0.018, .0, 0, 0.61), (x1 + 0.16, ro - 0.045, -.006, 0, 0.68), (x1 + 0.42, ro - 0.060, -.008, 0, 0.78),
-            (x1 + 0.62, ro - 0.02, -.004, 0, 0.86), (x1 + 1.05, ro + 0.03, 0, 0, 0.92), (x1 + 1.55, ro + 0.03, 0, 0, 0.94),
-            (x1 + 1.56, 0.30, 0, 0, 0.955), (x1 + 1.50, 0.29, 0, 0, 0.96), (x1 + 1.50, 0.24, 0, 0, 0.965), (x1 + 1.60, 0.23, 0, 0, 0.97),
-            (x1 + 1.60, 0.13, 0, 0, 0.98), (x1 + 1.35, 0.0, 0, 0, 1.0)]
+            (x1 + 0.62, ro - 0.02, -.004, 0, 0.86), (x1 + 1.05, ro + 0.03, 0, 0, 0.92), (x1 + 1.80, ro + 0.03, 0, 0, 0.945),
+            (x1 + 1.81, 0.0, 0, 0, 1.0)]                                                  # turbine and flame holders: details.py
     G = np.array([[(x + ser * saw[i], N["y"] + (r + rel * (ridge[i] - 0.3)) * np.sin(a),
                     side * N["z"] + (r + rel * (ridge[i] - 0.3)) * np.cos(a)) for i, a in enumerate(t)] for x, r, rel, ser, _ in prof])
     U = np.array([[(u, a / (2 * np.pi)) for a in t] for *_, u in prof])

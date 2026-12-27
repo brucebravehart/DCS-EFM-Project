@@ -139,6 +139,74 @@ If a key does nothing, check Options > Controls > Su-57 for a clash with a key y
 | 3-10 | BFM | Get a stabilator shot (or note any hit) | The jet stays controllable; CAUT page / damage behaves sensibly. Report what you see |
 | 3-11 | ME start options | Additional Properties: TVC OFF, HUD declutter | At spawn the TVC switch is off and the HUD is decluttered |
 
+## Round 15: 0.15.0 S-70 wingman (about 15 minutes)
+
+| ID | Do this | Pass when |
+|---|---|---|
+| 15-1 | Start DCS | It starts. If it stops with an error, set `s70_wingman = false` in `features.lua` and send `dcs.log` |
+| 15-2 | Instant Action "S-70 Wingman", look right, then F2 to the S-70 | A grey flying wing with textures flies steadily; gear up, no missing-texture colours |
+| 15-3 | Radio menu, F10 Other, S-70 Okhotnik, "Scout 30 km ahead" | It answers, flies ahead and circles there |
+| 15-4 | Wait 2 to 3 minutes, then "Report contacts" | It calls new contacts by itself; the report lists them and marks them on the F10 map at the right place |
+| 15-5 | F10 map: mark label with the text `S70`, then "Go to my map marker" | It flies there |
+| 15-6 | "Join me" below 900 km/h | It comes back and flies to your right |
+| 15-7 | Data link page while it scouts | Note whether its contacts also show on the data link (not known yet) |
+| 15-8 | "Return to base", F2 | It lands at an airfield with the wheels on the ground, not in it |
+
+## Round 14: 0.14.0 bombs, bays, jammer, strike weapons (about 40 minutes)
+
+| ID | Do this | Pass when |
+|---|---|---|
+| 14-1 | Start DCS | It starts. If it stops with an error, set `strike_weapons = false` in `features.lua` and send `dcs.log` |
+| 14-2 | Payload "Strike internal", steerpoint on a target, 3,000 m level, `7`, master arm, `LShift+V`, hold `Space` | Diamond on the target; steer until the vertical line is centred; the bay opens about 4 s before and one bomb hits within 50 m |
+| 14-3 | Point the small HUD cross at a building, `V` | The diamond stays on that building; `LCtrl+V` removes it |
+| 14-4 | As 14-2, but let go of `Space` before the drop | Nothing falls and the doors close |
+| 14-5 | Payload "SEAD internal", external view, bays open, then launch at an active radar | Four missiles with folded fins, nothing through walls or doors; each drops clear before the motor lights |
+| 14-6 | `LShift+E`, then let a SAM lock you | HUD `ECM AUTO`; the jammer comes on with the lock and goes off about 10 s after it |
+| 14-7 | "Anti-ship: Kh-31A", radar in ground mode, lock a ship, launch | Hits the ship. Without a lock nothing leaves |
+| 14-8 | "SEAD: Kh-31P", launch at an active radar | Hits the radar |
+| 14-9 | "Cluster: RBK-500", dive with the pipper on vehicles | Bomblets cover the point |
+| 14-10 | Editor: AI Su-57 with an "AI only" payload and an attack task | It attacks and hits |
+
+## Round 13: 0.13.0 autopilot (about 20 minutes)
+
+| ID | Do this | Pass when |
+|---|---|---|
+| 13-1 | Free flight with a route, `RCtrl+A` | HUD shows `AP RTE`; the jet turns to the steerpoint, climbs or descends to its altitude, then goes on to the next one |
+| 13-2 | Let it pass the last steerpoint | Changes to `AP ALT`, wings level. It must not descend towards the landing airfield |
+| 13-3 | `RCtrl+T`, then `RAlt+T` and `RShift+T` | HUD shows `AT` and the speed; the jet follows within about 10 km/h |
+| 13-4 | Move a throttle lever | `AT` goes out and the engines follow the lever |
+| 13-5 | About 20 km from a runway with ILS at 600 to 900 m, gear down, `RAlt+A` | `AP ILS`; turns onto the runway line, descends on the glide path, hands over at 60 m with a tone |
+
+## Round 12: 0.12.0 engines, flame, controls, lessons (about 30 minutes)
+
+First: Options > Controls > Su-57, each of your devices: *Reset category to default*. This removes your own changes there, and
+without it DCS may keep the old layout.
+
+| ID | Do this | Pass when |
+|---|---|---|
+| 12-1 | F2, look into the intake from the front, engines running and stopped | You see vanes, nose cone and fan blades, neither black nor glowing. The fan turns with the engine and stops with it |
+| 12-2 | F2, look into the nozzle from behind, no afterburner | Turbine, cone and two rings are visible, no panel across the pipe |
+| 12-3 | Full afterburner, day and night, from behind and from the side | Violet, see-through flame with bright diamonds; the inside of the nozzle glows. Tell me if it is too weak, too strong, too long or too short |
+| 12-4 | Controls screen, T.16000M and TWCS | Buttons and axes are filled as in section 11 of the manual, nothing red or marked with a warning |
+| 12-5 | Fly with them: trigger, hat trim, mini-stick, paddles | Trigger fires, the hat trims, the mini-stick moves the radar cursor in the right direction, the paddles brake one wheel each |
+| 12-6 | Keyboard: RShift+L, RShift+A, L, RCtrl+L, LAlt+1 to 8 | Battery, APU, panel light, navigation lights and display pages follow; the switches in the cockpit move |
+| 12-7 | Training menu, lessons 4 to 14 | Each step appears when you did the one before. Tell me the lesson and the last text if one gets stuck |
+
+## Round 11: 0.11.0 looks (about 10 minutes)
+
+A screenshot of each step helps most. Compare in daylight and with a low sun, where relief and reflections show best.
+
+| ID | Do this | Pass when |
+|---|---|---|
+| 11-1 | Mission editor, Su-57 payloads: put each own weapon on the wing | Each has its own new shape and stencils, hangs right under a pylon, no white or pink surfaces. An empty station has no pylon |
+| 11-2 | F2 in flight, fire or drop everything from the wing | The weapon leaves the pylon cleanly. Tell me whether the empty pylon stays or disappears |
+| 11-3 | F2, orbit the jet with the sun low | Panel joints and rivets have depth, the paint has a soft sheen that moves over the skin. Tell me if it is too shiny or still too flat |
+| 11-4 | F2, zoom in on the canopy | Pilot, seat, displays and glare shield are there and nothing pokes through the glass |
+| 11-5 | F1 cockpit view | No second cockpit or pilot in the view, nothing flickers |
+| 11-6 | Bays open (F2) | Missiles sit inside, nothing passes through the doors when they are closed |
+| 11-7 | Main menu with the Su-57 selected, start a mission | New background, loading picture, logo and red tile |
+| 11-8 | Compare frames per second with 0.10.0, also with several Su-57 | No clear drop |
+
 ## Round 10: 0.10.0 missiles, sensors, tanks, campaign (about 60 minutes)
 
 This round contains the riskiest parts of the mod, so test **one feature at a time**. The switches are in
@@ -151,7 +219,7 @@ New keys: LCtrl+D data link mode, LCtrl+O IRST on / off.
 | ID | Switch | Do this | Pass when |
 |---|---|---|---|
 | 10-0 | all `false` | Start DCS, Free Flight | Everything as in 0.9.0. The tactical page shows no DATALINK or IRST state |
-| 10-1 | `custom_missiles` | Start DCS, open the mission editor, Su-57 payloads | DCS starts. The list has R-77M, R-74M2, R-37M, Kh-58UShK. **This is the step most likely to stop DCS while loading** |
+| 10-1 (**passed**) | `custom_missiles` | Start DCS, open the mission editor, Su-57 payloads | DCS starts. The list has R-77M, R-74M2, R-37M, Kh-58UShK. **This is the step most likely to stop DCS while loading** |
 | 10-2 | " | Give the jet R-77M in the BVR mission, lock, fire | It drops, lights, flies to the target. Tell me the range at launch and whether it hits |
 | 10-3 | " | R-74M2 against the BFM F-15C; Kh-58UShK in Test - SAM Lane | Seeker tone and hit; the Kh-58UShK needs an emitting radar on the EW page |
 | 10-4 | `drop_tanks` | Two PTB-2000 on stations 3 and 10, fly, look at the engine page | DROP TANKS counts down first and the inner tanks stay full. Drop them: the total falls, the jet does not roll or jump |
@@ -310,6 +378,10 @@ These run before each round, so a typo never wastes a DCS start.
 
 ```powershell
 .venv\Scripts\python.exe tools\check\weapons_test.py
+```
+
+```powershell
+.venv\Scripts\python.exe tools\check\s70_test.py
 ```
 
 ```powershell

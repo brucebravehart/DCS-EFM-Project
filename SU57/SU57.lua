@@ -21,7 +21,16 @@ SU57_STOCK = {
 	-- Free-fall bombs: pylon stores of the stock J-11A (CoreMods/aircraft/ChinaAssetPack) and Su-34 payloads
 	FAB500 = "{37DCC01E-9E02-432F-B61D-10C166CA2798}", -- FAB-500 M62
 	FAB250 = "{3C612111-C7AD-476E-8A8E-2485812F4E5C}", -- FAB-250
-	-- Guided missiles left out: "{X-31P}" etc. need adapter pylons and made db_scan assert here (db_units.lua:34).
+	-- "{X-31P}" etc. are launcher-internal IDs and made db_scan assert here (db_units.lua:34): use the pylon stores below.
+}
+-- Stock guided weapons and the cluster bomb: pylon stores of the stock Su-24M / Su-30 / Su-34 payloads, with their launcher.
+SU57_STRIKE = {
+	KH31A = "{4D13E282-DF46-4B23-864A-A9423DFDE504}", KH31P = "{D8F2C90B-887B-4B9E-9FE2-996BC9E9AF03}",
+	KH35  = "{2234F529-1D57-4496-8BB0-0150F9BDBBD2}", KH59M = "{40AB87E8-BEFB-4D85-90D9-B2753ACF9514}",
+	KH29T = "{B4FC81C9-B861-4E87-BBDC-A1158E648EBF}", KH29L = "{3468C652-E830-4E73-AFA9-B5F260AB7C3D}",
+	KAB500L = "{BA565F89-2373-4A84-9502-A0E017D3A44A}", KAB500KR = "{E2C426E3-8B10-4E09-B733-9CDC26520F48}",
+	KAB500S = "{KAB_500S_LOADOUT}", KAB1500L = "{39821727-F6E2-45B3-B1F0-490CC8921D1E}",
+	RBK500 = "{D5435F26-F120-4FA3-9867-34ACE562EF1B}",
 }
 local W = SU57_STOCK
 -- R-77 on a wing pylon hangs on the AKU-170 ejector, the R-73 on a rail
@@ -31,8 +40,8 @@ local WING_IN     = wing_store({ ejected(W.R77), W.R73, ejected(W.FAB500), eject
 local MAIN_BAY    = wing_store({ W.R77, W.FAB500, W.FAB250 })
 local SIDE_BAY    = wing_store({ W.R73 })
 
--- Own weapons (Weapons/SU57_Weapons.lua). The R-37M and the Kh-58UShK hang on ejectors under the wing: the stock
--- shapes have fixed fins and are too long for the bays (the real Kh-58UShK folds its fins).
+-- Own weapons (Weapons/SU57_Weapons.lua). The R-37M is too long for the bays. The Kh-58UShK has a second store with its
+-- fins folded for the main bays.
 local FEATURES = SU57_FEATURES or {}
 local function add(list, ...) for _, e in ipairs({ ... }) do list[#list + 1] = (type(e) == "table") and e or { CLSID = e } end end
 if FEATURES.custom_missiles then
@@ -40,8 +49,16 @@ if FEATURES.custom_missiles then
 	add(AA_WING_OUT, ejected(R77M), R74M2)
 	add(WING_MID, ejected(R77M), R74M2, ejected(R37M), ejected(KH58), ejected("{SU57_FAB500}"))
 	add(WING_IN, ejected(R77M), R74M2, ejected(R37M), ejected(KH58), ejected("{SU57_FAB500}"))
-	add(MAIN_BAY, R77M, "{SU57_FAB500}")
+	add(MAIN_BAY, R77M, "{SU57_FAB500}", "{SU57_KH58USHK_BAY}")
 	add(SIDE_BAY, R74M2)
+end
+if FEATURES.strike_weapons then
+	local S = SU57_STRIKE
+	for _, wing in ipairs({ WING_MID, WING_IN }) do
+		for _, k in ipairs({ "KH31A", "KH31P", "KH35", "KH29T", "KH29L", "KAB500L", "KAB500KR", "KAB500S", "RBK500" }) do add(wing, ejected(S[k])) end
+	end
+	add(WING_IN, ejected(S.KH59M), ejected(S.KAB1500L))
+	add(MAIN_BAY, S.KAB500L, S.KAB500KR, S.KAB500S, S.RBK500)
 end
 -- PTB-2000 drop tank (stock, the Su-24M's), burnt first by the EFM (Fuel.h)
 if FEATURES.drop_tanks then add(WING_IN, ejected("{16602053-4A12-40A2-B214-AB60D481B20E}")) end
@@ -55,6 +72,12 @@ if FEATURES.drop_tanks then add(WING_IN, ejected("{16602053-4A12-40A2-B214-AB60D
 local EJECT_DOWN = { 0, -1, 0 }
 local function st(n, x, y, z, launchers, eject_dir)
 	local params = { use_full_connector_position = true, connector = "Pylon" .. n }
+	-- The wing pylons are part of the exterior model and show only while the station carries something: argument
+	-- 307 + station is 0 on an empty station and 1 with a store (the way the stock C-101 and F-16C do it).
+	if n <= 3 or n >= 10 then
+		params.arg, params.arg_value = 307 + n, 0
+		for _, l in ipairs(launchers) do l.arg_value = 1 end
+	end
 	if eject_dir then params.eject_dir = eject_dir end
 	-- Bay stations report "loaded" on a draw argument no part of the model uses (331 .. 336). The DLL opens the bay
 	-- doors of an AI Su-57 when one of them changes (SU57_EFM/src/AiDoors.cpp).
@@ -154,9 +177,15 @@ SU57 = {
 	wing_tip_pos = { -5.10, -0.05, 7.15 },
 
 	engines_count   = 2,
+	-- Own flame (tools/exterior/make_flame.py): Textures/su57_afterburner.dds + su57_afterburner_circle.dds, drawn by DCS's
+	-- standard afterburner effect. The glow inside the nozzle is part of the model (args 28 / 29).
 	engines_nozzles = {
-		[1] = { pos = { -8.75, 0.00, -1.44 }, elevation = 0, diameter = 0.72, exhaust_length_ab = 7.0, exhaust_length_ab_K = 0.76, smokiness_level = 0.05 },
-		[2] = { pos = { -8.75, 0.00,  1.44 }, elevation = 0, diameter = 0.72, exhaust_length_ab = 7.0, exhaust_length_ab_K = 0.76, smokiness_level = 0.05 },
+		[1] = { pos = { -8.75, 0.00, -1.44 }, elevation = 0, diameter = 0.90, exhaust_length_ab = 8.5, exhaust_length_ab_K = 0.76, smokiness_level = 0.05,
+		        afterburner_effect_texture = "su57_afterburner", afterburner_circles_count = 8, afterburner_circles_pos = { 0.08, 0.55 },
+		        afterburner_circles_scale = 0.85, afterburner_light_color = { 1.0, 0.62, 0.72 } },
+		[2] = { pos = { -8.75, 0.00,  1.44 }, elevation = 0, diameter = 0.90, exhaust_length_ab = 8.5, exhaust_length_ab_K = 0.76, smokiness_level = 0.05,
+		        afterburner_effect_texture = "su57_afterburner", afterburner_circles_count = 8, afterburner_circles_pos = { 0.08, 0.55 },
+		        afterburner_circles_scale = 0.85, afterburner_light_color = { 1.0, 0.62, 0.72 } },
 	},
 
 	crew_members = {
@@ -268,22 +297,22 @@ SU57 = {
 
 	-- 12 stations: 6 wing, 2 side bays (R-74M2), 4 main bays.
 	Pylons = {
-		st(1,  -2.80, -0.25, -6.10, AA_WING_OUT),  -- left wing outer
-		st(2,  -1.90, -0.30, -4.60, WING_MID),     -- left wing mid
-		st(3,  -0.90, -0.40, -3.20, WING_IN),      -- left wing inner
+		st(1,  -3.20, -0.42, -5.60, AA_WING_OUT),  -- left wing outer
+		st(2,  -2.00, -0.46, -4.20, WING_MID),     -- left wing mid
+		st(3,  -1.00, -0.50, -3.10, WING_IN),      -- left wing inner
 		st(4,  -0.05, -0.08, -2.37, SIDE_BAY),     -- left side bay (wing-root fairing)
-		st(5,  -0.15,  0.05, -0.30, MAIN_BAY, EJECT_DOWN),     -- main bay front left (UVKU-50 ejector)
-		st(6,  -4.25,  0.05, -0.30, MAIN_BAY, EJECT_DOWN),     -- main bay rear left
-		st(7,  -4.25,  0.05,  0.30, MAIN_BAY, EJECT_DOWN),     -- main bay rear right
-		st(8,  -0.15,  0.05,  0.30, MAIN_BAY, EJECT_DOWN),     -- main bay front right
+		st(5,  -0.02,  0.05, -0.30, MAIN_BAY, EJECT_DOWN),     -- main bay front left (UVKU-50 ejector)
+		st(6,  -4.46,  0.05, -0.30, MAIN_BAY, EJECT_DOWN),     -- main bay rear left
+		st(7,  -4.46,  0.05,  0.30, MAIN_BAY, EJECT_DOWN),     -- main bay rear right
+		st(8,  -0.02,  0.05,  0.30, MAIN_BAY, EJECT_DOWN),     -- main bay front right
 		st(9,  -0.05, -0.08,  2.37, SIDE_BAY),     -- right side bay
-		st(10, -0.90, -0.40,  3.20, WING_IN),
-		st(11, -1.90, -0.30,  4.60, WING_MID),
-		st(12, -2.80, -0.25,  6.10, AA_WING_OUT),
+		st(10, -1.00, -0.50,  3.10, WING_IN),
+		st(11, -2.00, -0.46,  4.20, WING_MID),
+		st(12, -3.20, -0.42,  5.60, AA_WING_OUT),
 	},
 
 	-- Only tasks that have a payload in UnitPayloads/Su-57.lua: air-to-air, and free-fall bombs (roadmap W-2).
-	-- SEAD comes with the Kh-58UShK. Antiship / pinpoint strike need weapons with target coordinates and stay out.
+	-- SEAD comes with the Kh-58UShK. Antiship and pinpoint strike with strike_weapons.
 	Tasks = {
 		aircraft_task(CAP), aircraft_task(Escort), aircraft_task(FighterSweep), aircraft_task(Intercept),
 		aircraft_task(CAS), aircraft_task(GroundAttack), aircraft_task(RunwayAttack),
@@ -409,5 +438,8 @@ SU57 = {
 }
 
 if FEATURES.custom_missiles then SU57.Tasks[#SU57.Tasks + 1] = aircraft_task(SEAD) end
+if FEATURES.strike_weapons then
+	SU57.Tasks[#SU57.Tasks + 1] = aircraft_task(AntishipStrike); SU57.Tasks[#SU57.Tasks + 1] = aircraft_task(PinpointStrike)
+end
 
 add_aircraft(SU57)

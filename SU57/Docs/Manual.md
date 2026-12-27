@@ -17,8 +17,13 @@ knows your throttle; otherwise bind **Thrust (both)** in Controls > Su-57 > Axis
 | Wheel Brakes (both, one axis), Differential | brakes for a single lever or rocker |
 | Rudder Left / Right (half axis) | two triggers or pedals as the rudder |
 | Throttle Slew | spring-centred stick moves the throttle |
+| Radar Cursor Horizontal, Vertical | mini-stick moves the radar cursor |
+| HUD Brightness, Panel Lighting | a spare dial |
 
-If an old profile still has the axes empty, use *Reset category to default* in the Controls screen.
+Buttons are set up for the T.16000M, TWCS Throttle, HOTAS Warthog and T.Flight Hotas X (section 11). On any other stick the
+trigger releases weapons. What you change in the Controls screen always wins.
+
+If an old profile still has empty axes or buttons, use *Reset category to default* in the Controls screen.
 
 ## 2. Engine start
 
@@ -33,7 +38,9 @@ Quick way: `RShift+Home`. By hand:
 After a cold start the inertial system needs 90 seconds standing still. The navigation page shows the progress. Moving
 the jet starts the alignment again, and until it is done there is no steering to waypoints.
 
-The training lesson *Engine start* goes through this one switch at a time.
+The training lesson *Engine start* goes through this one switch at a time. Lessons 4 to 14 in the Training menu teach one
+system each: take-off, displays, radar, autopilot, bombing, anti-radar missile, defence, data link and IRST, thrust
+vectoring, refuelling and emergencies.
 
 ## 3. Flight
 
@@ -52,6 +59,15 @@ Flight control modes (`LAlt+M`):
 - **DIRECT**: damping only, no limits. Also the fallback when the computer fails.
 
 Autopilot: attitude hold `A`, altitude hold `H`, return to level `Backspace`, off `LAlt+0` or a firm stick input.
+
+- **Route** (`RCtrl+A`, `AP RTE`): flies to the selected steerpoint at its planned altitude and goes on to the next one by
+  itself. After the last one it holds altitude. It banks up to 45 degrees and climbs when it is less than 150 m above the ground,
+  but it does not look ahead for mountains: check the planned altitudes.
+- **ILS approach** (`RAlt+A`, `AP ILS`): lower the gear first and fly roughly towards the runway until the ILS marks show on the
+  HUD. It turns onto the runway line, waits level for the glide path and follows it down. At 60 m above the ground it switches
+  off with a warning tone. **You land the jet yourself.**
+- **Auto-throttle** (`RCtrl+T`, `AT` and the speed on the HUD): holds the present speed, `RAlt+T` / `RShift+T` change it by
+  10 km/h. It never uses the afterburner. Moving a throttle lever or `LAlt+0` switches it off, then the levers count again.
 
 ## 4. Fuel
 
@@ -88,16 +104,36 @@ The navigation page also shows the nearest radio beacon within line of sight; st
 | R-77 / R-77M | radar-guided | R-77M: about 155 km | main bays, wings |
 | R-37M | radar-guided, against large or distant aircraft | about 285 km | wings |
 | R-73 / R-74M2 | heat-seeking, close in | R-74M2: about 40 km | side bays, wings |
-| Kh-58UShK | against radars on the ground | about 150 km | wings |
+| Kh-58UShK | against radars on the ground | about 150 km | main bays (fins folded), wings |
+| Kh-31P | against radars on the ground | DCS weapon | wings |
+| Kh-31A / Kh-35 | against ships: radar in ground mode, lock the ship first | DCS weapons | wings |
 
 Real shots are shorter: a target that turns away halves the range or worse. Missiles under the wings show on enemy radar.
 
 An R-73 or R-74M2 needs no radar lock: put the target in the seeker circle and wait for the steady tone.
 
+### S-70 Okhotnik wingman
+
+An unarmed AI drone that looks ahead while you stay back with the radar off. Fly the mission "S-70 Wingman", or place an S-70 on
+your side in the editor and run `Missions/Scripts/s70_wingman.lua` with the trigger action DO SCRIPT FILE.
+
+Orders are in the radio menu (`\`), F10 Other, S-70 Okhotnik:
+
+- Join me: it flies on your right. Its top speed is about 1000 km/h.
+- Scout 30 or 60 km ahead: it circles there. Hold here stops it where it is.
+- Go to my map marker: put a mark label with the text `S70` on the F10 map first.
+- Report contacts: a list with bearing and distance from you, and marks on the F10 map. New contacts it calls by itself.
+- Return to base. Settings: radar on or off, calls on or off.
+
 ## 7. Bombs and gun
 
 - Bombs: mode AG (`7`), dive at about 45 degrees and 900 km/h from 3,500 m, put the pipper on the target, press `Space`,
   hold the dive until the bomb is gone. The pipper does not allow for wind. Release above 1,000 m.
+- Automatic release, also from level flight: point the small HUD cross at the target and press `V`, or press `LShift+V` to
+  mark the steerpoint. A diamond shows the mark. Hold `Space` and steer until the vertical line is in the middle. **TR** counts
+  down; the bay opens and the bomb drops by itself. Let go of `Space` to stop. `LCtrl+V` clears the mark.
+- RBK-500 cluster bomb: aim it like a FAB-500.
+- Payloads named "AI only" (KAB, Kh-29, Kh-59M) cannot be aimed from this cockpit; the D key skips them.
 - Gun: mode GUN (`C`), then `Space`; or `LAlt+Space` in any mode. 150 rounds last six seconds. The stores page counts them.
 
 ## 8. Defence
@@ -108,6 +144,7 @@ The missile warning sees the rocket motor of any missile, including heat-seeking
 shows **MISSILE** (РАКЕТА) and its clock position, you hear a rising tone, and the EW page shows a red arrowhead that moves
 inwards as the time runs out. In AUTO, chaff and flares leave about 12 seconds before impact. A missile whose motor has
 burnt out is harder to see, so do not rely on it alone. `Insert` drops chaff, `Delete` flares, `E` toggles the jammer.
+`LShift+E` sets it to automatic: silent until a radar locks you or a missile is coming, off again 10 seconds after.
 
 ## 9. Emergencies
 
@@ -144,6 +181,11 @@ burnt out is harder to see, so do not rely on it alone. `Insert` drops chaff, `D
 | `H` | Autopilot - Altitude Hold On/Off |
 | `Back` | Autopilot - Return to Level Flight |
 | `LAlt+0` | Autopilot - Disengage |
+| `RCtrl+A` | Autopilot - Follow Route On/Off |
+| `RAlt+A` | Autopilot - ILS Approach On/Off |
+| `RCtrl+T` | Auto-Throttle On/Off (present speed) |
+| `RAlt+T` | Auto-Throttle Speed +10 km/h |
+| `RShift+T` | Auto-Throttle Speed -10 km/h |
 
 ### Engines
 
@@ -151,33 +193,59 @@ burnt out is harder to see, so do not rely on it alone. `Insert` drops chaff, `D
 |---|---|
 | `Num+` | Throttle Up |
 | `Num-` | Throttle Down |
-| `RShift+PageUp` | Throttle Left Up |
-| `RShift+PageDown` | Throttle Left Down |
-| `RCtrl+PageUp` | Throttle Right Up |
-| `RCtrl+PageDown` | Throttle Right Down |
+| `RAlt+PageUp` | Throttle Left Up |
+| `RAlt+PageDown` | Throttle Left Down |
+| `RShift+PageUp` | Throttle Right Up |
+| `RShift+PageDown` | Throttle Right Down |
 | `RShift+Home` | Autostart (both engines) |
 | `RShift+End` | Engines Stop |
+| `RAlt+End` | Left Engine Stop |
+| `RCtrl+End` | Right Engine Stop |
+| `RAlt+Home` | Engine Start Button L |
+| `RCtrl+Home` | Engine Start Button R |
+| `RShift+A` | APU On/Off |
+| `RShift+F` | Fuel Pumps On/Off (both) |
+| `RCtrl+F` | Engine Masters On/Off (both) |
+| `LCtrl+X` | Fuel Crossfeed On/Off |
 
 ### Systems
 
 | Key | Action |
 |---|---|
 | `G` | Landing Gear Up/Down |
+| `LCtrl+G` | Landing Gear Up |
+| `LShift+G` | Landing Gear Down |
 | `W` | Wheel Brakes |
 | `B` | Airbrake |
 | `LShift+B` | Airbrake ON |
 | `LCtrl+B` | Airbrake OFF |
 | `F` | Flaps (landing) toggle |
+| `LShift+F` | Flaps Down |
+| `LCtrl+F` | Flaps Up |
 | `LCtrl+C` | Canopy Open/Close |
-| `RShift+L` | Navigation Lights ON |
-| `LAlt+L` | Landing Light ON |
+| `LAlt+G` | Emergency Gear Extension PULL |
 | `RCtrl+H` | Radio Channel Up |
 | `LAlt+T` | Stopwatch Start / Stop / Reset |
 | `RShift+H` | Radio Channel Down |
+| `LCtrl+`` | Steerpoint Next |
+| `LShift+`` | Steerpoint Previous |
 | `P` | Drag Chute - Release / Jettison |
+| `RShift+B` | Bingo Fuel +500 kg |
+| `RCtrl+B` | Bingo Fuel -500 kg |
 | `LCtrl+E` | Eject (hold) |
+| `RShift+L` | Battery On/Off |
+| `RShift+G` | Generators On/Off (both) |
+| `RShift+W` | Parking Brake On/Off |
+| `RCtrl+L` | Navigation Lights On/Off |
+| `LCtrl+L` | Anti-Collision Lights On/Off |
+| `RAlt+L` | Gear Light: Off / Taxi / Landing |
+| `L` | Panel Lighting: Off / Dim / Bright |
+| `LShift+L` | Flood Light: Off / Dim / Bright |
+| `LShift+K` | Formation Lights: Off / Dim / Bright |
 | `LCtrl+R` | Refuelling Probe In/Out |
 | `LAlt+R` | Fuel Dump On/Off |
+| `RCtrl+`` | Radio Beacon Next (farther) |
+| `RShift+`` | Radio Beacon Previous (nearer) |
 
 ### FCS
 
@@ -185,6 +253,8 @@ burnt out is harder to see, so do not rely on it alone. `Insert` drops chaff, `D
 |---|---|
 | `LAlt+M` | FCS Mode Cycle |
 | `LAlt+A` | AoA Limiter Override Paddle (hold) |
+| `LShift+R` | FCS Reset |
+| `LShift+T` | Thrust Vectoring On/Off |
 
 ### Weapons
 
@@ -202,15 +272,47 @@ burnt out is harder to see, so do not rely on it alone. `Insert` drops chaff, `D
 | `LShift+W` | Selective Jettison (selected store) |
 | `Insert` | Dispense Chaff |
 | `Delete` | Dispense Flare |
+| `Q` | Countermeasures Program Dispense |
+| `LCtrl+A` | Master Arm On/Off |
+| `LShift+Q` | Countermeasures Mode: Off / Manual / Auto |
+| `RShift+R` | RWR Power On/Off |
+| `RAlt+R` | RWR Volume: Off / Medium / Loud |
 | `E` | ECM On/Off |
+| `LShift+E` | ECM Automatic Mode On/Off |
+| `V` | Mark Target under the HUD Cross |
+| `LShift+V` | Mark Steerpoint as Target |
+| `LCtrl+V` | Clear Target Mark |
+| `LCtrl+Q` | Countermeasures Program Select |
 
 ### Displays
 
 | Key | Action |
 |---|---|
+| `LShift+M` | MFI Left: Next Page |
+| `RShift+M` | MFI Right: Next Page |
 | `LShift+H` | HUD Declutter |
 | `RCtrl+Enter` | Controls Indicator On/Off |
+| `RCtrl+N` | Warning Lamp Test (hold) |
 | `LAlt+H` | Helmet Display On/Off |
+| `RCtrl+=` | MFI Map Range Step |
+| `RCtrl+RShift+H` | HUD Brightness: Low / Medium / Max |
+| `RShift+N` | Master Caution Reset |
+| `LAlt+1` | MFI Left: Engines Page |
+| `LAlt+2` | MFI Left: Flight Page |
+| `LAlt+3` | MFI Left: Stores Page |
+| `LAlt+4` | MFI Left: EW Page |
+| `LAlt+5` | MFI Left: Navigation Page |
+| `LAlt+6` | MFI Left: Cautions Page |
+| `LAlt+7` | MFI Left: Tactical Page |
+| `LAlt+8` | MFI Left: Radar Page |
+| `RAlt+1` | MFI Right: Engines Page |
+| `RAlt+2` | MFI Right: Flight Page |
+| `RAlt+3` | MFI Right: Stores Page |
+| `RAlt+4` | MFI Right: EW Page |
+| `RAlt+5` | MFI Right: Navigation Page |
+| `RAlt+6` | MFI Right: Cautions Page |
+| `RAlt+7` | MFI Right: Tactical Page |
+| `RAlt+8` | MFI Right: Radar Page |
 | `M` | Toggle Mirrors |
 
 ### Radar
@@ -232,3 +334,132 @@ burnt out is harder to see, so do not rely on it alone. `Insert` drops chaff, `D
 | `.` | Radar Cursor Down (near) |
 | `,` | Radar Cursor Left |
 | `/` | Radar Cursor Right |
+
+## 11. Stick and throttle layouts
+
+### Joystick - HOTAS Warthog
+
+| Control | Action |
+|---|---|
+| Button 1 | Weapon Release |
+| Button 2 | Gun Trigger |
+| Button 3 | Autopilot - Disengage |
+| Button 4 | Wheel Brakes |
+| Button 5 | Weapon Station Step |
+| Button 7 | Radar Lock / Unlock (target under cursor) |
+| Button 8 | Radar Range Decrease |
+| Button 9 | Radar Lock Next Target |
+| Button 10 | Radar Range Increase |
+| Button 11 | Weapon Mode AA |
+| Button 12 | Weapon Mode GUN |
+| Button 13 | Weapon Mode AG |
+| Button 14 | HUD Declutter |
+| Button 15 | Countermeasures Program Dispense |
+| Button 16 | Countermeasures Mode: Off / Manual / Auto |
+| Button 17 | Countermeasures Program Select |
+| Button 18 | ECM On/Off |
+| Button 19 | Helmet Display On/Off |
+| Hat D | Trim: Nose Up |
+| Hat L | Trim: Left Wing Down |
+| Hat R | Trim: Right Wing Down |
+| Hat U | Trim: Nose Down |
+
+### T.16000M
+
+| Control | Action |
+|---|---|
+| Button 1 | Weapon Release |
+| Button 2 | Weapon Station Step |
+| Button 3 | Gun Trigger |
+| Button 4 | Autopilot - Disengage |
+| Button 5 | Weapon Mode AA |
+| Button 6 | Weapon Mode GUN |
+| Button 7 | Weapon Mode AG |
+| Button 8 | Autopilot - Altitude Hold On/Off |
+| Button 9 | Autopilot - Attitude Hold On/Off |
+| Button 10 | Master Arm On/Off |
+| Button 11 | Steerpoint Next |
+| Button 12 | Radar Off / Standby / On |
+| Button 13 | Data Link: Send + Receive / Receive / Off |
+| Button 14 | Flaps (landing) toggle |
+| Button 15 | IRST On/Off |
+| Button 16 | Steerpoint Previous |
+| Hat D | Trim: Nose Up |
+| Hat L | Trim: Left Wing Down |
+| Hat R | Trim: Right Wing Down |
+| Hat U | Trim: Nose Down |
+
+### T.Flight Hotas X
+
+| Control | Action |
+|---|---|
+| Button 1 | Weapon Release |
+| Button 2 | Gun Trigger |
+| Button 3 | Weapon Station Step |
+| Button 4 | Autopilot - Disengage |
+| Button 5 | Airbrake |
+| Button 6 | Flaps (landing) toggle |
+| Button 7 | Landing Gear Up/Down |
+| Button 8 | Countermeasures Program Dispense |
+| Button 9 | Radar Lock / Unlock (target under cursor) |
+| Button 10 | Radar Lock Next Target |
+| Button 11 | Weapon Mode AA |
+| Button 12 | Weapon Mode AG |
+| Hat D | Trim: Nose Up |
+| Hat L | Trim: Left Wing Down |
+| Hat R | Trim: Right Wing Down |
+| Hat U | Trim: Nose Down |
+
+### TWCS Throttle
+
+| Control | Action |
+|---|---|
+| Button 1 | Communication menu |
+| Button 2 | Radar Lock Next Target |
+| Button 3 | Master Caution Reset |
+| Button 4 | Radar Range Increase |
+| Button 5 | Radar Range Decrease |
+| Button 6 | Radar Lock / Unlock (target under cursor) |
+| Button 7 | Radar Mode: Search / TWS / Ground |
+| Button 8 | Landing Gear Up/Down |
+| Button 9 | Wheel Brakes |
+| Button 10 | Airbrake |
+| Button 11 | Countermeasures Program Dispense |
+| Button 12 | Dispense Flare |
+| Button 13 | ECM On/Off |
+| Button 14 | Dispense Chaff |
+| Axis RZ | Wheel Brakes Differential (centre = none) |
+| Axis X | Radar Cursor Horizontal |
+| Axis Y | Radar Cursor Vertical |
+| Axis SLIDER1 | Zoom View |
+
+### Throttle - HOTAS Warthog
+
+| Control | Action |
+|---|---|
+| Button 1 | Radar Lock / Unlock (target under cursor) |
+| Button 3 | Radar Off / Standby / On |
+| Button 4 | Radar Mode: Search / TWS / Ground |
+| Button 5 | IRST On/Off |
+| Button 6 | Radar Arrays: Nose / Nose + Cheek |
+| Button 7 | Radar Lock Next Target |
+| Button 8 | Communication menu |
+| Button 9 | Airbrake OFF |
+| Button 10 | Airbrake ON |
+| Button 11 | Dispense Flare |
+| Button 12 | Dispense Chaff |
+| Button 13 | Panel Lighting: Off / Dim / Bright |
+| Button 14 | Navigation Lights On/Off |
+| Button 15 | Weapon Station Step |
+| Button 18 | Left Engine Stop |
+| Button 19 | Right Engine Stop |
+| Button 20 | APU On/Off |
+| Button 21 | Landing Gear Up/Down |
+| Button 22 | Flaps Up |
+| Button 23 | Flaps Down |
+| Button 26 | Master Caution Reset |
+| Button 31 | Engine Start Button L |
+| Button 32 | Engine Start Button R |
+| Axis X | Radar Cursor Horizontal |
+| Axis Y | Radar Cursor Vertical |
+| Axis SLIDER1 | Zoom View |

@@ -76,6 +76,7 @@ function NAV.ils(n, alt, e, hdg, loc, gs)
 	if gs then
 		local _, r = NAV.bearing_range(gs.x, gs.z, n, e)
 		if r < 20000 and r > 50 then g = math.deg(math.atan((alt - gs.y) / r)) - NAV.GS_ANGLE end
+		if g then return d, g, rng, course, r end
 	end
 	return d, g, rng, course
 end
@@ -97,6 +98,37 @@ function NAV.ils_select(n, alt, e, hdg, locs, gss)
 		end
 	end
 	return best, gsb
+end
+
+-- Autopilot guidance (roadmap FM-14, FM-16); SU57_EFM.dll flies it.
+-- Waypoint reached: within a second of it (at least 300 m), or flown past close by. s keeps the smallest
+-- distance since this waypoint was selected (s.min = nil when a new one is).
+function NAV.reached(s, rng, gs)
+	s.min = math.min(s.min or rng, rng)
+	return rng < math.max(300, gs) or (s.min < 2500 and rng > s.min + 200)
+end
+
+-- Altitude to fly to waypoint i (m above sea level). A landing point and a height above ground give no usable
+-- altitude: then the last one before it counts, or 0 = stay at the present altitude.
+function NAV.route_alt(route, i)
+	for k = i, 1, -1 do
+		local w = route[k]
+		local kind = tostring(w.type or "") .. tostring(w.action or "") .. tostring(w.alt_type or "")
+		local alt = tonumber(w.alt)
+		if alt and alt > 100 and not kind:find("Land") and not kind:find("TakeOff") and not kind:find("RADIO") then return alt end
+	end
+	return 0
+end
+
+-- ILS approach: course over the ground (deg) and vertical speed (m/s) from the deviations NAV.ils returns. Turns onto
+-- the localizer at up to 30 deg, stays level until the glide path comes down to the jet, then follows it.
+function NAV.approach(d, g, rng, course, r_gs, gs)
+	local off = rng * math.sin(math.rad(d))                       -- m, + = the course is to the right
+	local trk = course + math.max(-30, math.min(30, math.deg(math.atan(off / 1200))))
+	if not (g and r_gs) or math.abs(d) > 5 then return trk % 360, 0 end
+	local path = -gs * math.tan(math.rad(NAV.GS_ANGLE))
+	local high = r_gs * (math.tan(math.rad(g + NAV.GS_ANGLE)) - math.tan(math.rad(NAV.GS_ANGLE)))
+	return trk % 360, math.max(1.8 * path, math.min(0, path - 0.15 * high))
 end
 
 -- Heading-up map projection (Systems/map.lua): position of point (pn, pe) seen from own position (n, e) with

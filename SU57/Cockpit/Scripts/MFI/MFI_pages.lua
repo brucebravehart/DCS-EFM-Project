@@ -261,9 +261,10 @@ row("bay_m", sto, 0.66, 1.34, 0.30, "MAIN", "ОСН", "%3.1f", "FM_BAY_MAIN")
 row("bay_s", sto, 0.66, 1.34, 0.19, "SIDE", "БОК", "%3.1f", "FM_BAY_SIDE")
 -- station boxes, left wing to right wing: wings outside, side bays, main bays in the middle
 -- per-station inventory (roadmap W-4): WPN_ST<n>_TYPE 1 R-77, 2 R-73, 5 FAB-500, 6 FAB-250, 7 R-77M, 8 R-74M2,
--- 9 R-37M, 10 Kh-58UShK, 11 drop tank, 4 other
+-- 9 R-37M, 10 Kh-58UShK, 11 drop tank, 12 Kh-31, 13 Kh-35, 14 RBK-500, 4 other
 local STORE = { [1] = { "R-77", "Р-77" }, [2] = { "R-73", "Р-73" }, [4] = { "*", "*" }, [5] = { "F500", "Ф500" }, [6] = { "F250", "Ф250" },
-                [7] = { "R77M", "Р77М" }, [8] = { "R74M", "Р74М" }, [9] = { "R37M", "Р37М" }, [10] = { "KH58", "Х-58" }, [11] = { "TANK", "ПТБ" } }
+                [7] = { "R77M", "Р77М" }, [8] = { "R74M", "Р74М" }, [9] = { "R37M", "Р37М" }, [10] = { "KH58", "Х-58" }, [11] = { "TANK", "ПТБ" },
+                [12] = { "KH31", "Х-31" }, [13] = { "KH35", "Х-35" }, [14] = { "RBK", "РБК" } }
 for n = 1, 12 do
 	local x = -1.265 + (n - 1) * 0.23
 	local st = "WPN_ST" .. n .. "_"
@@ -284,6 +285,8 @@ for n = 1, 12 do
 	body("m", 6.5, 7.5, 0.013, -0.73, -0.50, AAM); body("l", 8.5, 9.5, 0.019, -0.74, -0.50, AAM)
 	body("h", 7.5, 8.5, 0.010, -0.71, -0.54, { { -0.545, -0.56, 0.018, 0.012 }, { -0.66, -0.685, 0.028, 0.022 } })
 	body("k", 9.5, 10.5, 0.019, -0.74, -0.50, { { -0.62, -0.68, 0.034, 0.020 } })
+	body("a", 11.5, 13.5, 0.018, -0.74, -0.50, { { -0.62, -0.66, 0.028, 0.020 }, { -0.71, -0.72, 0.024, 0.014 } })
+	body("c", 13.5, 14.5, 0.026, -0.70, -0.56, { { -0.66, -0.69, 0.012, 0.030 } })
 	body("t", 10.5, 11.5, 0.030, -0.74, -0.54, { { -0.70, -0.72, 0.012, 0.018 } })
 	body("r", 0.5, 1.5, 0.013, -0.73, -0.51, { { -0.60, -0.63, 0.020, 0.030 }, { -0.70, -0.70, 0.026, 0.012 } })
 	body("s", 1.5, 2.5, 0.010, -0.71, -0.54, { { -0.545, -0.56, 0.018, 0.012 }, { -0.66, -0.685, 0.028, 0.022 } })
@@ -414,10 +417,13 @@ label(p .. "cau_ap0", cau, 0.94, 0.64, "OFF", "CenterCenter", S, F, "AP_MODE", -
 label(p .. "cau_ap1", cau, 0.94, 0.64, "AP ATT", "CenterCenter", S, FW, "AP_MODE", 0.5, 1.5)
 label(p .. "cau_ap2", cau, 0.94, 0.64, "AP ALT", "CenterCenter", S, FW, "AP_MODE", 1.5, 2.5)
 label(p .. "cau_ap3", cau, 0.94, 0.64, "AP LVL", "CenterCenter", S, FW, "AP_MODE", 2.5, 3.5)
+label(p .. "cau_ap4", cau, 0.94, 0.64, "AP RTE", "CenterCenter", S, FW, "AP_MODE", 3.5, 4.5)
+label(p .. "cau_ap5", cau, 0.94, 0.64, "AP ILS", "CenterCenter", S, FW, "AP_MODE", 4.5, 5.5)
 box("bi", cau, 0.50, 0.14, 1.38, 0.44, "BINGO", "ОСТАТОК ВОЗВР")
 text(p .. "cau_bv", cau, 0.94, 0.25, "%4.0f", "BINGO_KG", "CenterCenter", S * 1.2, FW)
 box("ec", cau, 0.50, -0.22, 1.38, 0.08, "ECM", "РЭП")
 label(p .. "cau_ecm", cau, 0.94, -0.11, "ECM ON", "CenterCenter", S, FA, "ECM_ON", 0.5, 1.5)
+label(p .. "cau_ecma", cau, 0.94, -0.18, "ECM AUTO", "CenterCenter", S * 0.7, F, "ECM_AUTO", 0.5, 1.5)
 label(p .. "cau_ecm0", cau, 0.94, -0.11, "OFF", "CenterCenter", S, F, "ECM_ON", -0.5, 0.5)
 sprite(p .. "cau_side", cau, 0.94, -0.52, 0.86, 0.26875, SPRITES.side)
 

@@ -47,4 +47,7 @@ function update()
 	setp("ELEC_GEN_R", gR and 1 or 0)
 end
 
+local C = device_commands
+switch_keys(dev, { [C.BatteryToggle] = { { C.Battery, 100 } }, [C.GensToggle] = { { C.GenL, 101 }, { C.GenR, 102 } } })
+
 need_to_be_closed = false

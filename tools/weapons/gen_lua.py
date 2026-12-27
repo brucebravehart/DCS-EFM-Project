@@ -10,8 +10,9 @@ installed game), the VALUES are ours, from flyout.py's missile data or the estim
     R-74M2         no scheme: the older ModelData missile with an IR seeker, structure as the stock AIM-9X
     Kh-58UShK      scheme anti_rad_missile, structure as the stock LD-10: its seeker finds radars by itself
     FAB-500 M-62   scheme bomb_common_v2, with the drag the CCIP pipper computes with (Systems/ballistics.lua)
-Not made: Kh-59MK2, Kh-69 and KAB-500S. They need target coordinates from the launch system, and DCS's
-avSimpleWeaponSystem, the only one a mod can use, has no way to pass them on.
+The Kh-58UShK has a second pylon store with folded fins for the main bays.
+Not made: Kh-38M, Kh-69, Kh-35U, KAB-250, UPAB-1500B. The cockpit's weapon system (avSimpleWeaponSystem) has no command that
+passes a target point on; stock weapons stand in for them (SU57.lua, SU57_STRIKE).
 """
 import json, math, os, sys
 from concurrent.futures import ProcessPoolExecutor
@@ -19,6 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE)); sys.path.insert(0, HERE)
 from common import paths      # noqa: E402
 import flyout as F            # noqa: E402
+from missile_shapes import DESIGNS   # noqa: E402
 
 G = 9.80665
 MACH = [0.2 * i for i in range(26)]                  # table_scale 0.2
@@ -120,13 +122,18 @@ def model_data(w, D, aero, zone):
 
 # ------------------------------------------------------------------------------------------------ the weapons
 AA = {
-    "R77M": dict(user="R-77M", long="R-77M - Active Radar AAM", short="R-77M", shape="r-77", warhead=22, fuze=12,
+    "R77M": dict(user="R-77M", long="R-77M - Active Radar AAM", short="R-77M", shape="su57_r77m", warhead=22, fuze=12,
                  gimbal=60, track=32, rmin=700, hmax=25000, mach=4.5, seeker=28000, ccm=0.12, loft=30, loft_on=25000.0,
                  loft_off=15000.0, ctrl_delay=1.0, filter=[1.2, 1.0, 2.0], dlz_rates=[22.0, -24.0, -3.0], dlz_back=4000.0, dv0=400),
-    "R37M": dict(user="R-37M", long="R-37M - Active Radar AAM, very long range", short="R-37M", shape="r-37", warhead=60, fuze=17,
+    "R37M": dict(user="R-37M", long="R-37M - Active Radar AAM, very long range", short="R-37M", shape="su57_r37m", warhead=60, fuze=17,
                  gimbal=50, track=20, rmin=2500, hmax=30000, mach=6.0, seeker=40000, ccm=0.15, loft=35, loft_on=40000.0,
                  loft_off=25000.0, ctrl_delay=1.5, filter=[1.2, 1.0, 1.6], dlz_rates=[30.0, -30.0, -4.0], dlz_back=8000.0, dv0=480),
 }
+
+
+def tail(shape):
+    """Where the motor flame starts: the nozzle of our own model."""
+    d = DESIGNS[shape[5:]]; return dict(X_back=round(d["prof"][0][0], 3), Y_back=-d["drop"])
 
 
 def shape_table(name, file, user):
@@ -148,7 +155,7 @@ def active(key, w, zone):
         v_min=140.0, v_mid=round(D["mach"] * 175.0), Mach_max=D["mach"], t_b=0.5, t_acc=t1, t_marsh=w["stages"][1][1],
         Range_max=round(zone[2], -2), H_min_t=1.0, Fi_start=0.88, Fi_rak=3.14152, Fi_excort=round(math.radians(D["gimbal"]), 3),
         Fi_search=round(math.radians(D["gimbal"]), 3), OmViz_max=round(math.radians(D["track"]), 3), exhaust=[0.8, 0.8, 0.8, 0.05],
-        X_back=round(-w["L"] / 2, 2), Y_back=0.0, Z_back=0.0, Reflection=0.08, KillDistance=float(D["fuze"]), SeekerGen=4,
+        **tail(D["shape"]), Z_back=0.0, Reflection=0.08, KillDistance=float(D["fuze"]), SeekerGen=4,
         ccm_k0=D["ccm"], loft=1, hoj=1, loft_factor=4.0, PN_gain=4, supersonic_A_coef_skew=0.1,
         nozzle_exit_area=round(0.42 * s, 4),
         ModelData=model_data(w, D, [round(16 * s, 2), 0.028, 0.058, 0.01, -0.24, 0.08, 0.7, 1.4, 0.65, 1.2, 0.45, 0.0], zone),
@@ -176,15 +183,15 @@ def infrared(w, zone):
     s = math.pi * w["d"] ** 2 / 4
     return dict(
         category=Sym("CAT_AIR_TO_AIR"), name="SU57_R74M2", displayName=tr("R-74M2 - IR AAM"), user_name=tr("R-74M2"),
-        display_name_short="R-74M2", model="r-73",
+        display_name_short="R-74M2", model="su57_r74m2",
         wsTypeOfWeapon=ws("wsType_Weapon", "wsType_Missile", "wsType_AA_Missile", "WSTYPE_PLACEHOLDER"),
         mass=w["m"], Escort=0, Head_Type=1, sigma=[3, 3, 3], M=w["m"], H_max=20000.0, H_min=-1, Diam=w["d"] * 1000, Cx_pil=2.2,
         D_max=round(zone[4], -2), D_min=300.0, Head_Form=0, Life_Time=float(w["life"]), Nr_max=w["gmax"], v_min=140.0, v_mid=420.0,
         Mach_max=2.8, t_b=0.0, t_acc=w["stages"][0][1], t_marsh=0.0, Range_max=round(zone[2], -2), H_min_t=1.0,
         Fi_start=1.31, Fi_rak=3.14152, Fi_excort=1.31, Fi_search=0.09, OmViz_max=1.05, warhead=warhead(8.0, w["d"]),
-        exhaust=[0.7, 0.7, 0.7, 0.1], smoke_opacity_type=1, X_back=round(-w["L"] / 2, 2), Y_back=0.0, Z_back=0.0, Reflection=0.04,
+        exhaust=[0.7, 0.7, 0.7, 0.1], smoke_opacity_type=1, **tail("su57_r74m2"), Z_back=0.0, Reflection=0.04,
         KillDistance=6.0, SeekerGen=4, SeekerSensivityDistance=24000, ccm_k0=0.2, SeekerCooled=True, PN_gain=5,
-        shape_table_data=shape_table("SU57_R74M2", "r-73", "R-74M2"), supersonic_A_coef_skew=0.3,
+        shape_table_data=shape_table("SU57_R74M2", "su57_r74m2", "R-74M2"), supersonic_A_coef_skew=0.3,
         nozzle_exit_area=round(0.42 * s, 4),
         ModelData=model_data(w, D, [0.42, 0.036, 0.07, 0.02, 0.045, 1.2, 1.0, 1.25, 0.8, 1.0, 0.55, 1.1], zone))
 
@@ -198,15 +205,15 @@ def antirad(w, grid):
     far = table(lambda i, j: int(round(0.9 * grid[i][j], -2)))                   # 10 % in hand
     near = table(lambda i, j: int(6000 + 0.25 * ALTS[i] + 6 * SPEEDS[j]))        # time to turn and arm
     return dict(
-        category=Sym("CAT_MISSILES"), name="SU57_KH58USHK", model="x-58", user_name=tr("Kh-58UShK"), display_name=tr("Kh-58UShK"),
+        category=Sym("CAT_MISSILES"), name="SU57_KH58USHK", model="su57_kh58ushk", user_name=tr("Kh-58UShK"), display_name=tr("Kh-58UShK"),
         displayName=tr("Kh-58UShK - Anti-Radiation Missile"), display_name_short="Kh-58",
         wsTypeOfWeapon=ws("wsType_Weapon", "wsType_Missile", "wsType_AS_Missile", "WSTYPE_PLACEHOLDER"), mass=w["m"],
         Escort=0, Head_Type=3, sigma=[10, 10, 10], M=w["m"], H_max=20000.0, H_min=-1.0, Diam=w["d"] * 1000, Cx_pil=2.6,
         D_max=round(0.9 * grid[7][3], -2), D_min=8000.0, Head_Form=1, Life_Time=life, Nr_max=w["gmax"], v_min=170.0, v_mid=700.0,
         Mach_max=3.6, t_b=0.0, t_acc=w["stages"][0][1], t_marsh=w["stages"][1][1], Range_max=round(max(map(max, grid)), -2),
         H_min_t=0.0, Fi_start=0.5236, Fi_rak=3.14152, Fi_excort=1.05, Fi_search=99.9, OmViz_max=99.9, exhaust=[0.9, 0.9, 0.9, 0.3],
-        X_back=round(-w["L"] / 2, 2), Y_back=0.0, Z_back=0.0, Reflection=0.12, KillDistance=9.0, nozzle_exit_area=round(0.42 * s, 4),
-        SeekerGen=3, shape_table_data=shape_table("SU57_KH58USHK", "x-58", "Kh-58UShK"),
+        **tail("su57_kh58ushk"), Z_back=0.0, Reflection=0.12, KillDistance=9.0, nozzle_exit_area=round(0.42 * s, 4),
+        SeekerGen=3, shape_table_data=shape_table("SU57_KH58USHK", "su57_kh58ushk", "Kh-58UShK"),
         warhead=warhead(149, w["d"]), warhead_air=warhead(149, w["d"]), LaunchDistData=far, MinLaunchDistData=near,
         class_name="wAmmunitionAntiRad", scheme="anti_rad_missile",
         controller=dict(boost_start=0.6, march_start=round(0.6 + w["stages"][0][1], 1)),
@@ -233,11 +240,11 @@ def bomb():
         category=Sym("CAT_BOMBS"), name="SU57_FAB500", user_name=tr("FAB-500 M-62 (Su-57)"),
         displayName=tr("FAB-500 M-62 (Su-57) - 500 kg GP Bomb"), display_name_short="FAB-500",
         wsTypeOfWeapon=ws("wsType_Weapon", "wsType_Bomb", "wsType_Bomb_A", "WSTYPE_PLACEHOLDER"), scheme="bomb_common_v2",
-        model="fab-500-n3", fuzePresetName="FAB", type=1, mass=m, hMin=500, hMax=12000, Cx=0.0010, VyHold=-50, Ag=-5, Reflection=0.03,
+        model="su57_fab500", fuzePresetName="FAB", type=1, mass=m, hMin=500, hMax=12000, Cx=0.0010, VyHold=-50, Ag=-5, Reflection=0.03,
         fm=dict(mass=m, caliber=cal, cx_coeff=[1, 0.39, 0.8, 0.168, 1.31], L=L, I=round(m * L * L / 12, 1), Ma=0.16, Mw=2.3,
                 wind_sigma=20),
         TDD=dict(tdd_position=[1.2, 0, 0]), warhead=warhead(300, cal) | dict(expl_mass=213),
-        shape_table_data=shape_table("SU57_FAB500", "fab-500-n3", "FAB-500 M-62 (Su-57)"), targeting_data=dict(char_time=20.4))
+        shape_table_data=shape_table("SU57_FAB500", "su57_fab500", "FAB-500 M-62 (Su-57)"), targeting_data=dict(char_time=20.4))
 
 
 def loadout(key, clsid_cat, W, pic, cx=0.0007):
@@ -265,11 +272,14 @@ def main():
     pics = {"R77M": ("CAT_AIR_TO_AIR", "r77.png"), "R74M2": ("CAT_AIR_TO_AIR", "r73.png"), "R37M": ("CAT_AIR_TO_AIR", "r33.png"),
             "KH58USHK": ("CAT_MISSILES", "kh58U.png"), "FAB500": ("CAT_BOMBS", "fab500.png")}
     out = ["-- GENERATED by tools/weapons/gen_lua.py - edit the generator, not this file.",
-           "-- The Su-57's own weapons, on stock DCS shapes. Loaded by entry.lua when features.lua has custom_missiles = true.",
+           "-- The Su-57's own weapons, with their own models (tools/weapons/build_missiles.py). Loaded by entry.lua when features.lua has custom_missiles = true.",
            "SU57_W = {}"]
     for k, w in W.items():
         out.append(f"\nSU57_W.{k} = {lua(w, 0)}\ndeclare_weapon(SU57_W.{k})")
         out.append(f"declare_loadout({lua(loadout(k, *pics[k][:1], w, pics[k][1]), 0)})")
+        if k == "KH58USHK":
+            bay = loadout(k, *pics[k][:1], w, pics[k][1]); bay.update(CLSID="{SU57_KH58USHK_BAY}", Elements=[dict(ShapeName="su57_kh58ushk_f")])
+            out.append(f"declare_loadout({lua(bay, 0)})")
     with open(os.path.join(paths.WEAPONS, "SU57_Weapons.lua"), "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(out) + "\n")
     print("wrote SU57/Weapons/SU57_Weapons.lua")

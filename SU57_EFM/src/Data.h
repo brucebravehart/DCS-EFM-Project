@@ -121,6 +121,14 @@ inline const Vec3 chute_attach = {-10.2, 0.25, 0.0};   // DCS frame, between the
 // ---- Autopilot (roadmap FM-7) ----
 constexpr double ap_alt_gain = 0.12;         // 1/s, altitude error -> vertical speed command
 constexpr double ap_vs_max = 12.0;           // m/s
+constexpr double ap_trk_gain = 0.25;         // 1/s, course error -> turn rate (route and approach modes)
+constexpr double ap_bank_route = 45.0, ap_bank_appr = 30.0;   // deg, bank limits of those modes
+constexpr double ap_vs_route = 25.0;         // m/s, climb / descent limit on the route
+constexpr double ap_min_agl = 150.0;         // m, the route mode climbs below this height above the ground
+constexpr double ap_decision_h = 60.0;       // m above the ground: the approach mode hands the jet back
+constexpr double at_max = 0.80;              // auto-throttle: full dry thrust, never the afterburner
+constexpr double at_kp = 0.045, at_ki = 0.006, at_kd = 0.10;   // per m/s, per m, per m/s2
+constexpr double at_lever_out = 0.10;        // lever movement that disengages the auto-throttle
 constexpr double ap_stick_out = 0.12;        // stick deflection that disengages the autopilot
 
 // ---- Fuel tanks (kg capacity, DCS-frame position). Sum = fuel_int. ----

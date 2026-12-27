@@ -192,7 +192,7 @@ def views():
         for x in (.55, -.35, -1.35, -2.4, -3.4): B.seam([(x, s * .70), (x, s * 2.0)], .006, 140)
         for x0, x1, a, b in ((-.5, -1.2, 1.0, 1.75), (-1.55, -2.25, 1.0, 1.75), (-2.6, -3.25, .95, 1.8), (-3.6, -4.4, .95, 1.8)):
             c = .09; B.panel([(x0, s * (a + c)), (x0 - c, s * a), (x1 + c, s * a), (x1, s * (a + c)), (x1, s * (b - c)), (x1 + c, s * b), (x0 - c, s * b), (x0, s * (b - c))])
-        for x0, x1 in ((1.80, -2.10), (-2.30, -6.20)):                           # serrated outline around the main bays
+        for x0, x1 in ((2.14, -2.18), (-2.30, -6.62)):                           # serrated outline around the main bays
             n = 6; B.line([(x0 + (.10 if k % 2 else 0), s * .60 * k / n) for k in range(n + 1)] + [(x1 - (.10 if k % 2 else 0), s * .60 * (n - k) / n) for k in range(n + 1)], .005, 100)
         for i in range(4):                                                          # bleed grid under the intake trunk
             for j in range(0): x, z = .06 - i * .10, 1.30 + j * .125; B.poly([(x, s * z), (x - .06, s * z), (x - .06, s * (z + .085)), (x, s * (z + .085))], (96, 97, 98, 235))
@@ -308,7 +308,8 @@ def paint_sheet(args):
     # bare metal around the engines, with its ribs
     metal = is_("Barrel") | ~wing & ~fin & ~duct & (x < G.BARREL_X) & (az > .88) & (az < 2.00) & ~is_("Boom", "Door", "Well"); rib_x = (G.BARREL_X - x)
     gap[metal] = 0; riv[metal] = 0; zone = metal & (rib_x < 1.75); ribs = np.where(zone, .5 + .5 * np.cos(2 * np.pi * rib_x / .066), 0).astype(np.float32); ang = np.arctan2(y, az - 1.44)
-    H = -gap * .0022 + riv * .0004 + ribs * .0022
+    AO = np.asarray(Image.open(os.path.join(paths.SHAPES_SRC, "bake", f"ao_{base[5:]}.png")).convert("L"), np.float32) / 255; AO = ndimage.zoom(ndimage.maximum_filter(AO, 3), N / AO.shape[0], order=1)[M]; AO = np.clip(.30 + .74 * AO, 0, 1)      # tools/exterior/bake_ao.py
+    H = -gap * .0034 - riv * .0005 + ribs * .0022
     H[metal] -= .003 * ((np.abs(((rib_x[metal] - 1.75) / .42) % 1 - .5) > .485) & (rib_x[metal] > 1.7)) + .002 * (np.abs((ang[metal] / (np.pi / 8)) % 1 - .5) > .488)
     # intake lip gasket and hazard stripe
     lip = np.abs(x - G.intake_lip_x(np.clip(y, -.95, -.15), np.clip(az, .7, 2.0))) * .57; near = (az > .62) & (az < 2.1) & (y < -.12) & (y > -1.0) & (x < 2.2) & (x > .3) & ~wing
@@ -319,9 +320,12 @@ def paint_sheet(args):
     def spread(v, sg): f = np.zeros((N, N), np.float32); f[M] = v; w = ndimage.gaussian_filter(M.astype(np.float32), sg * ppm); return (ndimage.gaussian_filter(f, sg * ppm) / np.maximum(w, 1e-3))[M]
     dirt = np.clip(spread(gap, .018) * 2.2, 0, 1) * (.55 + .25 * n2).clip(.15, 1)
     soot = np.where(~wing & ~fin, smooth(-3.9, -4.7, x) * smooth(.60, .85, az) * (1 - smooth(2.0, 2.3, az)), 0) * .35
-    wear = 1 + .032 * tone + .008 * n1 + .012 * n2 + .007 * streak + .008 * fine
-    rough = .66 + .05 * n1 * .5 + .03 * n2 + .02 * tone + .22 * dirt - .02 * diel; met = np.zeros_like(rough)
-    ao = 1 - np.clip(spread(gap, .008) * 1.2, 0, .55); depth = smooth(.2, -1.7, x); ao = np.where(duct, 1 - .85 * depth, ao)
+    wear = 1 + .042 * tone + .014 * n1 + .014 * n2 + .014 * streak + .008 * fine
+    # satin paint over metal: skin panels differ a little in gloss, tilt and flatness, so reflections break up from panel to panel
+    pick = lambda seed: np.random.default_rng(seed).normal(0, 1, 4096).astype(np.float32)[(pid * 7 + sel * 131) % 4096] * (pid > 0)
+    rough = .43 + .035 * n1 + .030 * n2 + .035 * pick(21) + .020 * streak + .26 * dirt - .04 * diel; met = np.clip(.16 + .05 * pick(22) - .10 * dirt, 0, .3) * (1 - np.clip(diel, 0, 1))
+    H = H - spread(gap, .014) * .0022 + np.where(duct, 0, .00055 * noise3(P, (.26, .22, .22), 31) + .00003 * fine); tilt = np.stack([pick(23), pick(24)], -1) * .011 * (~duct)[:, None]
+    ao = 1 - np.clip(spread(gap, .008) * 1.2, 0, .55); depth = smooth(.2, -1.7, x); ao = np.where(duct, np.minimum(1 - .60 * depth, np.maximum(AO, .40)), ao * AO)
     # burnt bare metal: straw, brown and blue-grey patches, plates of different age, scuffs
     n5, n6, n7 = noise3(P, (.30, .5, .5), 5), noise3(P, (.10, .07, .07), 6), noise3(P, (.045, .030, .030), 7); heat = np.clip(.50 + .15 * n5 + .07 * n6 + .03 * n7 + .10 * noise3(P, (.016, .5, .5), 8), 0, 1)[:, None]
     kx, ka = np.floor(rib_x / np.where(rib_x > 1.75, .44, .58)).astype(int), np.floor(ang / (np.pi / 6)).astype(int); R_ = np.random.default_rng(3); plate = R_.normal(1, .06, 997)[(kx * 37 + ka * 11) % 997]; blue = R_.random(997)[(kx * 53 + ka * 29) % 997]
@@ -366,10 +370,11 @@ def paint_sheet(args):
         c[frame] = np.array(liv["td"]) * .45 + np.array([36, 40, 43.]); k = diel[:, None]; c = c * (1 - k) + np.where((wing | fin)[:, None], np.array(liv["rad"], np.float32) * np.where(fin[:, None], (1.0, .99, .975), (.80, .84, .86)), np.array(liv["rad"], np.float32) * np.where((x < -8)[:, None], np.where((Nn[:, 1] < 0)[:, None], (.84, .82, .80), (.80, .84, .84)), 1.0)) * k
         light = 1 - .55 * np.clip((c.mean(1) - 70) / 110, 0, 1)                   # dark paint shows wear more
         c *= (1 + (wear - 1) * (.75 + .5 * light))[:, None]; c *= (1 - np.where(wing, .10, .20) * dirt - np.where(wing, .22, .40) * gap - .13 * riv)[:, None]; c *= (1 - soot)[:, None]
+        c *= (.80 + .20 * np.where(duct, 1, AO))[:, None]
         inside = is_("Fuselage") & up & (x < 7.40) & (x > 4.95) & (az < np.interp(x, xc, hc) - .012) & (y > np.interp(x, xc, sc) - .06); c[inside] = (26, 29, 31)
         bu = np.where(is_("Boom"), (az - np.interp(x, G.BOOM_INNER[:, 0], G.BOOM_INNER[:, 1])) / (np.interp(x, G.BOOM_OUTER[:, 0], G.BOOM_OUTER[:, 1]) - np.interp(x, G.BOOM_INNER[:, 0], G.BOOM_INNER[:, 1]) + 1e-6), 9)
         c[(bu > .10 + .6 * np.clip(-4.1 - x, 0, 1)) & (bu < .72) & up & (x < -3.92) & (x > -4.70)] = (15, 17, 18)
-        c[duct] = (np.array([232, 232, 227], np.float32) * (1 - .95 * np.clip(depth[duct], 0, 1) ** 1.5)[:, None])
+        c[duct] = (np.array([232, 232, 227], np.float32) * (1 - .70 * np.clip(depth[duct], 0, 1) ** 1.5)[:, None])
         if duct.any():                                                            # blocker slots on the duct walls
             q = duct & (x < .95) & (x > -.75); a = ((x[q] / .095) % 1 > .34) & (((np.where(np.abs(Nn[q, 1]) > .6, az[q], y[q])) / .30) % 1 > .28); t = c[q]; t[a] *= .83; c[q] = t
             c[duct & (x < G.DUCT["x_end"] + .02)] = 9
@@ -384,11 +389,11 @@ def paint_sheet(args):
                 F = View(20.6, -.2, 2.2); F.number(-6.55, .30, b, .15, fc, ec, i) if kind == 'outline' else F.text(-6.95, .36, b, .17, fc, 1, i, ec, slant=.18); m = fin & outer & (s == sd); q = sample(F.C, (10.2 - x[m]) * Q, (h[m] + .2) * Q); ak = q[:, 3:] / 255 * (.40 if kind == "outline" else 1); c[m] = c[m] * (1 - ak) + q[:, :3] * ak
         return np.clip(c, 0, 255)
 
-    rough = np.where(metal, .52 + .04 * n6 + .10 * (1 - heat[:, 0]), rough); met = np.where(metal, .82, met); rough = np.where(gasket, .8, rough); rough = np.where(duct, .5, rough)
+    rough = np.where(metal, .38 + .05 * n6 + .12 * (1 - heat[:, 0]), rough); met = np.where(metal, .88, met); rough = np.where(frame, .34, rough); rough = np.where(gasket, .8, rough); rough = np.where(duct, .5, rough)
     idx = ndimage.distance_transform_edt(~M, return_distances=False, return_indices=True)     # bleed the islands outwards
     flat = np.zeros((N, N), np.int64); flat[M] = np.arange(len(x)); fill = flat[idx[0], idx[1]]; del idx
-    hm = H[fill].astype(np.float32); hm = ndimage.gaussian_filter(hm, .6); gy, gx = np.gradient(hm); k = ppm * 1.0
-    nm = np.stack([-gx * k, gy * k, np.ones_like(hm)], -1); nm /= np.linalg.norm(nm, axis=-1, keepdims=True)
+    hm = H[fill].astype(np.float32); hm = ndimage.gaussian_filter(hm, .6); gy, gx = np.gradient(hm); k = ppm * 2.4
+    nm = np.stack([-gx * k + tilt[:, 0][fill], gy * k + tilt[:, 1][fill], np.ones_like(hm)], -1); nm /= np.linalg.norm(nm, axis=-1, keepdims=True)
     edge = ndimage.binary_erosion(M, iterations=2); nm[~edge] = (0, 0, 1)
     u8 = lambda a: np.clip(a + .5, 0, 255).astype(np.uint8)
     jobs = [(f"{OUT}/{base}_nrm.dds", Image.fromarray(u8((nm * .5 + .5) * 255)), "DXT5"),
@@ -428,7 +433,14 @@ def descriptions():
                      "-- true looks the name up on the global texture paths, which finds the default's file of the same name.\n"
                      "livery = {\n" + "\n".join(rows) + f'\n}}\nname = "{liv["title"]}"\n' + (("countries = { " + ", ".join(f'"{c}"' for c in liv["countries"]) + " }\n") if liv["countries"] else "") + f"order = {liv['order']}\n")
 
+def pilot():
+    """The pilot's baked sheets (build_pilot.py) as DDS."""
+    for a, b, f in (("diff", "diff", "DXT1"), ("nrm", "nrm", "DXT5"), ("orm", "RoughMet", "DXT1")): save_dds(os.path.join(paths.MOD_TEXTURES, f"su57_pilot_{b}.dds"), Image.open(os.path.join(paths.SHAPES_SRC, "bake", f"pilot_{a}.png")).convert("RGB"), f)
+    print("pilot done")
+
+
 if __name__ == "__main__":
+    if "--pilot" in sys.argv: pilot(); sys.exit()
     N = next((int(a) for a in sys.argv[1:] if a.isdigit()), 4096); only = "--default-only" in sys.argv
     os.makedirs(OUT, exist_ok=True); os.makedirs(PREV, exist_ok=True); descriptions()
     with ProcessPoolExecutor(3) as ex:

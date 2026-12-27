@@ -44,6 +44,16 @@ device_commands = {
 	BingoKnob = counter(), ProbeToggle = counter(), CrossfeedToggle = counter(), FuelDumpToggle = counter(),
 	-- 0.10.0: data link and IRST (Systems/sensors.lua)
 	DatalinkMode = counter(), IRSTToggle = counter(),
+	-- 0.12.0: one-key versions of the switches (switch_keys in Systems/common.lua) and axes read by devices
+	BatteryToggle = counter(), GensToggle = counter(), APUToggle = counter(), PumpsToggle = counter(), MastersToggle = counter(),
+	ParkingToggle = counter(), TVCToggle = counter(), NavLightsToggle = counter(), AntiCollToggle = counter(), LandTaxiCycle = counter(),
+	PanelLightsCycle = counter(), FloodLightCycle = counter(), FormationCycle = counter(), MasterArmToggle = counter(),
+	CMModeCycle = counter(), RWRPowerToggle = counter(), RWRVolumeCycle = counter(), HUDBrightCycle = counter(),
+	RadarCurXAxis = counter(), RadarCurYAxis = counter(), HUDBrightAxis = counter(), PanelLightsAxis = counter(),
+	-- 0.13.0: route and approach autopilot, auto-throttle (Systems/flight_aids.lua)
+	APRoute = counter(), APApproach = counter(), ATToggle = counter(), ATUp = counter(), ATDown = counter(),
+	-- marked target for the automatic bomb release, automatic jammer (Systems/weapon_system.lua)
+	MarkSight = counter(), MarkPoint = counter(), MarkClear = counter(), ECMAuto = counter(),
 }
 
 -- Axes without a stock DCS command. They carry no cockpit device, so DCS passes them straight to the flight model

@@ -96,6 +96,51 @@ def wheel(m, c, r, w, side=1, seg=48):
     return m
 
 
+# ---------------------------------------------------------------- engine, seen through the intake and the nozzle
+def blade_row(m, x, r0, r1, n, chord, a0, a1, mat, thick=.10, rows=5, phase=0.0):
+    """Ring of n twisted aerofoil blades about the x axis; a0 / a1 = blade angle from the axis at root and tip (deg)."""
+    prof = [(-.5, 0), (-.25, .8), (.1, 1), (.5, 0), (.1, -.35), (-.25, -.3)]            # chord fraction, thickness fraction
+    for k in range(n):
+        q = 2 * math.pi * k / n + phase; er, et = np.array([0, math.cos(q), math.sin(q)]), np.array([0, -math.sin(q), math.cos(q)]); G = []
+        for s in np.linspace(0, 1, rows):
+            r = r0 + (r1 - r0) * s; a = math.radians(a0 + (a1 - a0) * s); c = chord * (1 - .12 * s); h = c * thick * (1 - .5 * s)
+            d, w = np.array([math.cos(a), 0, 0]) + et * math.sin(a), np.array([-math.sin(a), 0, 0]) + et * math.cos(a)
+            G.append([np.array([x, 0, 0]) + er * r + d * u * c + w * v * h for u, v in prof])
+        m.grid(G, mat, close=True)
+    return m
+
+
+def fan_static(r):
+    """Fixed front of the engine about the x axis, x = 0 at the back wall of the duct: casing ring, inlet guide vanes, nose cone."""
+    m = M(); m.lathe([(.27, r * .999), (.265, r * .972), (.14, r * .968), (.135, r * .999)], "SU57_FanCase", ax=(1, 0, 0), seg=48)
+    blade_row(m, .205, r * .30, r * .975, 23, .085, 0, 6, "SU57_FanCase", .16, 3)
+    m.lathe([(.13, r * .30), (.24, r * .325), (.30, r * .285), (.37, r * .20), (.42, r * .10), (.44, 0)], "SU57_FanCase", ax=(1, 0, 0), seg=32)
+    return m
+
+
+def fan_rotor(r):
+    m = blade_row(M(), .075, r * .30, r * .985, 31, .105, 28, 58, "SU57_Fan"); m.lathe([(.01, r * .30), (.13, r * .31)], "SU57_Fan", ax=(1, 0, 0), seg=32); return m
+
+
+def turbine_rotor(r):
+    m = blade_row(M(), 0, r * .46, r * .985, 47, .075, -20, -48, "SU57_Turbine"); m.lathe([(-.045, r * .46), (.045, r * .46)], "SU57_Turbine", ax=(1, 0, 0), seg=32); return m
+
+
+def turbine_static(r):
+    """Fixed parts behind the turbine (x = 0 at the rotor, aft is negative): exhaust cone, struts, two rings of flame holders,
+    cooling rings of the jet pipe."""
+    m = M(); T = "SU57_Turbine"
+    m.lathe([(-.05, r * .46), (-.13, r * .45), (-.24, r * .33), (-.36, r * .17), (-.44, r * .05), (-.45, 0)], T, ax=(1, 0, 0), seg=32)
+    blade_row(m, -.115, r * .42, r * .99, 13, .11, 0, 0, T, .22, 2)
+    for q in (.44, .74):                                                               # V-shaped gutters, open side aft
+        m.lathe([(-.250, r * q), (-.292, r * (q + .055)), (-.288, r * (q + .035)), (-.262, r * q), (-.288, r * (q - .035)), (-.292, r * (q - .055)), (-.250, r * q)], T, ax=(1, 0, 0), seg=40)
+    for k in range(12):
+        a = 2 * math.pi * (k + .5) / 12; c, s = math.cos(a), math.sin(a); m.tube((-.268, r * .74 * c, r * .74 * s), (-.235, r * .99 * c, r * .99 * s), .010, T, seg=6)
+        if k % 2: m.tube((-.268, r * .44 * c, r * .44 * s), (-.268, r * .74 * c, r * .74 * s), .009, T, seg=6)
+    for x in (-.34, -.42, -.50): m.lathe([(x + .012, r * 1.0), (x, r * .965), (x - .012, r * 1.0)], T, ax=(1, 0, 0), seg=40)
+    return m
+
+
 # Every gear piece is relative to the leg's hinge, gear down. dy = wheel centre below the hinge.
 def nose_leg(dy, skin=None):
     """Fixed part of the nose leg: cylinder, trunnion, drag brace, steering unit, lights, small leg door."""
@@ -201,46 +246,28 @@ def main_axle(r, w, dz):
 
 
 # ---------------------------------------------------------------- cockpit interior and pilot (seen through the glass)
-def cockpit_fittings(o):
-    """Coaming, HUD, side consoles, seat and rear deck, relative to the eye point o = COCKPIT_ORIGIN."""
+def rear_deck():
+    """Equipment shelf behind the seat, relative to the cockpit's origin."""
     m = M()
-    for a, b in (((.52, -.30), (.98, -.38)),):                                                    # coaming
-        rows = []
-        for x, top, hw in ((.50, -.27, .30), (.58, -.24, .33), (.75, -.29, .30), (.95, -.37, .26), (1.25, -.43, .20), (1.55, -.46, .12)):
-            rows.append([(x, top - .30, -hw)] + [(x, top - .10 * abs(t) ** 3, hw * t) for t in np.linspace(-1, 1, 11)] + [(x, top - .30, hw)])
-        m.grid(rows, "SU57_CptBlack")
-    m.grid([[(.50, -.235 - .10 * abs(t) ** 3, .30 * t) for t in np.linspace(-1, 1, 11)], [(.52, -.58, .30 * t) for t in np.linspace(-1, 1, 11)]], "SU57_CptPanel")
-    for s in (1, -1):
-        m.box((.515, -.40, s * .135), (.02, .20, .25), "SU57_CptBlack"); m.box((.504, -.40, s * .135), (.01, .165, .21), "SU57_CptScreen")
-        m.box((.05, -.55, s * .37), (.95, .16, .17), "SU57_CptPanel"); m.box((.10, -.465, s * .37), (.62, .012, .13), "SU57_CptBlack")
-        m.box((.02, -.40, s * .30), (.10, .11, .045), "SU57_CptBlack")
-        m.tube((.60, -.21, s * .075), (.70, -.015, s * .085), .008, "SU57_CptBlack", seg=8)
-    m.box((.62, -.20, 0), (.20, .07, .17), "SU57_CptBlack")
-    m.box((.665, -.045, 0), (.006, .19, .165), "SU57_HudGlass", (0, 0, 32), .3)
-    # K-36 type seat: pan, back, side frames, head box, straps
-    m.box((-.04, -.70, 0), (.46, .16, .44), "SU57_SeatFrame"); m.box((-.02, -.60, 0), (.42, .07, .36), "SU57_Seat", (0, 0, 4), .4)
-    m.box((-.30, -.28, 0), (.12, .72, .36), "SU57_Seat", (0, 0, 14), .3)
-    for s in (1, -1): m.box((-.33, -.20, s * .205), (.10, .95, .045), "SU57_SeatFrame", (0, 0, 14)); m.tube((-.40, -.55, s * .16), (-.27, .28, s * .13), .030, "SU57_Steel")
-    m.box((-.325, .10, 0), (.13, .23, .30), "SU57_SeatFrame", (0, 0, 14), .25); m.box((-.255, .08, 0), (.07, .19, .23), "SU57_Seat", (0, 0, 14), .4)
-    m.box((-.66, -.02, 0), (.50, .10, .56), "SU57_CptPanel", (0, 0, 6)); m.box((-.62, .06, .12), (.24, .12, .16), "SU57_CptBlack"); m.box((-.64, .06, -.12), (.22, .10, .18), "SU57_SeatFrame")
+    m.box((-.62, .02, 0), (.52, .10, .66), "SU57_CptPanel", (0, 0, 5)); m.box((-.58, .11, .15), (.26, .11, .17), "SU57_CptBlack"); m.box((-.60, .10, -.15), (.22, .09, .20), "SU57_SeatFrame")
+    for s in (1, -1): m.tube((-.44, .06, s * .26), (-.80, .09, s * .22), .012, "SU57_Steel", seg=8); m.box((-.70, .09, s * .02), (.05, .05, .02), "SU57_Strut")
+    m.hose([(-.46, .08, .06), (-.55, .17, .02), (-.68, .14, -.03), (-.80, .10, -.05)], .012, "SU57_CptBlack")
     return m
 
 
-def pilot():
-    """Pilot in a white helmet, dark visor, oxygen mask and olive suit, relative to the eye point."""
-    m = M()
-    m.ellipsoid((-.045, .035, 0), (.150, .150, .128), "SU57_White", 16, 24); m.box((-.05, .165, 0), (.20, .03, .05), "SU57_White", (0, 0, -6), .4)
-    m.ellipsoid((-.005, .030, 0), (.128, .098, .112), "SU57_Visor", 12, 22, -45, 48)
-    m.ellipsoid((.075, -.085, 0), (.075, .062, .055), "SU57_CptBlack", 10, 14, rot_z=-20)
-    m.hose([(.12, -.11, 0), (.16, -.24, .03), (.06, -.38, .08), (-.06, -.46, .14)], .021, "SU57_CptBlack")
-    m.tube((-.08, -.18, 0), (-.06, -.06, 0), .065, "SU57_Suit")
-    m.ellipsoid((-.13, -.34, 0), (.135, .255, .205), "SU57_Suit", 14, 22, rot_z=10)
-    m.ellipsoid((-.045, -.36, 0), (.085, .15, .15), "SU57_Seat", 10, 18, rot_z=10)
-    for s in (1, -1):
-        m.tube((-.12, -.22, s * .19), (.02, -.44, s * .27), .062, "SU57_Suit", .052); m.tube((.02, -.44, s * .27), (.27, -.42, s * .25), .052, "SU57_Suit", .040)
-        m.ellipsoid((.31, -.415, s * .245), (.055, .038, .042), "SU57_CptBlack", 8, 12)
-        m.tube((-.02, -.55, s * .10), (.42, -.50, s * .13), .085, "SU57_Suit", .070)
-        m.box((-.045, -.26, s * .075), (.012, .30, .045), "SU57_CptPanel", (0, 0, 12))
+def wing_pylon(L, top, w=.058):
+    """Pylon of length L from the wing (y = top) down to the store (y = 0), with ejector shoe, sway braces and lugs."""
+    m = M(); rows = []
+    sec = np.array([(0, 0), (.02, .34), (.07, .66), (.16, .92), (.30, 1), (.62, 1), (.82, .62), (.95, .18), (1, .03)])
+    for y, x0, x1, k in ((top, .50, -.50, 1), (.10, .44, -.47, 1), (.045, .405, -.455, .92), (.03, .395, -.450, .60)):
+        a = [(L * (x0 + (x1 - x0) * c), y, w * k * t) for c, t in sec]; rows.append(a + [(p[0], p[1], -p[2]) for p in a[-2:0:-1]])
+    m.grid(rows, "SU57_PaintLight", close=True); m.cap(rows[-1], "SU57_PaintLight", True)
+    m.box((0, .028, 0), (min(1.05, L * .52), .052, .078), "SU57_Strut", (0, 0, 0), .25)                          # ejector beam
+    for x in (.33, -.33):
+        for s in (1, -1): m.tube((x, .045, s * .03), (x, .006, s * .105), .011, "SU57_Steel", seg=8); m.lathe([(0, .0), (0, .020), (.012, .022), (.014, 0)], "SU57_Dark", (x, .010, s * .105), (0, -1, 0), 12)
+    for x in (.125, -.125): m.box((x, .000, 0), (.055, .018, .020), "SU57_Steel")
+    for s in (1, -1):                                                                                          # service panels
+        for x, l in ((.42, .16), (.05, .24), (-.40, .20)): m.box((x * L * .5, (top + .10) / 2, s * (w - .001)), (l, max(.05, (top - .10) * .55), .006), "SU57_PaintLight", (0, 0, 0), .3)
     return m
 
 

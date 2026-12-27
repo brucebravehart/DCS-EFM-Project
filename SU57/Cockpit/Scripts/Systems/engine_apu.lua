@@ -98,4 +98,8 @@ function update()
 	setp("PROBE_CMD", probe and 1 or 0)
 end
 
+local C = device_commands
+switch_keys(dev, { [C.APUToggle] = { { C.APU, 105 } }, [C.PumpsToggle] = { { C.FuelPumpL, 108 }, { C.FuelPumpR, 109 } },
+                   [C.MastersToggle] = { { C.EngMasterL, 110 }, { C.EngMasterR, 111 } } })
+
 need_to_be_closed = false

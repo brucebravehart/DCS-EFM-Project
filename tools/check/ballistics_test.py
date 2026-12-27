@@ -45,5 +45,12 @@ az, el = deg(B.to_body(0, 0, 1000, 60, 0, 0)); check("east target on heading 60:
 az, el = deg(B.to_body(1000, -1000, 0, 0, -30, 0)); check("45 deg down in a 30 deg dive: el", el, -15, 1e-6)
 az, el = deg(B.to_body(1000, -100, 0, 0, 0, 90)); check("right bank 90: ground target appears right", az, 5.711, 0.01)
 check("right bank 90: el", el, 0, 1e-6)
+# automatic release (HUD-11)
+a, r, t = B.ccrp(5000, 300, 3000, 0, 200, 0); check("release point: to go", a, 2000, 1e-6); check("release point: mark right of track", r, 300, 1e-6); check("release point: seconds", t, 10, 1e-6)
+a, r, t = B.ccrp(0, 5000, 100, 0, 0, 200); check("flying east, mark north of the track is left: sign", r, 100, 1e-6)
+for h, p, ro in ((30, -20, 40), (200, 15, -70), (330, -5, 0)):
+    az, el = B.to_body(*B.from_body(0.2, -0.3, h, p, ro), h, p, ro); check(f"line of sight there and back, heading {h}", abs(az - 0.2) + abs(el + 0.3), 0, 1e-9)
+x, y, z = B.sight(0, 1000, 0, math.cos(math.radians(30)), -0.5, 0, flat); check("sight line 30 deg down from 1000 m", x, 1732.05, 0.5)
+check("sight line above the horizon: nothing", B.sight(0, 1000, 0, 1, 0.01, 0, flat) is None, 1, 0)
 print("ballistics test:", "PASS" if not fails else f"{fails} FAILED")
 sys.exit(bool(fails))

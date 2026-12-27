@@ -82,7 +82,8 @@ The template is a simple subsonic-trainer EFM, so I treated it as a reference fo
 | 21 | Speedbrake |
 | 26 | Main bays |
 | 27 | Side bays |
-| 28, 29 | Afterburner |
+| 28, 29 | Afterburner (glow inside the nozzle) |
+| 324, 325 | Fan and turbine rotation, left / right (0..1 = one turn) |
 | 38 | Canopy |
 | 89, 90 | Nozzle area |
 | 91, 92 | TVC pitch L/R |
@@ -180,7 +181,7 @@ Headless build and export (Blender 5.2):
 blender --background --python tools/exterior/build_exterior.py -- SU57/Shapes/Su-57.edm
 python tools/cockpit/make_textures.py
 blender --background --python tools/cockpit/build_cockpit.py -- SU57/Cockpit/Shape/Cockpit_Su-57.edm
-blender --background SU57/Shapes/Source/su57_edm_setup.blend --python tools/menu_art/render_menu_art.py
+blender --background SU57/Shapes/Source/su57_edm_setup.blend --python tools/exterior/render_photo.py -- cams.json tools/menu_art/shots.json SU57/Shapes/Source/menu
 python tools/menu_art/make_menu_art.py
 python tools/missions/make_quickstart.py
 blender --background SU57/Shapes/Source/su57_edm_setup.blend --python tools/exterior/render_preview.py -- out/ext exterior [frame]
@@ -221,7 +222,7 @@ Reference: the Community A-4E-C is a git submodule at `reference/community-a4e-c
 9. **Cockpit detail pass, Instant Action missions, module tile.**
    - Cockpit: the old tub stopped 16 cm below the canopy sill, so you could see out through the sides. The tub now follows `geometry.canopy_sill` / `canopy_half_width` up to the glass, and the canopy bows follow the glass section at the exterior frame stations. The layout and painted panels are described in section 7.
    - Missions: `tools/missions/make_quickstart.py` writes seven Caucasus missions from scratch (no template) into `SU57/Missions/QuickStart`: cold start, ready on the ramp, runway takeoff (all Krymsk), free flight, landing (15 km final, runway 04), BFM against an F-15C, and BVR against 2x F-15C. They are registered in `entry.lua` (`Missions`).
-   - Module tile and menu art: `tools/menu_art/render_menu_art.py` (Blender) renders the model; `tools/menu_art/make_menu_art.py` composes `SU57/Skins/1/icon*.png` and `SU57/Skins/1/ME/` (main menu background, loading screen, logo). They are registered in `entry.lua` (`Skins`, plus `mount_vfs_texture_path` for `Skins/1/ME`).
+   - Module tile and menu art: `tools/menu_art/render_clouds.py` and `tools/exterior/render_photo.py` (Blender) render skies and jet; `tools/menu_art/make_menu_art.py` composes `SU57/Skins/1/icon*.png` and `SU57/Skins/1/ME/` (main menu background, loading screen, logo). They are registered in `entry.lua` (`Skins`, plus `mount_vfs_texture_path` for `Skins/1/ME`).
 10. **Compared with the A-4E-C:** recorded sounds and hand-made models are what is still missing.
 
 ## 9. Cockpit and displays 0.9.0: known differences from the photos

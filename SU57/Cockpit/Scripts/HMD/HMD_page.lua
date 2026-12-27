@@ -28,7 +28,7 @@ text("hmd_m",    root,  0.55, -0.10, "M%1.2f", "FM_MACH", "LeftCenter", S * 0.85
 label("hmd_r77", root, 0.0, -0.45, "R-77", "CenterCenter", S * 0.85, F, "HUD_WPN_TYPE", 0.5, 1.5)
 label("hmd_r73", root, 0.0, -0.45, "R-73", "CenterCenter", S * 0.85, F, "HUD_WPN_TYPE", 1.5, 2.5)
 label("hmd_gun", root, 0.0, -0.45, "GUN",  "CenterCenter", S * 0.85, F, "HUD_WPN_TYPE", 2.5, 3.5)
-for code, n in pairs({ [7] = "R-77M", [8] = "R-74M2", [9] = "R-37M", [10] = "KH-58" }) do
+for code, n in pairs({ [7] = "R-77M", [8] = "R-74M2", [9] = "R-37M", [10] = "KH-58", [12] = "KH-31", [13] = "KH-35", [14] = "RBK-500" }) do
 	label("hmd_wpn_c" .. code, root, 0.0, -0.45, n, "CenterCenter", S * 0.85, F, "HUD_WPN_TYPE", code - 0.5, code + 0.5)
 end
 label("hmd_arm", root, 0.0, -0.55, "ARM",  "CenterCenter", S * 0.75, F, "HUD_WPN_ARM", 0.5, 1.5)
@@ -45,6 +45,8 @@ label("hmd_bingo",    root, 0.55, -0.34, "BINGO", "LeftCenter", S * 0.85, F, "LA
 label("hmd_ap1", root, -0.55, 0.30, "AP ATT", "RightCenter", S * 0.8, F, "AP_MODE", 0.5, 1.5)
 label("hmd_ap2", root, -0.55, 0.30, "AP ALT", "RightCenter", S * 0.8, F, "AP_MODE", 1.5, 2.5)
 label("hmd_ap3", root, -0.55, 0.30, "AP LVL", "RightCenter", S * 0.8, F, "AP_MODE", 2.5, 3.5)
+label("hmd_ap4", root, -0.55, 0.30, "AP RTE", "RightCenter", S * 0.8, F, "AP_MODE", 3.5, 4.5)
+label("hmd_ap5", root, -0.55, 0.30, "AP ILS", "RightCenter", S * 0.8, F, "AP_MODE", 4.5, 5.5)
 
 -- radar lock and launch-authorised cue (Systems/radar.lua)
 tlabel("hmd_rdr_lk", root, 0.55, 0.30, "LOCK", "ЗАХВ", "LeftCenter", S * 0.8, F, "RDR_LOCK", 0.5, 1.5)

@@ -3,7 +3,7 @@ the DCS cockpit API and checks what they publish. It proves our own logic, not h
 
     python tools/check/cockpit_test.py          # exit 0 = pass
 """
-import sys
+import os, sys
 from pathlib import Path
 from lupa import LuaRuntime
 
@@ -159,6 +159,30 @@ def test_weapons():
     check("selective jettison, arm safe: only station 6", launched(d)[1:], ["emergency_jettison(5)"])
 
 
+def test_auto_release():
+    d = Dev("weapon_system.lua", LOAD)
+    d("""SetCommand(device_commands.WeaponMode, 0.5); press('MasterArm'); PV.FM_PITCH = 0; PV.FM_AGL = 3000; OWN = { 0, 3000, 0, 200, 0, 0 }
+         PV.NAV_VALID = 1; PV.NAV_BRG = 0; PV.NAV_RANGE_KM = 12
+         function fly(n) for _ = 1, n do OWN[1] = OWN[1] + 10; PV.FM_BAY_MAIN = math.max(0, math.min(1, (PV.FM_BAY_MAIN or 0) + ((PV.WPN_BAY_MAIN_CMD or 0) > 0.5 and 0.056 or -0.056))); update() end end
+         function fly_to_drop() for i = 1, 2000 do fly(1); for _, c in ipairs(calls) do if c:find('launch_station') then return end end end end""")
+    d("fly(2)"); check("cross to mark with, no mark", (d.p("HUD_SIGHT_VIS"), d.p("HUD_MARK_VIS")), (1, 0))
+    d("press('MarkPoint'); fly(2)"); check("steerpoint marked", (d.p("HUD_MARK_VIS"), d.p("HUD_CCRP_VIS"), d.p("HUD_CCIP_VIS")), (1, 1, 0))
+    d("press('WeaponRelease'); fly(20)"); check("button held: waits, doors shut", (launched(d), d.p("WPN_BAY_MAIN_CMD"), d.p("HUD_CCRP_ON")), ([], 0, 1))
+    d("fly_to_drop(); X = OWN[1]; dofile(SCRIPTS .. 'Systems/ballistics.lua'); IX = BALL.impact(BALL.BOMBS.FAB500, X, 3000, 0, 200, 0, 0, function() return 0 end)")
+    check("one bomb, and it lands on the mark", launched(d), ["launch_station(4)"]); check("miss distance", d.lua.globals().IX, 12020, 6)     # marked from x = 20 m
+    d("fly(45)"); check("doors close again", d.p("WPN_BAY_MAIN_CMD"), 0); check("only one bomb per press", len(launched(d)), 1)
+    d("press('MarkClear'); fly(3)"); check("mark cleared: pipper back", (d.p("HUD_MARK_VIS"), d.p("HUD_CCIP_VIS")), (0, 1))
+    d("PV.FM_PITCH = -20; press('MarkSight'); fly(1)"); check("mark under the cross", abs(d.p("HUD_MARK_X")) + abs(d.p("HUD_MARK_Y") + 0.346), 0, 0.02)
+    d("OWN[3] = 5000; press('WeaponRelease'); fly(1500)"); check("mark far off the track: nothing dropped", len(launched(d)), 1)
+    d = Dev("weapon_system.lua", "PV.ELEC_DC = 1; STATIONS[3] = { count = 1, CLSID = '{4D13E282-DF46-4B23-864A-A9423DFDE504}' }; STATIONS[2] = { count = 1, CLSID = '{KAB_500S_LOADOUT}' }")
+    d("SetCommand(device_commands.WeaponMode, 0.5); press('MasterArm'); steps(2); press('WeaponRelease'); steps(2)")
+    check("Kh-31A without a lock stays; KAB is not selectable", (launched(d), d.p("WPN_SELECTED"), d.p("HUD_WPN_TYPE")), ([], 3, 12))
+    d("PV.RDR_LOCK = 1; PV.RDR_MODE = 3; press('WeaponRelease'); steps(2)"); check("Kh-31A with a ship locked", launched(d), ["launch_station(2)"])
+    d = Dev("weapon_system.lua", "PV.ELEC_DC = 1"); d("press('ECMAuto'); steps(3)"); check("automatic jammer: silent", (d.p("ECM_AUTO"), d.p("ECM_ON")), (1, 0))
+    d("PV.RWR_LOCK = 1; steps(2)"); check("locked: jams", d.p("ECM_ON"), 1)
+    d("PV.RWR_LOCK = 0; steps(100)"); check("5 s later still on", d.p("ECM_ON"), 1); d("steps(110)"); check("then silent again", d.p("ECM_ON"), 0)
+
+
 def test_systems():
     d = Dev("engine_apu.lua", "PV.ELEC_DC = 1"); d("steps(1)")
     check("hot start: both engines fed", (d.p("ENG_FUEL_CUT_L"), d.p("ENG_FUEL_CUT_R")), (0, 0))
@@ -203,7 +227,7 @@ def test_inputs():
         if dev_name == "joystick":
             check("pitch, roll, rudder, thrust bound by default", [axes.get(n) for n in (2001, 2002, 2003, 2004)], ["JOY_Y", "JOY_X", "JOY_RZ", "JOY_Z"])
             src = (SCRIPTS.parents[2] / "SU57_EFM" / "src" / "Inputs.h").read_text(encoding="utf-8")
-            check("every custom axis id is known to the flight model", [n for n in axes if n > 3000 and str(n) not in src], [])
+            check("every custom axis id is known to the flight model", [a.action for a in res.axisCommands.values() if a.action > 3000 and not a.cockpit_device_id and str(a.action) not in src], [])
         else:
             check("keyboard profile adds no axes", len([a for a in axes if a > 2000]), 0)
             used, dup = {}, []
@@ -213,6 +237,51 @@ def test_inputs():
                     if k in used: dup.append((k, used[k], c.name))
                     used[k] = c.name
             check("no two commands on one key", dup, [])
+
+
+DCS_INPUT = os.path.join(os.environ.get("DCS_DIR", "D:/Eagle Dynamics/DCS World"), "")
+
+
+def load_inputs(kind, device):
+    """The finished profile of one device on top of DCS's own common profile."""
+    inp = SCRIPTS.parents[1] / "Input" / "Su-57"; lua = LuaRuntime(encoding="latin-1"); g = lua.globals(); g.folder = (inp / kind).as_posix() + "/"; g.deviceName = device; g.DCS = DCS_INPUT
+    lua.execute("""_ = function(s) return s end; setmetatable(_G, { __index = function(_, k) if type(k) == "string" and k:match("^iCommand") then return k end end })
+        function join(a, b) for _, v in ipairs(b) do a[#a + 1] = v end return a end
+        function external_profile(f) return dofile(DCS .. f) end; function ignore_features() end; function defaultFFB() end
+        function defaultDeviceAssignmentFor(w) return ({ roll = { { key = "JOY_X" } }, pitch = { { key = "JOY_Y" } }, fire = { { key = "JOY_BTN1" } } })[w] end
+        function MultiEngineDefaultDeviceAssignmentForThrust() return { { key = "JOY_Z" } } end""")
+    return lua.execute(f"return dofile([[{(inp / kind / 'default.lua').as_posix()}]])")
+
+
+def doubles(commands):
+    used, dup = {}, []
+    for c in commands.values():
+        for cb in (c.combos.values() if c.combos else ()):
+            k = "+".join(sorted((cb.reformers or {}).values()) if cb.reformers else []) + " " + str(cb.key)
+            if k in used and used[k] != c.name: dup.append((k, used[k], c.name))
+            used[k] = c.name
+    return dup, used
+
+
+def test_inputs_with_dcs():
+    if not os.path.isdir(DCS_INPUT + "Config/Input"): print("note  no DCS here: key conflicts with its common profile not checked"); return
+    kb = load_inputs("keyboard", "Keyboard").keyCommands; check("DCS's common profile is in", any(c.name == "F2 Aircraft view" for c in kb.values()), True)
+    check("keyboard: no key also used by DCS's common profile", doubles(kb)[0], [])
+    lay = LuaRuntime().execute((SCRIPTS.parents[1] / "Input" / "Su-57" / "stick_layouts.lua").read_text(encoding="utf-8"))
+    for dev, l in lay.items():
+        res = load_inputs("joystick", dev + " {A8B840B0-520E-11ec-8001-444553540000}"); d1, keys = doubles(res.keyCommands); d2, axes = doubles(res.axisCommands)
+        miss = [(k, n) for part, got in ((l["keys"], keys), (l.axes, axes)) for k, n in part.items() if n and got.get(" " + k) != n]
+        check(f"{dev}: every default is on its control, none twice", (miss, d1, d2), ([], [], []))
+    keys = doubles(load_inputs("joystick", "Some Stick {1}").keyCommands)[1]; check("unknown stick: trigger releases weapons", keys.get(" JOY_BTN1"), "Weapon Release")
+
+
+def test_switch_keys():
+    d = Dev("lights.lua", "PV.ELEC_DC = 1"); k = "SetCommand(device_commands.%s, 1); SetCommand(device_commands.%s, 0); update()"
+    d(k % (("PanelLightsCycle",) * 2)); a = d.p("PANEL_LIGHTS"); d(k % (("PanelLightsCycle",) * 2)); b = d.p("PANEL_LIGHTS"); d(k % (("PanelLightsCycle",) * 2)); check("panel light key: dim, bright, off", (a, b, d.p("PANEL_LIGHTS")), (0.5, 1, 0))
+    d = Dev("engine_apu.lua", "LockOn_Options.init_conditions = { birth_place = 'GROUND_COLD' }"); d("post_initialize(); " + k % (("PumpsToggle",) * 2)); check("one key, both fuel pumps", (d.p("ENG_PUMP_L"), d.p("ENG_PUMP_R")), (1, 1))
+    d("SetCommand(device_commands.FuelPumpL, 0); " + k % (("PumpsToggle",) * 2)); check("pumps follow the left switch", (d.p("ENG_PUMP_L"), d.p("ENG_PUMP_R")), (1, 1))
+    d = Dev("radar.lua", "PV.ELEC_AC = 1"); d("SetCommand(device_commands.RadarCurYAxis, -1); SetCommand(device_commands.RadarCurXAxis, 0.05); steps(10)")
+    check("mini-stick forward moves the cursor away, dead zone holds", (d.p("RDR_CUR_Y") > 0.3, d.p("RDR_CUR_X")), (True, 0))
 
 
 def test_mech_sounds():
@@ -253,7 +322,7 @@ def test_sensors():
     d = Dev("weapon_system.lua", "PV.ELEC_DC = 1; PV.ELEC_AC = 1"); d("steps(5)")
 
 
-for t in (test_sensors, test_warning, test_eject, test_hmd, test_radar, test_mission_route, test_weapons, test_systems, test_inputs, test_mech_sounds):
+for t in (test_sensors, test_warning, test_eject, test_hmd, test_radar, test_mission_route, test_weapons, test_auto_release, test_systems, test_inputs, test_inputs_with_dcs, test_switch_keys, test_mech_sounds):
     print(f"-- {t.__name__[5:]}"); t()
 print("cockpit test:", "PASS" if not fails else f"{fails} FAILED")
 sys.exit(bool(fails))
