@@ -13,6 +13,7 @@ from missions import system_lessons
 
 ROOT = paths.ROOT
 OUT, TRAINING, CAMPAIGN = paths.QUICKSTART, paths.TRAINING, paths.CAMPAIGN
+TESTS = os.path.join(ROOT, "docs", "test_missions")          # for docs/TEST_CHECKLIST.md: not part of the mod
 
 # ---------------------------------------------------------------- Lua serializer
 def lua(v, ind=""):
@@ -54,6 +55,7 @@ AIM9M = "{6CEB49FC-DED8-4DED-B053-E1F033FF72D3}"
 LOAD_BAYS = {4: R73, 9: R73, 5: R77, 6: R77, 7: R77, 8: R77}     # internal: 4x R-77 + 2x R-73
 LOAD_WVR = {4: R73, 9: R73}
 LOAD_STRIKE = {4: R73, 9: R73, 5: FAB500, 6: FAB500, 7: FAB500, 8: FAB500}   # internal: 4x FAB-500 + 2x R-73
+LOAD_SEAD = {4: "{SU57_R74M2}", 9: "{SU57_R74M2}", **{n: "{SU57_KH58USHK_BAY}" for n in (5, 6, 7, 8)}}    # internal: 4x Kh-58UShK + 2x R-74M2
 LOAD_CLEAN = {}
 
 # ---------------------------------------------------------------- builders
@@ -156,7 +158,7 @@ class Mission:
         u = {"type": typ, "name": name, "unitId": self.uid, "x": x, "y": y, "alt": alt, "alt_type": "BARO",
              "heading": hdg, "psi": -hdg, "speed": speed, "skill": skill, "onboard_num": "%03d" % (50 + self.uid),
              "payload": {"pylons": {k: {"CLSID": c} for k, c in payload.items()}, "fuel": fuel,
-                         "flare": 96, "chaff": 96, "gun": 100}}
+                         "flare": 21 if typ == "Su-57" else 96, "chaff": 21 if typ == "Su-57" else 96, "gun": 100}}
         if livery: u["livery_id"] = livery
         u.update(extra or {})
         return u
@@ -319,6 +321,7 @@ class Mission:
                 info = zipfile.ZipInfo(name, (2024, 6, 15, 0, 0, 0)); info.compress_type = zipfile.ZIP_DEFLATED   # fixed date: same input, same file
                 z.writestr(info, text.encode("utf-8"))
         print("wrote", os.path.relpath(path, ROOT))
+        if out == TESTS: return
         if out == CAMPAIGN: STAGES.append((self.title, fname)); return
         if out == TRAINING: LESSONS.append((self.title, fname, self.brief.split("\n")[0])); return
         SAVED.append((self.title.replace("Su-57 ", "", 1), fname))
@@ -357,9 +360,9 @@ def build():
                 "Taxi to runway 04, take off and fly as you like.", "CAP")
     m.player("hot"); m.save("Su-57 Caucasus Ready on the Ramp.miz", kr)
 
-    m = Mission("Su-57 Runway Takeoff", "Krymsk runway 04, engines running, internal air-to-air load.\n\n"
+    m = Mission("Su-57 Takeoff", "Krymsk runway 04, engines running, internal air-to-air load.\n\n"
                 "Line up, full afterburner, rotate at about 280 km/h.", "CAP")
-    m.player("runway"); m.save("Su-57 Caucasus Runway Takeoff.miz", kr)
+    m.player("runway"); m.save("Su-57 Caucasus Takeoff.miz", kr)
 
     m = Mission("Su-57 Free Flight", "Clean Su-57 at 6000 m over the Kuban plain, half fuel, nobody else "
                 "in the sky. Try the post-stall manoeuvres and the thrust vectoring.", "CAP")
@@ -379,12 +382,12 @@ def build():
     m.save("Su-57 Caucasus Landing.miz", RWY04_THR)
 
     # BFM: neutral head-on merge over the sea west of Anapa, 9 km apart, guns and two R-73 each side
-    m = Mission("Su-57 BFM vs F-15C", "Basic fighter manoeuvres: one F-15C (AIM-9M, gun) is head-on, "
-                "9 km ahead at your altitude. You have two R-73 and the gun. Fight's on at the merge.", "CAP")
+    m = Mission("Su-57 Dogfight vs F-15C", "Close combat: one F-15C (AIM-9M, gun) is head-on, "
+                "9 km ahead at your altitude. You have two R-73 and the gun. The fight starts when you pass each other.", "CAP")
     m.player("air", payload=LOAD_WVR, fuel=4500, x=-20000, y=215000, alt=5000, hdg=0.0, speed_kmh=800)
     m.bandits("Bandit", 1, -11000, 215000, 5000, math.pi, 800, {1: AIM9M, 3: AIM9M, 9: AIM9M, 11: AIM9M},
               skill="High")
-    m.save("Su-57 Caucasus BFM vs F-15C.miz", (-15500, 215000))
+    m.save("Su-57 Caucasus Dogfight vs F-15C.miz", (-15500, 215000))
 
     # BVR: 1 v 2 F-15C, 60 km, closing
     m = Mission("Su-57 BVR vs 2x F-15C", "Two F-15C (AIM-120C, AIM-9M) are 60 km north, heading your way at "
@@ -395,8 +398,8 @@ def build():
               skill="Excellent")
     m.save("Su-57 Caucasus BVR vs 2x F-15C.miz", (10000, 215000))
 
+    build_scenarios()
     build_wingman()
-    build_training()
     build_tests()
     build_lessons()
     build_campaign()
@@ -404,49 +407,50 @@ def build():
     write_lessons()
 
 
-# ---------------------------------------------------------------- training (roadmap ME-6)
-def build_training():
-    """Short guided flights for the Su-57's own systems. The briefing is the lesson; DCS shows it at start."""
+# ---------------------------------------------------------------- Instant Action: one flight per system
+def build_scenarios():
+    """Flights for the Su-57's own systems. The briefing says what to do; the step-by-step versions are the Training lessons."""
     # 1. Autopilot: cruise at 7000 m over the plain, with a route of 4 waypoints for the NAV / MAP pages.
     x0, y0, hdg = -30000.0, 300000.0, math.radians(270)
     route = [Mission.point(x0 + dx, y0 + dy, 7000, 250.0) for dx, dy in
              ((0, -40000), (-30000, -60000), (-50000, -20000), (-20000, 10000))]
-    m = Mission("Su-57 Training - Autopilot and Navigation",
-                "TRAINING. 7000 m, 900 km/h, a 4-waypoint route loaded.\n\n"
+    m = Mission("Su-57 Navigation Flight",
+                "7000 m, 900 km/h, a 4-waypoint route is loaded. Let the autopilot do the work.\n\n"
                 "1. Press H: altitude hold (AP ALT on the HUD). Engaged in a bank of more than 7 degrees, it holds that "
                 "bank too (an orbit). Any firm stick input disconnects the autopilot (AP OFF chime and voice).\n"
                 "2. Climb at 10 degrees and press A: attitude hold keeps pitch and bank. It engages only within "
                 "60 degrees of bank and 45 degrees of pitch.\n"
                 "3. Roll into a 60 degree bank and press Backspace: return to level flight.\n"
                 "4. LAlt+0: autopilot off.\n"
-                "5. Step the MFI page to MAP: the route, the steerpoint (big circle) and airfields. "
+                "5. Open the tactical page (LAlt+7): your route, the steerpoint (big circle) and airfields. "
                 "Change the range with RCtrl+=.\n"
-                "6. Follow the HUD steering to each waypoint (NAV page shows distance and time).", "CAP")
+                "6. RCtrl+A flies the route by itself. The navigation page (LAlt+5) shows distance and time.", "CAP")
     m.player("air", payload=LOAD_CLEAN, fuel=6000, x=x0, y=y0, alt=7000, hdg=hdg, speed_kmh=900, route=route)
-    m.save("Su-57 Training Autopilot.miz", (x0 - 25000, y0 - 25000))
+    m.save("Su-57 Caucasus Navigation Flight.miz", (x0 - 25000, y0 - 25000))
 
     # 2. ILS approach: 25 km out, 30 degrees off the runway 04 course, 1500 m.
     d = 25000
     off = RWY04_HDG + math.radians(30)
     fx, fy = RWY04_THR[0] - d * math.cos(off), RWY04_THR[1] - d * math.sin(off)
     land = Mission.point(RWY04_MID[0], RWY04_MID[1], KRYMSK_ELEV, 75.0, "Land", "Landing", airdrome=KRYMSK)
-    m = Mission("Su-57 Training - ILS Approach",
-                "TRAINING. Krymsk runway 04 has an ILS. You are 25 km out, 30 degrees left of the final course, "
+    m = Mission("Su-57 Night ILS Landing",
+                "22:30, a clear night. Krymsk runway 04 has an ILS. You are 25 km out, 30 degrees left of the final course, "
                 "1500 m, 450 km/h.\n\n"
                 "1. Gear down (G): the HUD shows the ILS bars and the ILS range. Turn to intercept: fly towards "
                 "the vertical bar.\n"
                 "2. When the horizontal bar comes down to the centre, start the descent (about 3 degrees, "
                 "4 m/s at 280 km/h).\n"
                 "3. Keep the AoA bracket centred (13 degrees, on-speed).\n"
-                "4. At 50 m radar altitude look outside, flare and land. P: drag chute after touchdown.", "CAP")
+                "4. At 50 m radar altitude look outside, flare and land. P: drag chute after touchdown.\n\n"
+                "RAlt+A with the gear down flies the approach for you, down to 60 m.", "CAP", start_time=22 * 3600 + 1800)
     m.player("air", payload=LOAD_CLEAN, fuel=2500, x=fx, y=fy, alt=1500, hdg=RWY04_HDG, speed_kmh=450,
-             route=[land])
-    m.save("Su-57 Training ILS Approach.miz", RWY04_THR)
+             route=[land], props={"PANEL_LIGHTS": True})
+    m.save("Su-57 Caucasus Night ILS Landing.miz", RWY04_THR)
 
     # 3. Failures: left engine flames out after 1-2 min, hydraulic system 1 after 3-4 min. Land at Krymsk.
     x1, y1 = RWY04_THR[0] - 40000 * math.cos(RWY04_HDG), RWY04_THR[1] - 40000 * math.sin(RWY04_HDG)
-    m = Mission("Su-57 Training - Emergencies",
-                "TRAINING. 40 km south-west of Krymsk, 4000 m, heading for the airfield. Something will fail in "
+    m = Mission("Su-57 Emergency Return",
+                "40 km south-west of Krymsk, 4000 m, heading for the airfield. Something will fail in "
                 "the next few minutes.\n\n"
                 "- Engine failure: the red warning, ENGINE voice and the MFI caution page tell you which. The dead "
                 "engine windmills (N2 about 15-20 %) and will not start again. "
@@ -459,24 +463,24 @@ def build_training():
              route=[land])
     m.fail("ENG_L", 1)
     m.fail("HYD", 3)
-    m.save("Su-57 Training Emergencies.miz", RWY04_MID)
+    m.save("Su-57 Caucasus Emergency Return.miz", RWY04_MID)
 
     # 4. Short-field landing with the drag chute: 6 km final, heavier, wet-ish wind.
     d = 6000
     fx, fy = RWY04_THR[0] - d * math.cos(RWY04_HDG), RWY04_THR[1] - d * math.sin(RWY04_HDG)
-    m = Mission("Su-57 Training - Drag Chute Landing",
-                "TRAINING. 6 km final for Krymsk 04, gear down, 320 km/h.\n\n"
+    m = Mission("Su-57 Short Landing",
+                "6 km final for Krymsk 04, gear down, 320 km/h.\n\n"
                 "Touch down, then press P: the chute opens in about a second and the jet slows hard. Above "
                 "about 330 km/h the chute tears off, so do not deploy it in the air. Press P again to jettison "
                 "it before you turn off the runway.", "CAP")
     m.player("air", payload=LOAD_CLEAN, fuel=3500, x=fx, y=fy, alt=KRYMSK_ELEV + d * math.tan(math.radians(3)),
              hdg=RWY04_HDG, speed_kmh=320, route=[land])
-    m.save("Su-57 Training Drag Chute.miz", RWY04_THR)
+    m.save("Su-57 Caucasus Short Landing.miz", RWY04_THR)
 
     # 5. Bombing with the CCIP pipper: unarmed trucks on the plain north of Krymsk (roadmap W-2 / HUD-8).
     tx, ty = 12000.0, 300000.0
-    m = Mission("Su-57 Training - Bombing",
-                "TRAINING. Ten unarmed trucks are parked on the plain 20 km north of you (waypoint 2). You have four "
+    m = Mission("Su-57 Bombing Range",
+                "Ten unarmed trucks are parked on the plain 20 km north of you (waypoint 2). You have four "
                 "FAB-500 in the main bays.\n\n"
                 "- Weapon mode AG (7), master arm ON (LShift+A). The HUD shows FAB-500 and the bomb pipper: a cross in a "
                 "circle where the bomb lands if you press the button now.\n"
@@ -488,28 +492,60 @@ def build_training():
     m.ground("blue", "Trucks", trucks, tx, ty)
     m.player("air", payload=LOAD_STRIKE, fuel=5000, x=tx - 20000, y=ty, alt=3500, hdg=0.0, speed_kmh=700,
              route=[m.point(tx, ty, 3500, 195.0), m.point(tx + 20000, ty, 3500, 195.0)])
-    m.save("Su-57 Training Bombing.miz", (tx - 8000, ty))
+    m.save("Su-57 Caucasus Bombing Range.miz", (tx - 8000, ty))
+
+    # 6. Air refuelling: IL-78M (drogue) at 6000 m / 500 km/h heading east; player 60 m behind, 10 m low.
+    hdg, tx, ty, alt = math.radians(90), -30000.0, 260000.0, 6000.0
+    m = Mission("Su-57 Air Refuelling",
+                "You are 60 m behind an IL-78M tanker at 6000 m and 500 km/h, low on fuel.\n\n"
+                "1. Extend the probe: LCtrl+R. It takes about 4 seconds, and the tanker gives no fuel without it.\n"
+                "2. Radio menu (\\), tanker: ask for fuel.\n"
+                "3. Close in slowly, 1 or 2 m/s faster than the tanker. RCtrl+T holds your speed, RAlt+T and RShift+T change it.\n"
+                "4. Stay in contact until the tanks are full, then drop back and retract the probe.",
+                "CAP")
+    tanker = {1: {"number": 1, "auto": True, "id": "Tanker", "enabled": True, "params": {}}}
+    m.air("red", "Tanker", "IL-78M", "Refueling", tx, ty, alt, hdg, 500, fuel=90000, skill="High", tasks=tanker,
+          leg_m=200000)
+    m.player("air", payload=LOAD_CLEAN, fuel=2500, x=tx - 60 * math.cos(hdg), y=ty - 60 * math.sin(hdg),
+             alt=alt - 10, hdg=hdg, speed_kmh=500)
+    m.save("Su-57 Caucasus Air Refuelling.miz", (tx, ty))
+
+    # 7. Against air defences: SA-6 battery 35 km ahead plus an SA-8, player at 6000 m heading at them.
+    sx, sy = -20000.0, 255000.0
+    m = Mission("Su-57 SEAD vs SA-6",
+                "An SA-6 battery and an SA-8 are 35 km ahead, to the north. You have four Kh-58UShK anti-radar missiles in the "
+                "bays and two R-74M2.\n\n"
+                "1. Open the EW page (LAlt+4): it shows which radars look at you, and from where.\n"
+                "2. Air-to-ground mode (7), master arm ON (LShift+A).\n"
+                "3. Turn towards the radar and fire with Space, then turn away. The missile finds the radar by itself.\n"
+                "4. When they shoot at you, chaff and flares leave by themselves. Turn so that the missile comes from the side.", "SEAD")
+    m.ground("blue", "SA-6", [("Kub 1S91 str", 0, 0), ("Kub 2P25 ln", 150, 0), ("Kub 2P25 ln", -150, 0),
+                              ("Kub 2P25 ln", 0, 150)], sx, sy)
+    m.ground("blue", "SA-8", [("Osa 9A33 ln", 0, 0)], sx + 3000, sy - 4000)
+    m.player("air", payload=LOAD_SEAD, fuel=6000, x=sx - 35000, y=sy, alt=6000, hdg=0.0, speed_kmh=850,
+             props={"CM_AUTO": True})
+    m.save("Su-57 Caucasus SEAD vs SA-6.miz", (sx - 17000, sy))
 
 
 def build_lessons():
     """Step-by-step lessons for the Training menu: each message waits for the pilot to do the previous step."""
     m = Mission("Lesson 1 - Engine start", "Cold start on the ramp at Krymsk, one switch at a time. The control you need is outlined.", "CAP")
     m.player("cold")
-    m.step("Welcome to the Su-57. We start the jet from cold.\n\nLeft console, front panel: battery switch AKK ON.", ("wait", 5), show=600, light=100)
-    m.step("Good. Now the fuel pumps: left pump NASOS L ON.", ("arg", 100, 0.5, 1), show=600, light=108)
-    m.step("Right pump NASOS P ON.", ("arg", 108, 0.5, 1), show=600, light=109)
-    m.step("Engine master switches: DV L ON, then DV P ON.", ("arg", 109, 0.5, 1), show=600, light=110)
-    m.step("Right master DV P ON.", ("arg", 110, 0.5, 1), show=600, light=111)
-    m.step("Start the auxiliary power unit: VSU ON. It gives the air that turns the engines.", ("arg", 111, 0.5, 1), show=600, light=105)
-    m.step("The APU is running. Throttle at idle. Press the right engine start button ZAP P.", ("param", "FM_APU_RPM", APU_READY, 1000), show=600, light=107)
+    m.step("Welcome to the Su-57. We start the jet from cold.\n\nLeft console, front panel: battery switch (АКК) ON.", ("wait", 5), show=600, light=100)
+    m.step("Good. Now the fuel pumps: left pump (НАСОС Л) ON.", ("arg", 100, 0.5, 1), show=600, light=108)
+    m.step("Right pump (НАСОС П) ON.", ("arg", 108, 0.5, 1), show=600, light=109)
+    m.step("Engine master switches: left (ДВ Л) ON.", ("arg", 109, 0.5, 1), show=600, light=110)
+    m.step("Right master (ДВ П) ON.", ("arg", 110, 0.5, 1), show=600, light=111)
+    m.step("Start the auxiliary power unit: APU switch (ВСУ) ON. It gives the air that turns the engines.", ("arg", 111, 0.5, 1), show=600, light=105)
+    m.step("The APU is running. Throttle at idle. Press the right engine start button (ЗАП П).", ("param", "FM_APU_RPM", APU_READY, 1000), show=600, light=107)
     m.step("The right engine turns. Watch RPM and temperature on the engine page (left display). It settles near 66 %.", ("param", "FM_RPM_R", 15, 120), show=600)
-    m.step("Right engine at idle. Now the left one: ZAP L.", ("param", "FM_RPM_R", 60, 120), show=600, light=106)
+    m.step("Right engine at idle. Now the left one: (ЗАП Л).", ("param", "FM_RPM_R", 60, 120), show=600, light=106)
     m.step("Both engines are running. Switch the APU off.", ("param", "FM_RPM_L", 60, 120), show=600, light=105)
     m.step("The inertial system aligns for 90 seconds after power-on; the navigation page shows the progress. Do not move "
            "before it says INS READY, or the alignment starts again.", ("arg", 105, -0.1, 0.5), show=600)
-    m.step("Navigation is aligned. Close the canopy, release the parking brake and taxi to runway 04.\n\nLesson complete.",
+    m.step("Navigation is aligned. Close the canopy (LCtrl+C), release the parking brake and taxi to runway 04.\n\nLesson complete.",
            ("param", "INS_OK", 0.5, 1.5), show=60)
-    m.save("Su-57 Lesson 1 Engine Start.miz", RWY04_MID, TRAINING)
+    m.save("Su-57 Lesson 01 Engine Start.miz", RWY04_MID, TRAINING)
 
     d = 15000
     fx, fy = RWY04_THR[0] - d * math.cos(RWY04_HDG), RWY04_THR[1] - d * math.sin(RWY04_HDG)
@@ -527,7 +563,7 @@ def build_lessons():
     m.step("Touchdown. Lower the nose, press P for the drag chute and brake.", ("param", "FM_WOW", 0.5, 1.5), show=30)
     m.step("Taxi speed. Press P again to drop the chute and turn off the runway.\n\nLesson complete.",
            ("param", "FM_WOW", 0.5, 1.5), ("param", "FM_TAS", -5, 60), show=60)
-    m.save("Su-57 Lesson 2 Landing.miz", RWY04_THR, TRAINING)
+    m.save("Su-57 Lesson 02 Landing.miz", RWY04_THR, TRAINING)
 
     m = Mission("Lesson 3 - Dogfight basics", "Corner speed, the limiter and a gun or R-73 shot on a slow drone.", "CAP")
     m.player("air", payload=LOAD_WVR, fuel=4500, x=-20000, y=215000, alt=5000, hdg=0.0, speed_kmh=800)
@@ -543,13 +579,13 @@ def build_lessons():
            "ON (LShift+A).", ("param", "FM_IAS", 700, 1500), show=90, light=135)
     m.step("Armed. Put the drone in the seeker circle and wait for the steady tone, then fire the R-73 with Space. Or use the gun "
            "inside 800 m.\n\nLesson complete.", ("param", "LAMP_MASTER_ARM", 0.5, 1.5), show=120)
-    m.save("Su-57 Lesson 3 Dogfight.miz", (-12000, 215000), TRAINING)
+    m.save("Su-57 Lesson 03 Dogfight.miz", (-12000, 215000), TRAINING)
     system_lessons.build(sys.modules[__name__])          # lessons 4 to 14, one system each
 
 
 # ---------------------------------------------------------------- test missions (docs/TEST_CHECKLIST.md)
 def build_tests():
-    """Prepared missions for the DCS test rounds (roadmap ME-3). Listed in Instant Action with a 'Test -' prefix."""
+    """Prepared missions for the DCS test rounds (roadmap ME-3). They go to docs/test_missions, not into the mod: open them in the mission editor."""
     kr = RWY04_MID
     # Round 1a: every mission-editor option on a non-default value, at dusk (panel lighting), engines running.
     m = Mission("Su-57 Test - Options Preset",
@@ -560,34 +596,7 @@ def build_tests():
     radio = {i: f for i, f in enumerate([124.0, 251.0, 252.0, 253.0, 255.5, 256.0, 257.0, 258.0, 259.0, 260.0,
                                          261.0, 262.0, 263.0, 264.0, 265.0, 266.0, 267.0, 268.0, 269.0, 270.0], 1)}
     m.player("hot", props={"CM_AUTO": True, "PANEL_LIGHTS": True, "RADIO_CHANNEL": 5}, radio=radio)
-    m.save("Su-57 Test Options Preset.miz", kr)
-
-    # Round 1b: tanker. IL-78M (drogue) at 6000 m / 500 km/h heading east; player 60 m behind, 10 m low.
-    hdg, tx, ty, alt = math.radians(90), -30000.0, 260000.0, 6000.0
-    m = Mission("Su-57 Test - Tanker",
-                "TEST (round 1b). You are 60 m behind an IL-78M tanker at 6000 m, 500 km/h, probe side. "
-                "Use the radio menu (\\) to ask the tanker for fuel, extend the probe if the tanker asks, and "
-                "move into contact.\n\nCheck: the tanker accepts contact and FUEL on the up-front display rises.",
-                "CAP")
-    tanker = {1: {"number": 1, "auto": True, "id": "Tanker", "enabled": True, "params": {}}}
-    m.air("red", "Tanker", "IL-78M", "Refueling", tx, ty, alt, hdg, 500, fuel=90000, skill="High", tasks=tanker,
-          leg_m=200000)
-    m.player("air", payload=LOAD_CLEAN, fuel=2500, x=tx - 60 * math.cos(hdg), y=ty - 60 * math.sin(hdg),
-             alt=alt - 10, hdg=hdg, speed_kmh=500)
-    m.save("Su-57 Test Tanker.miz", (tx, ty))
-
-    # Round 1b: SAM lane. SA-6 battery 35 km ahead plus an SA-8, player at 6000 m heading at them.
-    sx, sy = -20000.0, 255000.0
-    m = Mission("Su-57 Test - SAM Lane",
-                "TEST (round 1b). An SA-6 battery and an SA-8 are 35 km ahead (north). Fly towards them.\n\n"
-                "Check: the RWR on the MFI EW page shows the threats on the correct side (turn left: they should "
-                "move right); when they launch, countermeasures dispense in AUTO.", "CAP")
-    m.ground("blue", "SA-6", [("Kub 1S91 str", 0, 0), ("Kub 2P25 ln", 150, 0), ("Kub 2P25 ln", -150, 0),
-                              ("Kub 2P25 ln", 0, 150)], sx, sy)
-    m.ground("blue", "SA-8", [("Osa 9A33 ln", 0, 0)], sx + 3000, sy - 4000)
-    m.player("air", payload=LOAD_BAYS, fuel=6000, x=sx - 35000, y=sy, alt=6000, hdg=0.0, speed_kmh=850,
-             props={"CM_AUTO": True})
-    m.save("Su-57 Test SAM Lane.miz", (sx - 17000, sy))
+    m.save("Su-57 Test Options Preset.miz", kr, TESTS)
 
     # Round 1b: bay release. A slow drone 15 km ahead, same altitude.
     m = Mission("Su-57 Test - Bay Release",
@@ -597,7 +606,7 @@ def build_tests():
     m.air("blue", "Drone", "MQ-1A Predator", "Reconnaissance", -5000, 215000, 4000, 0.0, 200, fuel=300,
           skill="Average")
     m.player("air", payload=LOAD_BAYS, fuel=6000, x=-20000, y=215000, alt=4000, hdg=0.0, speed_kmh=800)
-    m.save("Su-57 Test Bay Release.miz", (-12000, 215000))
+    m.save("Su-57 Test Bay Release.miz", (-12000, 215000), TESTS)
 
     # Round 1b: AI Su-57 against an AI F-15C, the player watches from a hot jet on the ramp (F2 / F6 views).
     m = Mission("Su-57 Test - AI vs AI",
@@ -612,7 +621,7 @@ def build_tests():
                                              Mission.point(40000, 215000, 7000, 250)])
     m.bandits("Eagle", 1, 30000, 215000, 7000, math.pi, 900, {1: AIM120C, 3: AIM9M, 9: AIM9M, 11: AIM120C})
     m.player("hot")
-    m.save("Su-57 Test AI vs AI.miz", (5000, 215000))
+    m.save("Su-57 Test AI vs AI.miz", (5000, 215000), TESTS)
 
 
 def build_wingman():
@@ -631,7 +640,7 @@ def build_wingman():
     with open(os.path.join(paths.MOD, "Missions", "Scripts", "s70_wingman.lua"), encoding="utf-8") as f: m.script = f.read()
     m.step("The S-70 is on your right. Open the radio menu (\\), F10 Other, S-70 Okhotnik, and send it 30 km ahead.", ("wait", 6), show=40)
     m.step("Slow down and let it look. It calls new contacts by itself; Report contacts also marks them on the F10 map.", ("wait", 60), show=40)
-    m.save("Su-57 S-70 Wingman.miz", (-15000, 300000))
+    m.save("Su-57 Caucasus S-70 Wingman.miz", (-15000, 300000))
 
 
 # ---------------------------------------------------------------- campaign (roadmap ME-9)

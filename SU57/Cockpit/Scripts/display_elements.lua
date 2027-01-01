@@ -16,7 +16,25 @@ SIZE_UNIT = SIZE_UNIT or UNIT
 COLLIMATED = COLLIMATED or false
 local function u(v) return v * UNIT end
 local function su(v) return v * SIZE_UNIT end
-local function finish(e)
+-- Parameters and controllers of an element. With DIM_PARAM set (HUD) every element also takes its opacity from that parameter.
+-- Always go through here and never read e.element_params / e.controllers back: DCS returns something else than the table
+-- that was written (0.18.0: "table expected, got string" stopped the whole HUD page).
+DIM_PARAM = DIM_PARAM or false
+function bind(e, params, controllers)
+	local ps, cs = {}, {}                                -- copies: callers may share their tables
+	for i, v in ipairs(params or {}) do ps[i] = v end
+	for i, v in ipairs(controllers or {}) do cs[i] = v end
+	if DIM_PARAM then ps[#ps + 1] = DIM_PARAM; cs[#cs + 1] = { "opacity_using_parameter", #ps - 1, 1 } end
+	if #ps > 0 then e.element_params = ps; e.controllers = cs end
+	return e
+end
+-- DCS draws a node with everything below it before the next node of the same parent, whatever the order of creation.
+-- top[parent] = the last thing added under it: a group can only take more elements without ending up under others while
+-- it is still that last thing (see lang_group).
+local top = {}
+local function finish(e, name, parent, params, controllers)
+	bind(e, params, controllers)
+	top[parent or "top"] = name
 	if COLLIMATED then
 		e.collimated = true
 		e.additive_alpha = true
@@ -25,7 +43,13 @@ local function finish(e)
 	Add(e)
 	return e
 end
-local function add_node(g)          -- ceSimple group node
+-- For opaque screens, at the end of the page: a black sheet over the whole screen, its opacity = param (0 = full
+-- brightness). It darkens everything evenly, so dark text on a lit key stays readable.
+function dim_sheet(name, parent, w, h, param)
+	bind(fill_rect(name, parent, -w, -h, w, h, "SU57_BG"), { param }, { { "opacity_using_parameter", 0, 1 } })
+end
+local function add_node(g, name, parent)          -- ceSimple group node
+	top[parent or "top"] = name
 	if COLLIMATED then g.collimated = true end
 	Add(g)
 end
@@ -38,7 +62,7 @@ function group(name, param, lo, hi, parent)
 		g.element_params = { param }
 		g.controllers = { { "parameter_in_range", 0, lo, hi } }
 	end
-	add_node(g)
+	add_node(g, name, parent)
 	return name
 end
 
@@ -48,7 +72,7 @@ function offset_group(name, parent, x, y)
 	g.name = name
 	g.parent_element = parent
 	g.init_pos = { u(x), u(y), 0 }
-	add_node(g)
+	add_node(g, name, parent)
 	return name
 end
 
@@ -64,7 +88,7 @@ function moving_group(name, parent, vis_param, x_param, y_param, scale)
 	g.controllers = { { "parameter_in_range", 0, 0.5, 1.5 },
 	                  { "move_left_right_using_parameter", 1, SIZE_UNIT * (scale or 1) },
 	                  { "move_up_down_using_parameter", 2, SIZE_UNIT * (scale or 1) } }
-	add_node(g)
+	add_node(g, name, parent)
 	return name
 end
 
@@ -88,9 +112,7 @@ function text(name, parent, x, y, fmt, param, align, size, font)
 	e.alignment = align or "CenterCenter"
 	e.stringdefs = { su(size), su(size) * 0.75, -su(size) * 0.13, 0 }   -- third: letter spacing (tightened)
 	e.formats = { fmt }
-	e.element_params = { param }
-	e.controllers = { { "text_using_parameter", 0, 0 } }
-	return finish(e)
+	return finish(e, name, parent, { param }, { { "text_using_parameter", 0, 0 } })
 end
 
 local function raw_label(name, parent, x, y, value, align, size, font, param, lo, hi)
@@ -102,27 +124,29 @@ local function raw_label(name, parent, x, y, value, align, size, font, param, lo
 	e.alignment = align or "CenterCenter"
 	e.stringdefs = { su(size), su(size) * 0.75, -su(size) * 0.13, 0 }   -- third: letter spacing (tightened)
 	e.value = value
-	if param then
-		e.element_params = { param }
-		e.controllers = { { "parameter_in_range", 0, lo, hi } }
-	end
-	return finish(e)
+	return finish(e, name, parent, param and { param }, param and { { "parameter_in_range", 0, lo, hi } })
 end
 
 -- Cockpit language (lang_ru.lua): a label listed there is built twice, each under a language group switched by
--- COCKPIT_LANG_EN (0 = Russian, the default, 1 = English). The groups add no offset, so positions are unchanged.
+-- COCKPIT_LANG_EN (0 = Russian, the default, 1 = English). The groups add no offset, so positions are unchanged. A pair of
+-- groups is reused only while nothing else was added under the parent, or later panels would cover the labels.
 if LANG_RU == nil and LockOn_Options and LockOn_Options.script_path then
 	pcall(dofile, LockOn_Options.script_path .. "lang_ru.lua")
 end
 LANG_RU = LANG_RU or {}
 local lang_groups = {}
 local function lang_group(parent, ru)
-	local key = tostring(parent or "top") .. (ru and "_lang_ru" or "_lang_en")
-	if not lang_groups[key] then
-		if ru then group(key, "COCKPIT_LANG_EN", -0.5, 0.5, parent) else group(key, "COCKPIT_LANG_EN", 0.5, 1.5, parent) end
-		lang_groups[key] = key
+	local at = parent or "top"
+	local lg = lang_groups[at]
+	if not lg or top[at] ~= lg.ru then
+		local n = (lg and lg.n or 0) + 1
+		local base = tostring(at) .. "_lang" .. n
+		lg = { n = n, en = base .. "_en", ru = base .. "_ru" }
+		lang_groups[at] = lg
+		group(lg.en, "COCKPIT_LANG_EN", 0.5, 1.5, parent)
+		group(lg.ru, "COCKPIT_LANG_EN", -0.5, 0.5, parent)
 	end
-	return key
+	return ru and lg.ru or lg.en
 end
 
 -- Label with explicit English and Russian text (for words whose translation depends on the place).
@@ -145,7 +169,7 @@ function fill_rect(name, parent, x0, y0, x1, y1, material)
 	e.material = material
 	e.vertices = { { u(x0), u(y0) }, { u(x0), u(y1) }, { u(x1), u(y1) }, { u(x1), u(y0) } }
 	e.indices = { 0, 1, 2, 0, 2, 3 }
-	return finish(e)
+	return finish(e, name, parent)
 end
 
 function lines(name, parent, verts, material, width)
@@ -160,8 +184,8 @@ function lines(name, parent, verts, material, width)
 	local idx = {}
 	for i = 0, #verts - 2 do idx[#idx + 1] = i; idx[#idx + 1] = i + 1 end
 	e.indices = idx
-	e.width = su(width or 0.004)
-	return finish(e)
+	e.width = su(width or LINE_W or 0.004)          -- LINE_W: thicker lines of a page (the HUD)
+	return finish(e, name, parent)
 end
 
 -- Textured rectangle centred on (x, y), w x h page units; uv = { material, u0, v0, u1, v1 } (MFI/sprites.lua).
@@ -175,7 +199,32 @@ function sprite(name, parent, x, y, w, h, uv)
 	e.vertices = { { -a, b }, { a, b }, { a, -b }, { -a, -b } }
 	e.tex_coords = { { uv[2], uv[3] }, { uv[4], uv[3] }, { uv[4], uv[5] }, { uv[2], uv[5] } }
 	e.indices = { 0, 1, 2, 0, 2, 3 }
-	return finish(e)
+	return finish(e, name, parent)
+end
+
+-- Picture stretched in 9 parts so that its corners keep their shape (panels, keys, value fields; SPRITES of make_display_art.ui_art).
+-- kind -> picture size (px), corner (px): side, top, bottom; corner on the page: side, top, bottom
+local PANEL = { panel = { 256, 256, 24, 24, 24, 0.030, 0.030, 0.030 }, panelh = { 256, 256, 24, 76, 24, 0.030, 0.095, 0.030 } }
+for _, k in ipairs({ "key", "keyon", "field", "alert", "caution" }) do PANEL[k] = { 128, 64, 16, 16, 16, 0.020, 0.020, 0.020 } end
+function panel(name, parent, x0, y0, x1, y1, kind, prm, lo, hi)
+	local d, uv = PANEL[kind or "panel"], SPRITES[kind or "panel"]
+	local e = CreateElement "ceTexPoly"
+	e.name = name
+	e.parent_element = parent
+	e.material = uv[1]
+	local X, Y = { x0, x0 + d[6], x1 - d[6], x1 }, { y1, y1 - d[7], y0 + d[8], y0 }
+	local U, V = { 0, d[3] / d[1], 1 - d[3] / d[1], 1 }, { 0, d[4] / d[2], 1 - d[5] / d[2], 1 }
+	local v, t, idx = {}, {}, {}
+	for j = 1, 4 do for i = 1, 4 do
+		v[#v + 1] = { u(X[i]), u(Y[j]) }
+		t[#t + 1] = { uv[2] + (uv[4] - uv[2]) * U[i], uv[3] + (uv[5] - uv[3]) * V[j] }
+	end end
+	for j = 0, 2 do for i = 0, 2 do
+		local a = j * 4 + i
+		for _, k in ipairs({ a, a + 1, a + 5, a, a + 5, a + 4 }) do idx[#idx + 1] = k end
+	end end
+	e.vertices = v; e.tex_coords = t; e.indices = idx
+	return finish(e, name, parent, prm and { prm }, prm and { { "parameter_in_range", 0, lo, hi } })
 end
 
 -- Filled convex polygon.
@@ -185,13 +234,16 @@ function fill_poly(name, parent, verts, material)
 	e.parent_element = parent
 	e.primitivetype = "triangles"
 	e.material = material
+	local area = 0                                    -- always clockwise, as fill_rect: the back of a triangle may not be drawn
+	for i, q in ipairs(verts) do local r = verts[i % #verts + 1]; area = area + q[1] * r[2] - r[1] * q[2] end
+	if area > 0 then local w = {}; for i = #verts, 1, -1 do w[#w + 1] = verts[i] end; verts = w end
 	local v, idx = {}, {}
 	for i, q in ipairs(verts) do
 		v[i] = { u(q[1]), u(q[2]) }
 		if i > 2 then idx[#idx + 1] = 0; idx[#idx + 1] = i - 2; idx[#idx + 1] = i - 1 end
 	end
 	e.vertices = v; e.indices = idx
-	return finish(e)
+	return finish(e, name, parent)
 end
 
 -- Filled circle.
@@ -204,17 +256,5 @@ end
 -- Rectangle outline.
 function frame(name, parent, x0, y0, x1, y1, material, width)
 	local v = { { x0, y0 }, { x0, y1 }, { x1, y1 }, { x1, y0 }, { x0, y0 } }
-	local uv = SPRITES and x1 - x0 > 0.25 and ((material == "SU57_MFI" and SPRITES.halo_g) or (material == "SU57_YELLOW" and SPRITES.halo_y))
-	if uv then                                       -- painted light halo, as LCD light spreads on photos: 8 parts of one picture
-		local h = 0.045                              -- reach either side of the line
-		local X, Y = { x0 - h, x0 + h, x1 - h, x1 + h }, { y1 + h, y1 - h, y0 + h, y0 - h }
-		local U, V = { 0, 0.25, 0.75, 1 }, { 0, 0.25, 0.75, 1 }
-		for i = 1, 3 do for j = 1, 3 do
-			if i ~= 2 or j ~= 2 then
-				sprite(name .. "_h" .. i .. j, parent, (X[i] + X[i + 1]) / 2, (Y[j] + Y[j + 1]) / 2, X[i + 1] - X[i], Y[j] - Y[j + 1],
-					{ uv[1], uv[2] + (uv[4] - uv[2]) * U[i], uv[3] + (uv[5] - uv[3]) * V[j], uv[2] + (uv[4] - uv[2]) * U[i + 1], uv[3] + (uv[5] - uv[3]) * V[j + 1] })
-			end
-		end end
-	end
 	return lines(name, parent, v, material, width)
 end

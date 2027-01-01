@@ -7,6 +7,8 @@ dofile(LockOn_Options.common_script_path .. "elements_defs.lua")
 SetScale(MILLYRADIANS)                           -- collimator HUD: units are angles, as in Community A-4E-C
 UNIT = 130                                       -- +-1 = +-130 mrad (about +-7.5 deg, the combiner size)
 SIZE_UNIT = UNIT / 1000                          -- font sizes / line widths in radians (see display_elements.lua)
+DIM_PARAM = "HUD_POWER"                          -- brightness knob: every symbol takes its opacity from it (0..1)
+LINE_W = 0.006                                   -- lines strong enough against a bright sky
 COLLIMATED = true                                -- project symbols to infinity (see display_elements.lua)
 dofile(LockOn_Options.script_path .. "display_elements.lua")
 
@@ -14,6 +16,20 @@ local F, M = "SU57_HUD_FONT", "SU57_HUD"
 local S = 0.05                                   -- text height: 0.05 * 130 mrad = 6.5 mrad (A-4E-C: 5.8)
 
 local root = group("hud_root", "HUD_POWER", 0.05, 1.1)
+-- First thing under the root, or the groups below would be drawn before it. Glass mask: an invisible collimated rectangle the size of the combiner as seen from the eye (about +-146 mrad
+-- wide, +130 / -112 mrad tall, measured on a DCS screenshot) writes stencil level CLIP. Elements set to COMPARE
+-- with that level are only drawn inside it, so the ladder slides smoothly off the glass edge instead of rungs
+-- popping in and out (the stock F/A-18C HUD and the Community A-4E-C clip their ladders the same way).
+local CLIP = DEFAULT_LEVEL + 1
+local mask = CreateElement "ceMeshPoly"
+mask.name = "hud_glass_mask"; mask.parent_element = "hud_root"
+mask.primitivetype = "triangles"; mask.material = "SU57_HUD_MASK"
+mask.vertices = { {-1.12 * UNIT, -0.86 * UNIT}, {-1.12 * UNIT, 1.0 * UNIT}, {1.12 * UNIT, 1.0 * UNIT}, {1.12 * UNIT, -0.86 * UNIT} }
+mask.indices = { 0, 1, 2, 0, 2, 3 }
+mask.h_clip_relation = h_clip_relations.REWRITE_LEVEL; mask.level = CLIP
+mask.isdraw = true; mask.isvisible = false; mask.change_opacity = false; mask.collimated = true
+Add(mask)
+local function clip(e) e.h_clip_relation = h_clip_relations.COMPARE; e.level = CLIP; return e end
 local full = group("hud_full", "HUD_DECLUTTER", -0.1, 0.1, root)   -- hidden when decluttered
 
 -- Speed (left) and altitude (right) boxes
@@ -32,30 +48,18 @@ text("hud_vvi",  full,  0.80, -0.20, "%+4.0f", "DISP_VVI",  "RightCenter", S * 0
 text("hud_hdg", root, 0.0, 0.78, "%03.0f", "FM_HEADING", "CenterCenter", S, F)
 lines("hud_hdg_mark", root, { {0.0, 0.665}, {0.0, 0.645} }, M)   -- lubber line under the heading tape
 
--- Glass mask: an invisible collimated rectangle the size of the combiner as seen from the eye (about +-146 mrad
--- wide, +130 / -112 mrad tall, measured on a DCS screenshot) writes stencil level CLIP. Elements set to COMPARE
--- with that level are only drawn inside it, so the ladder slides smoothly off the glass edge instead of rungs
--- popping in and out (the stock F/A-18C HUD and the Community A-4E-C clip their ladders the same way).
-local CLIP = DEFAULT_LEVEL + 1
-local mask = CreateElement "ceMeshPoly"
-mask.name = "hud_glass_mask"; mask.parent_element = "hud_root"
-mask.primitivetype = "triangles"; mask.material = "SU57_HUD_MASK"
-mask.vertices = { {-1.12 * UNIT, -0.86 * UNIT}, {-1.12 * UNIT, 1.0 * UNIT}, {1.12 * UNIT, 1.0 * UNIT}, {1.12 * UNIT, -0.86 * UNIT} }
-mask.indices = { 0, 1, 2, 0, 2, 3 }
-mask.h_clip_relation = h_clip_relations.REWRITE_LEVEL; mask.level = CLIP
-mask.isdraw = true; mask.isvisible = false; mask.change_opacity = false; mask.collimated = true
-Add(mask)
-local function clip(e) e.h_clip_relation = h_clip_relations.COMPARE; e.level = CLIP; return e end
 
 -- Aircraft reference (waterline) and horizon line (moves with pitch, rotates with roll). Controller gains are in
 -- base units (radians per degree here), not milliradians: see moving_group in display_elements.lua.
 lines("hud_wl", root, { {-0.10, 0.0}, {-0.04, 0.0}, {-0.02, -0.03}, {0.0, 0.0}, {0.02, -0.03}, {0.04, 0.0}, {0.10, 0.0} }, M)
-local ROLL_GAIN, PITCH_GAIN = -math.rad(1), -math.rad(1)     -- per degree of FM_ROLL / FM_PITCH
+-- rotate_using_parameter turns COUNTER-clockwise for a positive value (read from CockpitBase.dll 2.9.34), and the move
+-- controllers then shift along the turned axes: in a right bank the horizon rises on the right.
+local ROLL_GAIN, PITCH_GAIN = math.rad(1), -math.rad(1)      -- per degree of FM_ROLL / FM_PITCH
 local CONFORMAL = { { "rotate_using_parameter", 0, ROLL_GAIN }, { "move_up_down_using_parameter", 1, PITCH_GAIN } }
 local hz = clip(lines("hud_horizon", root, { {-0.55, 0.0}, {-0.12, 0.0} }, M))
-hz.element_params = { "FM_ROLL", "FM_PITCH" }; hz.controllers = CONFORMAL
+bind(hz, { "FM_ROLL", "FM_PITCH" }, CONFORMAL)
 local hz2 = clip(lines("hud_horizon_r", root, { {0.12, 0.0}, {0.55, 0.0} }, M))
-hz2.element_params = hz.element_params; hz2.controllers = CONFORMAL
+bind(hz2, { "FM_ROLL", "FM_PITCH" }, CONFORMAL)
 
 -- Gear down indicator
 label("hud_gear", full, 0.0, -0.62, "GEAR", "CenterCenter", S * 0.8, F, "GEAR_STATE", 1.5, 2.5)
@@ -86,13 +90,13 @@ end
 -- turned down; dive rungs dashed with ends turned up.
 local ladder = CreateElement "ceSimple"
 ladder.name = "hud_ladder"; ladder.parent_element = "hud_full"
-ladder.element_params = hz.element_params; ladder.controllers = CONFORMAL
+ladder.element_params = { "FM_ROLL", "FM_PITCH" }; ladder.controllers = CONFORMAL
 ladder.collimated = true
 Add(ladder)
 local DEG = math.rad(1) * 1000 / UNIT                -- HUD units per degree
 local function rung_part(name, verts, d)
 	local e = clip(lines(name, "hud_ladder", verts, M))
-	e.element_params = { "FM_PITCH" }; e.controllers = { { "parameter_in_range", 0, d - 15, d + 15 } }
+	bind(e, { "FM_PITCH" }, { { "parameter_in_range", 0, d - 15, d + 15 } })
 end
 for d = -85, 85, 5 do
 	if d ~= 0 then
@@ -120,16 +124,16 @@ lines("hud_fpm_wl", fpm, { {-0.10, 0}, {-0.035, 0} }, M)
 lines("hud_fpm_wr", fpm, { {0.035, 0}, {0.10, 0} }, M)
 lines("hud_fpm_fin", fpm, { {0, 0.035}, {0, 0.075} }, M)
 local gx = lines("hud_fpm_ghost", fpm, { {-0.05, -0.05}, {0.05, 0.05} }, M)
-gx.element_params = { "HUD_FPM_GHOST" }; gx.controllers = { { "parameter_in_range", 0, 0.5, 1.5 } }
+bind(gx, { "HUD_FPM_GHOST" }, { { "parameter_in_range", 0, 0.5, 1.5 } })
 local gx2 = lines("hud_fpm_ghost2", fpm, { {-0.05, 0.05}, {0.05, -0.05} }, M)
-gx2.element_params = gx.element_params; gx2.controllers = gx.controllers
+bind(gx2, { "HUD_FPM_GHOST" }, { { "parameter_in_range", 0, 0.5, 1.5 } })
 
 -- R-73 seeker (Systems/weapon_system.lua HUD_IR_*): circle at the seeker line of sight; a second, smaller circle
 -- and "LOCK" once the seeker tracks a target.
 local ir = moving_group("hud_ir", "hud_root", "HUD_IR_VIS", "HUD_IR_X", "HUD_IR_Y")
 circle("hud_ir_c", ir, 0, 0, 0.07, M, nil, 32)
 local irl = circle("hud_ir_lock", ir, 0, 0, 0.035, M, nil, 24)
-irl.element_params = { "HUD_IR_LOCK" }; irl.controllers = { { "parameter_in_range", 0, 0.5, 1.5 } }
+bind(irl, { "HUD_IR_LOCK" }, { { "parameter_in_range", 0, 0.5, 1.5 } })
 
 -- Gun pipper (HUD_GUN_*): ring with a centre dot
 local gun = moving_group("hud_gun", "hud_root", "HUD_GUN_VIS", "HUD_GUN_X", "HUD_GUN_Y")
@@ -144,7 +148,7 @@ lines("hud_ccip_h", bp, { { -0.02, 0 }, { 0.02, 0 } }, M)
 lines("hud_ccip_v", bp, { { 0, -0.02 }, { 0, 0.02 } }, M)
 for k, y in ipairs({ 0.07, 0.09 }) do
 	local e = lines("hud_ccip_off" .. k, bp, { { -0.06, y }, { 0.06, y } }, M)
-	e.element_params = { "HUD_CCIP_OFF" }; e.controllers = { { "parameter_in_range", 0, 0.5, 1.5 } }
+	bind(e, { "HUD_CCIP_OFF" }, { { "parameter_in_range", 0, 0.5, 1.5 } })
 end
 -- Marked target (HUD_MARK_*, HUD_CCRP_*): small cross to mark with, box over the mark, steering line and seconds to release
 local sg = group("hud_sight", "HUD_SIGHT_VIS", 0.5, 1.5, "hud_root")
@@ -153,7 +157,7 @@ lines("hud_sight_v", sg, { { 0, -0.376 }, { 0, -0.316 } }, M)
 local mk = moving_group("hud_mark", "hud_root", "HUD_MARK_VIS", "HUD_MARK_X", "HUD_MARK_Y")
 lines("hud_mark_b", mk, { { 0, 0.045 }, { 0.045, 0 }, { 0, -0.045 }, { -0.045, 0 }, { 0, 0.045 } }, M)
 local mo = lines("hud_mark_off", mk, { { -0.05, 0.06 }, { 0.05, 0.06 } }, M)
-mo.element_params = { "HUD_MARK_OFF" }; mo.controllers = { { "parameter_in_range", 0, 0.5, 1.5 } }
+bind(mo, { "HUD_MARK_OFF" }, { { "parameter_in_range", 0, 0.5, 1.5 } })
 local cr = moving_group("hud_ccrp", "hud_root", "HUD_CCRP_VIS", "HUD_CCRP_X", "HUD_CCRP_VIS0")
 lines("hud_ccrp_l", cr, { { 0, -0.30 }, { 0, 0.30 } }, M)
 local ct = group("hud_ccrp_txt", "HUD_CCRP_VIS", 0.5, 1.5, "hud_full")
@@ -234,14 +238,15 @@ label("hud_ecm", full, 0.80, -0.32, "ECM", "RightCenter", S * 0.85, F, "ECM_ON",
 label("hud_ecm_a", full, 0.80, -0.38, "ECM AUTO", "RightCenter", S * 0.7, F, "ECM_AUTO", 0.5, 1.5)
 -- refuelling probe out, fuel dump on, engine fire (EFM.cpp FM_PROBE, FM_DUMPING, FM_FIRE_*)
 label("hud_probe", root, -0.80, 0.18, "PROBE", "LeftCenter", S * 0.85, F, "FM_PROBE", 0.05, 1.5)
+label("hud_bay", root, -0.80, 0.10, "BAY OPEN", "LeftCenter", S * 0.85, F, "WPN_BAY_MAN", 0.5, 1.5)      -- opened by hand
 label("hud_dump", root, -0.80, 0.26, "DUMP", "LeftCenter", S * 0.85, F, "FM_DUMPING", 0.5, 1.5)
-label("hud_fire_l", root, -0.20, 0.30, "FIRE L", "CenterCenter", S, F, "FM_FIRE_L", 0.5, 1.5)
-label("hud_fire_r", root, 0.20, 0.30, "FIRE R", "CenterCenter", S, F, "FM_FIRE_R", 0.5, 1.5)
+label("hud_fire_l", root, -0.20, 0.37, "FIRE L", "CenterCenter", S, F, "FM_FIRE_L", 0.5, 1.5)
+label("hud_fire_r", root, 0.20, 0.37, "FIRE R", "CenterCenter", S, F, "FM_FIRE_R", 0.5, 1.5)
 label("hud_bingo", root, 0.0, -0.74, "BINGO", "CenterCenter", S, F, "LAMP_BINGO", 0.5, 1.5)
 
 -- Low altitude (Systems/warning_system.lua HUD_LOWALT, roadmap AV-5): gear up below 50 m radar altitude, or a
 -- pull-up warning (less than 6 s to the ground at the present sink rate)
-label("hud_lowalt", root, 0.0, 0.18, "ALTITUDE", "CenterCenter", S * 1.3, F, "HUD_LOWALT", 0.5, 1.5)
+label("hud_lowalt", root, 0.0, -0.18, "ALTITUDE", "CenterCenter", S * 1.3, F, "HUD_LOWALT", 0.5, 1.5)
 
 ------------------------------------------------------------------ radar symbology (Systems/radar.lua)
 -- Target designator: a square over the locked target; a cross through it when held at the edge of the HUD.
@@ -273,3 +278,4 @@ tlabel("hud_pr", root, 0.0, -0.40, "SHOOT", "ПР", "CenterCenter", S * 1.4, F, 
 -- radar state, left column
 tlabel("hud_rdr_on", full, -0.80, 0.44, "RDR", "РЛС", "LeftCenter", S * 0.9, F, "RDR_POWER", 1.5, 2.5)
 tlabel("hud_rdr_lk", full, -0.80, 0.34, "LOCK", "ЗАХВ", "LeftCenter", S * 0.9, F, "RDR_LOCK", 0.5, 1.5)
+

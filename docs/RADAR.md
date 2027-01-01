@@ -6,7 +6,8 @@
 |---|---|---|
 | N036-1-01 | Nose X-band AESA, 1,514 T/R modules. Tracks 60 targets and engages 16 in the air, or 4 on the ground | Wikipedia "Byelka (radar)" |
 | N036B-1-01 | Two side-looking X-band AESAs in the forward-fuselage cheeks, 404 T/R modules each. They widen the field of regard to the sides | Wikipedia "Byelka (radar)" |
-| N036L-1-01 | Two L-band arrays in the wing leading edges: IFF ("Pokosnik") and electronic warfare. Some sources also claim detection of stealthy targets; that is disputed | Wikipedia; Key.aero; Britannica |
+| N036L-1-01 | Two L-band arrays in the wing leading edges: coarse early detection, also of stealthy aircraft (position good to kilometres, no missile guidance; how well it works is disputed) | Wikipedia; Key.aero; Britannica; Millennium 7 |
+| N036Sh | IFF ("Pokosnik"), a system of its own with antennas in the LEVCONs. It can be pointed by the optical sensors while the radar is silent | Millennium 7 |
 | 101KS "Atoll" | IRST (101KS-V), UV missile warning (101KS-U), DIRCM (101KS-O), targeting pod (101KS-N) | Wikipedia "Sukhoi Su-57" |
 | L402 "Himalayas" | EW suite, using its own arrays and the N036 | Wikipedia "Sukhoi Su-57" |
 | S-111 | Communications and encrypted data exchange with other aircraft and command posts | Wikipedia "Sukhoi Su-57" |
@@ -27,8 +28,9 @@ from Russian fighters (Su-27 / Su-35 abbreviations) and said so in the code.
   - track-while-scan (СНП), which adds velocity vectors, altitude and track numbers;
   - ground / sea (ЗМЛ), which scans 10 deg down and shows contacts below you.
 - Arrays: nose only (+-60 deg), or nose plus cheek arrays (+-120 deg).
-- L-band arrays: continuous IFF. Hostile is shown red, friendly green. With the L-band off, contacts are amber
-  (unknown) unless you interrogate (O: 8 s).
+- IFF (O switches it): hostile red, friendly green; with it off every contact is amber (unknown).
+- L-band search (LShift+O): with only the nose array searching, contacts out to the sides appear on the tactical page as
+  amber rings marked L, rounded to 5 deg and 5 km. No height, no lock: turn towards them or switch the side arrays on.
 - Lock: put the cursor on a contact and press Enter. J steps the lock to the next target.
 - Launch zone: our estimate for the R-77 / R-73 against the locked target, shown on the HUD scale and as "ПР"
   (launch authorised).
@@ -37,14 +39,15 @@ from Russian fighters (Su-27 / Su-35 abbreviations) and said so in the code.
 - **One track at a time.** DCS's simple radar holds a single target track. The real jet engages 16 targets at
   once. You can fire, keep the lock until the missile goes active, then lock the next target.
 - **Detection range follows DCS's radar model** (target RCS, aspect, clutter), the same for every radar in DCS.
-  The L-band arrays cannot detect anything the X-band radar does not.
+  The L-band arrays cannot detect anything DCS's radar does not, so they give no extra range against stealthy aircraft.
 - **Data link (0.10.0):** cockpit Lua cannot receive other units' tracks, but the flight-model DLL can use DCS's own
   network (`SU57_EFM/src/Native.cpp`, not an interface ED documents). The S-111 page (ТАКТ) shows those tracks as outlined
   symbols and does not repeat contacts our own radar already shows. It also fuses our own sensors:
   - radar tracks with IFF;
   - RWR emitters on their bearings;
   - the route and airfields.
-  - IRST bearings (dashed amber lines; heat gives a direction but no range).
+  - IRST bearings (dashed amber lines; heat gives a direction but no range). A green or red ring at the end names the
+    aircraft when a radar or data-link track lies on the same bearing; with the radar silent the data link alone does it.
 - **Interface details marked "(verify)"** in `radar.lua` come from the Su-35S mod, not from ED documentation:
   - the parameter names and units;
   - the lock commands (509 / 510);

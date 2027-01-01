@@ -53,3 +53,6 @@ tlabel("ufcp_pg", root, 0, -0.84, "NAV/COM", "НАВ/СВЯЗЬ", "CenterCenter"
 frame("ufcp_pgf", root, -1.34, -0.98, 1.34, -0.70, MW, 0.010)
 for s = -1, 1, 2 do lines("ufcp_pd" .. s, root, { { s * 0.52, -0.70 }, { s * 0.52, -0.98 } }, MW, 0.010) end
 for s = -1, 1, 2 do lines("ufcp_ar" .. s, root, { { s * 0.74, -0.76 }, { s * 0.88, -0.84 }, { s * 0.74, -0.92 } }, MW, 0.022) end
+
+-- Display brightness (Systems/mfi_common.lua): last, over everything
+dim_sheet("ufcp_dim", root, 1.90, 1.075, "MFI_DIM")

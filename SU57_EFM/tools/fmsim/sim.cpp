@@ -34,13 +34,14 @@ double ed_fm_get_external_fuel();
 void ed_fm_refueling_add_fuel(double);
 bool ed_fm_change_mass(double&, double&, double&, double&, double&, double&, double&);
 void ed_fm_on_planned_failure(const char*);
+void ed_fm_set_draw_args_v2(float*, size_t);
 void ed_fm_set_current_state(double, double, double, double, double, double, double, double, double, double, double,
                              double, double, double, double, double, double, double, double);
 }
 namespace su57 { namespace offline { const AeroOutput& aero(); const FcsOutput& fcs(); double nz(); double thrust(int);
                                      int apMode(); int chute(); double V(); double n2(int); int engState(int);
-                                     double hydAvail(); double gear(); double fuel(); bool fire(int); double oxygen(); double pedal(); double stickP();
-                                     double stickR(); } }
+                                     double hydAvail(); void setWow(bool); double gear(); double fuel(); bool fire(int); double oxygen(); double pedal(); double stickP();
+                                     double stickR(); double heading(); } }
 using namespace su57;
 
 struct Quat { double w = 1, x = 0, y = 0, z = 0; };
@@ -87,7 +88,7 @@ struct Sim {
         ed_fm_set_current_mass_state(mass, cg_dcs.x, cg_dcs.y, cg_dcs.z, I.x, I.z, I.y);
         double phi, th, psi; euler(q, phi, th, psi);
         // std -> DCS: v(x, -z, y); omega: wx=p, wy=-r, wz=q
-        ed_fm_set_current_state_body_axis(0, 0, 0, vb.x, -vb.z, vb.y, 0, 0, 0, 0, 0, 0, w.x, -w.z, w.y, psi, th, phi, 0, 0);
+        ed_fm_set_current_state_body_axis(0, 0, 0, vb.x, -vb.z, vb.y, 0, 0, 0, 0, 0, 0, w.x, -w.z, w.y, -psi, th, phi, 0, 0);   // DCS yaw is positive to the left
         Vec3 vn = rot(q, vb);                                // NED; DCS world vy = up
         ed_fm_set_current_state(0, 0, 0, vn.x, -vn.z, vn.y, pos.x, -pos.z, pos.y, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1);
         ed_fm_simulate(dt);
@@ -312,6 +313,35 @@ int main() {
         Param("FCS_TVC_OFF").set(0); setFcs(0);
     }
 
+    // 0.17.0: AL-51F1 option, LEVCONs in rolls and on the take-off run, separate main bays, sensor ball, gun port
+    P("\n== AL-51F1, LEVCONs, doors ==\n");
+    {
+        Param("ENG_AL51").set(1);
+        double m = topSpeed(11000, 0.80, 330, 600, "top_mil_11km_al51");
+        Sim s; s.init(6000, 250, rad(3)); throttle(0.8); for (; s.t < 6;) s.step();
+        double t1 = offline::thrust(1);
+        Param("ENG_AL51").set(0);
+        Sim z; z.init(6000, 250, rad(3)); throttle(0.8); for (; z.t < 6;) z.step();
+        P("AL-51F1: Max Mach, MIL, 11 km %.2f  dry thrust ratio %.3f\n", m, t1 / offline::thrust(1));
+    }
+    {
+        Sim s; s.init(3000, 400 / 3.6, rad(5)); throttle(1); double d = 0, r = 0;
+        for (; s.t < 5;) { cmd(2001, s.t > 0.5 ? 1.0f : 0.0f); cmd(2002, s.t > 2.5 ? 1.0f : 0.0f); s.step();
+                           d = std::max(d, offline::fcs().levcon_L - offline::fcs().levcon_R); r = std::max(r, deg(s.w.x)); }
+        P("LEVCON split in a high-alpha right roll: %.2f  roll rate %.0f deg/s\n", d, r);
+        cmd(2001, 0); cmd(2002, 0);
+    }
+    {
+        Sim s; s.init(100, 60, 0); offline::setWow(true); cmd(2001, 1.0f);
+        std::vector<float> a(700);
+        Param("WPN_BAY_REAR_CMD").set(1); Param("SENS_IRST").set(1); Param("WPN_GUN_DOOR").set(1);
+        for (; s.t < 2;) { offline::setWow(true); s.step(); }
+        ed_fm_set_draw_args_v2(a.data(), a.size());
+        P("Take-off run, stick back: LEVCON args %.2f %.2f\n", a[13], a[14]);
+        P("Rear bay only: args 26 %.2f  338 %.2f  IRST parked %.2f  gun port %.2f\n", a[26], a[338], a[339], a[340]);
+        Param("WPN_BAY_REAR_CMD").set(0); Param("SENS_IRST").set(0); Param("WPN_GUN_DOOR").set(0); cmd(2001, 0); offline::setWow(false);
+    }
+
     // Hands-off air start (test reports 1b-3 / 2-7: "rolls by itself"): no stick, pedal or trim for 60 s.
     P("\n== Hands-off air start ==\n");
     // Matches the DCS track of 2026-12-11 (Free Flight: 6000 m, 800 km/h): it rolled -18 deg in the first second.
@@ -478,6 +508,7 @@ int main() {
     // 0.7.0 systems: joystick axes, engine fire, fuel dump, hydraulic systems, emergency gear, probe
     P("\n== Axes and systems ==\n");
     {
+        { Sim h; h.init(3000, 200, rad(3), 0, rad(87)); h.step(); P("Heading 087 in the cockpit: %.1f\n", deg(offline::heading())); }
         Sim s; s.init(3000, 200, rad(3)); throttle(0.7); setFcs(0);
         cmd(2001, 0.4f); cmd(2002, -0.3f); cmd(2003, 0.2f); s.step();
         P("Axes: pitch %.2f  roll %.2f  yaw %.2f\n", offline::stickP(), offline::stickR(), offline::pedal());
@@ -515,14 +546,14 @@ int main() {
         double out; ed_fm_set_internal_fuel(5000); drain(out);
         ed_fm_set_external_fuel(2, 1700, 0, -0.4, -3.2); ed_fm_set_external_fuel(9, 1700, 0, -0.4, 3.2);
         double in = drain(out); P("Drop tanks: mass reported %.0f kg, at the pylons %.0f kg\n", in, out);
-        Param("WPN_ST3_TYPE").set(11); Param("WPN_ST10_TYPE").set(11);
+        Param("WPN_ST2_TYPE").set(11); Param("WPN_ST11_TYPE").set(11);
         for (int k = 0; s.t < 20; ++k) s.step();
         double burnt = 3400 - ed_fm_get_external_fuel(), rep = drain(out);
         P("Drop tanks after 20 s: internal %.0f kg, burnt minus reported %.2f kg\n", offline::fuel() - ed_fm_get_external_fuel(), burnt + rep);
-        Param("WPN_ST3_TYPE").set(0); double before = ed_fm_get_external_fuel(); s.step();
+        Param("WPN_ST2_TYPE").set(0); double before = ed_fm_get_external_fuel(); s.step();
         P("Left tank jettisoned: share left %.3f\n", ed_fm_get_external_fuel() / before);
         ed_fm_refueling_add_fuel(20000); P("Refuelled: %.0f kg\n", offline::fuel());
-        Param("WPN_ST10_TYPE").set(0); ed_fm_release(); ed_fm_unlimited_fuel(true);
+        Param("WPN_ST11_TYPE").set(0); ed_fm_release(); ed_fm_unlimited_fuel(true);
     }
     {
         Sim s; s.init(2000, 130, rad(6)); throttle(0.6); ed_fm_on_planned_failure("GEAR"); cmd(431, 1);

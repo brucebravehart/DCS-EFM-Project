@@ -39,20 +39,20 @@ local WARNING = { FIRE_L = true, FIRE_R = true, ENG_L = true, ENG_R = true, FCS 
 local was_active, ap_prev = {}, 0
 -- Text messages when a system fails (as the Su-35S community mod 2.0.30), Options > Special > Su-57.
 local FAIL_MSG = {
-	{ "FM_FAIL_ENG_L", "LEFT ENGINE FAILURE" }, { "FM_FAIL_ENG_R", "RIGHT ENGINE FAILURE" },
-	{ "FM_FAIL_GEN_L", "LEFT GENERATOR FAILURE" }, { "FM_FAIL_GEN_R", "RIGHT GENERATOR FAILURE" },
-	{ "FM_FAIL_HYD", "HYDRAULIC SYSTEM 1 FAILURE: slower controls, gear on the emergency bottle" },
-	{ "FM_FAIL_HYD2", "HYDRAULIC SYSTEM 2 FAILURE: slower controls" },
-	{ "FM_FIRE_L", "LEFT ENGINE FIRE: pull the left fire handle" }, { "FM_FIRE_R", "RIGHT ENGINE FIRE: pull the right fire handle" },
-	{ "FM_FAIL_FCS", "FCS COMPUTER FAILURE: DIRECT mode" }, { "FM_FAIL_GEAR", "LANDING GEAR JAMMED" },
-	{ "FM_FAIL_PITOT", "AIR DATA FAILURE: airspeed frozen" },
+	{ "FM_FAIL_ENG_L", tr("Left engine failure") }, { "FM_FAIL_ENG_R", tr("Right engine failure") },
+	{ "FM_FAIL_GEN_L", tr("Left generator failure") }, { "FM_FAIL_GEN_R", tr("Right generator failure") },
+	{ "FM_FAIL_HYD", tr("Hydraulic system 1 failure: slower controls, use the emergency gear extension") },
+	{ "FM_FAIL_HYD2", tr("Hydraulic system 2 failure: slower controls") },
+	{ "FM_FIRE_L", tr("Left engine fire: pull the left fire handle") }, { "FM_FIRE_R", tr("Right engine fire: pull the right fire handle") },
+	{ "FM_FAIL_FCS", tr("Flight control computer failure: DIRECT mode, fly gently") }, { "FM_FAIL_GEAR", tr("Landing gear jammed: use the emergency gear extension") },
+	{ "FM_FAIL_PITOT", tr("Air data failure: the airspeed reading is frozen") },
 }
 local fail_seen = {}
-local show_fail_msg = plugin_option("failureMessages", true) ~= false
+local show_fail_msg = plugin_flag("failureMessages", true)
 local function failure_messages()
 	for _, f in ipairs(FAIL_MSG) do
 		local a = getp(f[1]) > 0.5
-		if a and not fail_seen[f[1]] and show_fail_msg then user_message("Su-57: " .. f[2], 10) end
+		if a and not fail_seen[f[1]] and show_fail_msg then user_message(f[2], 10) end
 		fail_seen[f[1]] = a
 	end
 end
@@ -62,7 +62,7 @@ local settle = 1.0        -- s after spawn before anything is judged: the flight
 -- Voice warnings (roadmap SN-4, phrases from tools/sounds/make_voice.py), Options > Special > Su-57.
 -- One phrase at a time, highest priority first (list order). A phrase speaks when its condition becomes true and
 -- then every `rep` seconds while it stays true (rep = nil: once per onset). Ground-only conditions are filtered.
-local voice_on = plugin_option("voiceWarnings", true) ~= false
+local voice_on = plugin_flag("voiceWarnings", true)
 local function air() return getp("FM_WOW") < 0.5 end
 local function ralt() return getp("RALT_VALID") > 0.5 and getp("RALT_M") or 99999 end
 local function gear_up() return getp("GEAR_STATE") < 1.5 end
@@ -151,6 +151,7 @@ function update()
 	if not dc_power() then
 		stop(snd.warn)
 		for i, k in ipairs(ORDER) do setp("CAUT_" .. i, 0) end
+		setp("MFI_ALERT", 0); setp("MFI_ALERT_W", 0)
 		for _, l in ipairs({ "MASTER_CAUTION", "LOW_FUEL", "GEN_L", "GEN_R", "FIRE_L", "FIRE_R" }) do setp("LAMP_" .. l, 0) end
 		return
 	end
@@ -176,6 +177,12 @@ function update()
 		if a then n = n + 1 end
 	end
 	setp("CAUT_COUNT", n)
+	-- message at the top of every display page: the first condition of ORDER that is not acknowledged yet
+	local msg, sev = 0, 0
+	for i, k in ipairs(ORDER) do
+		if was_active[k] and not acknowledged[k] then msg, sev = i, WARNING[k] and 2 or 1; break end
+	end
+	setp("MFI_ALERT", msg); setp("MFI_ALERT_W", sev)
 	-- tones (SN-4): warnings sound until acknowledged with Master Caution; a new caution chimes once
 	if warning then play(snd.warn, true) else stop(snd.warn) end
 	if new_caution and getp("FM_WOW") < 0.5 then play(snd.caut) end

@@ -75,7 +75,7 @@ me = unit(1, "Su-57", 1, 0, 7000, 0, "Pilot"); s70 = unit(2, "S-70", 1, -300, 70
 truck = unit(3, "Ural-375", 2, 10000, 0, 0, nil, 2); jet = unit(4, "F-15C", 2, 0, 8040, 20000); friend = unit(5, "Tor", 1, 0, 0, 0, nil, 2)
 SEEN = { { object = truck, type = true }, { object = jet, type = false }, { object = friend, type = true }, { object = truck, type = true } }
 '''
-z = zipfile.ZipFile(MOD / "Missions/QuickStart/Su-57 S-70 Wingman.miz"); m = LuaRuntime(); m.execute(z.read("mission").decode("utf-8")); tr = m.globals().mission.trig
+z = zipfile.ZipFile(MOD / "Missions/QuickStart/Su-57 Caucasus S-70 Wingman.miz"); m = LuaRuntime(); m.execute(z.read("mission").decode("utf-8")); tr = m.globals().mission.trig
 L = LuaRuntime(); L.execute(SIM); g = L.globals(); L.execute("GOT = nil; function a_do_script(s) GOT = s end mission = { trig = { func = {} } }"); L.execute(tr.actions[len(tr.actions)])
 src = read(MOD / "Missions/Scripts/s70_wingman.lua"); check("mission carries the script unchanged", g.GOT == src); L.execute(g.GOT)
 used = set(re.findall(r'\b(?:missionCommands|M|trigger\.action|coalition|timer|world)\.(\w+)\(', src)); print("      DCS functions used:", ", ".join(sorted(used)))

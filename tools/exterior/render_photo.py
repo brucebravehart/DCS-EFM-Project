@@ -2,7 +2,7 @@
 Usage: blender --background SU57/Shapes/Source/su57_edm_setup.blend --python tools/exterior/render_photo.py -- cams.json shots.json out_dir [name ...]
 cams.json: name -> {w, h, f, R, t} with x_cam = R x_dcs + t (camera x right, y down, z forward).
 shots.json: name -> {args: {"0": 1, ...}, sun: [azimuth, elevation] in degrees in the camera's frame (0 = behind the camera,
-90 = right), stores: {station: weapon of missile_shapes.py}, sky, ground, sun_power, exposure, samples, scale, camera (look-at instead of cams.json), up (which way is up, for a banked jet)}."""
+90 = right), stores: {station: weapon of missile_shapes.py}, depth (true: also save r_<name>_depth.npz with the camera, for flame_sim.py), sky, ground, sun_power, exposure, samples, scale, camera (look-at instead of cams.json), up (which way is up, for a banked jet)}."""
 import json, math, os, sys
 import bpy
 import numpy as np
@@ -28,8 +28,8 @@ LIV = os.environ.get("SU57_LIVERY")
 for m in bpy.data.materials:
     n = m.name; low = n.lower(); flat = m.get("su57"); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); L = nt.links
     bs = nt.nodes.new("ShaderNodeBsdfPrincipled"); o = nt.nodes.new("ShaderNodeOutputMaterial"); L.new(bs.outputs[0], o.inputs[0])
-    if low.startswith("su57_nozzleglow"):                        # additive, as in the game
-        e = nt.nodes.new("ShaderNodeEmission"); t = nt.nodes.new("ShaderNodeTexImage"); t.image = img("su57_nozzle_glow"); e.inputs[1].default_value = 2.2
+    if low.startswith(("su57_nozzleglow", "su57_ab_")):          # additive, as in the game
+        e = nt.nodes.new("ShaderNodeEmission"); t = nt.nodes.new("ShaderNodeTexImage"); t.image = img("su57_ab_plume" if "_ab_" in low else "su57_nozzle_glow"); e.inputs[1].default_value = 3.0 if "_ab_" in low else 2.2
         a = nt.nodes.new("ShaderNodeAddShader"); L.new(t.outputs[0], e.inputs[0]); L.new(e.outputs[0], a.inputs[0]); L.new(nt.nodes.new("ShaderNodeBsdfTransparent").outputs[0], a.inputs[1]); L.new(a.outputs[0], o.inputs[0]); continue
     if low == "su57_glass":
         g = nt.nodes.new("ShaderNodeBsdfGlossy"); g.inputs["Roughness"].default_value = .015; g.inputs["Color"].default_value = (.95, .95, .92, 1)
@@ -45,6 +45,8 @@ for m in bpy.data.materials:
     for k in ("diff", "RoughMet", "nrm"):
         t = nt.nodes.new("ShaderNodeTexImage"); t.image = img(f"{base}_{k}") or img(base); ti[k] = t
         if k == "diff" and LIV and LIV != "default" and base != "su57_nozzle" and not tex: t.image = bpy.data.images.load(os.path.join(os.path.dirname(paths.LIVERY), LIV, base + "_diff.dds"))
+        own = os.path.join(os.path.dirname(paths.LIVERY), LIV or "", f"{base}_{k}.dds")
+        if k != "diff" and LIV and LIV != "default" and not tex and os.path.exists(own): t.image = bpy.data.images.load(own)
         if k != "diff": t.image.colorspace_settings.name = "Non-Color"
     se = nt.nodes.new("ShaderNodeSeparateColor"); L.new(ti["RoughMet"].outputs[0], se.inputs[0]); mu = nt.nodes.new("ShaderNodeMix"); mu.data_type = "RGBA"; mu.blend_type = "MULTIPLY"; mu.inputs[0].default_value = .7
     L.new(ti["diff"].outputs[0], mu.inputs[6]); L.new(se.outputs[0], mu.inputs[7]); L.new(mu.outputs[2], bs.inputs["Base Color"]); L.new(se.outputs[1], bs.inputs["Roughness"]); L.new(se.outputs[2], bs.inputs["Metallic"])
@@ -66,7 +68,7 @@ for o, _ in anim: o.animation_data_clear()
 # ---- renderer
 sc.render.engine = "CYCLES"; pr = bpy.context.preferences.addons["cycles"].preferences; pr.compute_device_type = "OPTIX"; pr.get_devices()
 for d in pr.devices: d.use = d.type == "OPTIX"
-sc.cycles.device = "GPU"; sc.cycles.use_denoising = True; sc.cycles.denoiser = "OPENIMAGEDENOISE"; sc.cycles.max_bounces = 6; sc.render.use_persistent_data = True
+sc.cycles.device = "GPU"; sc.cycles.use_denoising = True; sc.cycles.denoiser = "OPENIMAGEDENOISE"; sc.cycles.max_bounces = 6; sc.cycles.transparent_max_bounces = 64; sc.render.use_persistent_data = True
 sc.render.image_settings.file_format = "PNG"; sc.render.image_settings.color_mode = "RGBA"; sc.view_settings.view_transform = "Standard"
 cd = bpy.data.cameras.new("c"); co = bpy.data.objects.new("c", cd); sc.collection.objects.link(co); sc.camera = co; cd.sensor_width = 36
 sl = bpy.data.lights.new("s", "SUN"); sl.angle = .0093; so = bpy.data.objects.new("s", sl); sc.collection.objects.link(so)
@@ -78,6 +80,8 @@ gp = bpy.data.meshes.new("g"); gp.from_pydata([(-400, -400, 0), (400, -400, 0), 
 for name in only:
     s = shots[name]; args = {int(k): v for k, v in s.get("args", {}).items()}; args.update({307 + int(st): 1 for st in s.get("stores", {}) if int(st) not in range(4, 10)})
     for o, n_ in HUNG.items(): o.hide_render = n_ != name
+    for o in bpy.data.objects:
+        if o.type == "MESH" and o.name.startswith(("Canopy_Glass", "Windscreen")) and o.data.materials[0].name == "SU57_Glass": o.hide_render = bool(s.get("noglass"))
     for o, n in anim: o.matrix_basis = POSE[round(100 + 100 * args.get(n, 0))][o.name]
     c = cams[s.get("cam", name)] if "camera" not in s else None
     if c: R = Matrix(c["R"]); t = Vector(c["t"]); W, H, f = c["w"], c["h"], c["f"]
@@ -100,5 +104,12 @@ for name in only:
     for o in [o for o in bpy.data.objects if o.name.startswith("fill")]: bpy.data.objects.remove(o)
     for x, y, z, watt in s.get("fill", ()):                      # stands in for the light DCS leaves in cavities (it knows no real occlusion)
         fl = bpy.data.lights.new("fill", "POINT"); fl.energy = watt; fl.shadow_soft_size = .3; fo = bpy.data.objects.new("fill", fl); sc.collection.objects.link(fo); fo.location = B @ Vector((x, y, z))
-    sc.render.film_transparent = not grounded; sc.view_settings.exposure = s.get("exposure", -0.12); sc.cycles.samples = s.get("samples", 48)
+    sc.render.film_transparent = not grounded and not s.get("opaque"); sc.view_settings.exposure = s.get("exposure", -0.12); sc.cycles.samples = s.get("samples", 48)
     sc.render.filepath = os.path.join(out, f"r_{name}.png"); bpy.ops.render.render(write_still=True)
+    if s.get("depth"):                                               # distance along the view axis of every pixel, plus the camera (DCS axes)
+        go.hide_viewport = not grounded; bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); w_, h_ = round(W * k), round(H * k); D = np.full((h_, w_), 1e6, np.float32); M = rot.to_3x3() if hasattr(rot, "to_3x3") else rot
+        for yy in range(h_):
+            for xi in range(w_):
+                d = M @ Vector(((xi + .5 - w_ / 2) / (f * k), -(yy + .5 - h_ / 2) / (f * k), -1)); hit, hp, *_ = sc.ray_cast(dg, loc, d.normalized())
+                if hit: D[yy, xi] = (hp - loc).dot(M @ Vector((0, 0, -1)))
+        np.savez_compressed(os.path.join(out, f"r_{name}_depth.npz"), depth=D, R=np.array(R), t=np.array(t), f=f * k)

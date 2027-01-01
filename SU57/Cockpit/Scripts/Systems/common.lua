@@ -49,6 +49,14 @@ function try(obj, method, ...)
 	return nil
 end
 
+-- Mission clock between 19:00 and 06:00 when the cockpit loads: HUD and displays then start dimmed.
+function night_start()
+	if get_absolute_model_time == nil then return false end
+	local ok, t = pcall(get_absolute_model_time)
+	local h = ok and tonumber(t) and (t / 3600) % 24
+	return h ~= nil and h ~= false and (h >= 19 or h < 6)
+end
+
 function ac_power() return getp("ELEC_AC") > 0.5 end
 function dc_power() return getp("ELEC_DC") > 0.5 end
 
@@ -68,6 +76,13 @@ function aircraft_property(id)
 	return nil
 end
 
+-- Mission-editor checkbox as a boolean. DCS hands an unticked box over as the number 0, and 0 counts as true in Lua:
+-- "if aircraft_property(id)" switched thrust vectoring off in every flight until 0.16.0.
+function aircraft_flag(id)
+	local v = aircraft_property(id)
+	return v == true or v == "true" or (tonumber(v) or 0) > 0.5
+end
+
 -- Switch from SU57/features.lua. If the file cannot be read the optional parts stay off.
 function feature(name)
 	if SU57_FEATURES == nil then pcall(dofile, LockOn_Options.script_path .. "../../features.lua") end
@@ -81,6 +96,27 @@ function plugin_option(name, default)
 	local ok, v = pcall(get_plugin_option_value, "Su-57", name, "local")
 	if ok and v ~= nil then return v end
 	return default
+end
+
+-- The same for a checkbox. As with mission-editor boxes, an unticked one may arrive as the number 0, which Lua counts as true.
+function plugin_flag(name, default)
+	local v = plugin_option(name, default)
+	return v == true or v == "true" or (tonumber(v) or 0) > 0.5
+end
+
+dofile(LockOn_Options.script_path .. "translate.lua")         -- tr()
+
+-- Cockpit hint: one line that says why a control did nothing (Options > Special > Su-57, Cockpit hints). The same line
+-- comes back after HINT_PAUSE seconds at the earliest, so holding or hammering a key does not fill the screen.
+local HINT_PAUSE, hint_at, hints_on = 6, {}, nil
+function hint(text)
+	if hints_on == nil then hints_on = plugin_flag("pilotHints", true) end
+	if not hints_on then return end
+	local now = get_absolute_model_time and get_absolute_model_time() or 0
+	local last = hint_at[text]
+	if last and now >= last and now - last < HINT_PAUSE then return end
+	hint_at[text] = now
+	user_message(text, 6)
 end
 
 -- On-screen message (top right, as DCS's own failure messages), if the API is there.

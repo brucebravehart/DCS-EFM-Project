@@ -1,8 +1,8 @@
 # Su-57 test checklist
 
 This is the list of things to check in DCS. The roadmap item IDs (in brackets) point to
-[FEATURE_ROADMAP.md](FEATURE_ROADMAP.md). The test missions are in **Instant Action → Su-57**; their names start
-with "Test". Tick a line when it works; when it doesn't, note what you saw.
+[FEATURE_ROADMAP.md](FEATURE_ROADMAP.md). The missions are in **Instant Action → Su-57**. Those named
+"Test" (Options Preset, Bay Release, AI vs AI) are in `docs/test_missions/`: open them in the mission editor. Tick a line when it works; when it doesn't, note what you saw.
 
 ## How to report a problem
 
@@ -46,11 +46,11 @@ Send the printed summary.
 
 | ID | Mission | Do this | Expected | Send back |
 |---|---|---|---|---|
-| 1b-1 | Test – SAM Lane | Fly north towards the SAMs; open the MFI EW page [EW-1, IN-9] | Threat symbols appear ahead; turning left moves them to the right | screenshot of the EW page |
-| 1b-2 | Test – SAM Lane | Keep flying until they launch [EW-2] | Countermeasures dispense by themselves (AUTO is preset) | Tacview if no chaff |
+| 1b-1 | SEAD vs SA-6 | Fly north towards the SAMs; open the MFI EW page [EW-1, IN-9] | Threat symbols appear ahead; turning left moves them to the right | screenshot of the EW page |
+| 1b-2 | SEAD vs SA-6 | Keep flying until they launch [EW-2] | Countermeasures dispense by themselves (AUTO is preset) | Tacview if no chaff |
 | 1b-3 | Test – Bay Release | Select an R-77, lock the drone, fire; watch in F2 [W-1, EX-2] | Bay door opens, missile drops and flies, door closes | screenshot or Tacview |
-| 1b-4 | Test – Tanker | Radio menu (`\`), ask the tanker for fuel, move forward into contact [FM-9a, CM-1] | Tanker accepts contact; `ТОПЛ` (fuel) on the up-front display rises | what the tanker said, `dcs.log` |
-| 1b-5 | Test – Tanker | Try the radio menu items: wingman (none here), ATC, tanker [CM-1] | Menu opens; tanker replies | screenshot of the menu |
+| 1b-4 | Air Refuelling | Radio menu (`\`), ask the tanker for fuel, move forward into contact [FM-9a, CM-1] | Tanker accepts contact; `ТОПЛ` (fuel) on the up-front display rises | what the tanker said, `dcs.log` |
+| 1b-5 | Air Refuelling | Try the radio menu items: wingman (none here), ATC, tanker [CM-1] | Menu opens; tanker replies | screenshot of the menu |
 | 1b-6 | Test – AI vs AI | Watch with F2 / F6 / F10 [IN-9, ME-4] | The AI Su-57 finds the F-15, fires (bays open), and DCS stays stable | `dcs.log`, Tacview |
 
 ## Round 1c: optional (only with the hardware)
@@ -78,7 +78,7 @@ Send the printed summary.
 | 2-9 | BFM vs F-15C | Master arm ON (LShift+A), AA mode (1) [HUD-3, W-7, HUD-9a] | HUD lower right: "R-73 2 ARM"; seeker growl in the headset; circle on the HUD | – |
 | 2-10 | BFM vs F-15C | Point the nose at the F-15 [W-7, HUD-9a] | Tone rises to the lock tone; small circle appears; the circle sits on the F-15 (if it is mirrored left/right, tell me) | screenshot |
 | 2-11 | BFM vs F-15C | GUN mode (C), track the F-15 and fire [HUD-4] | A ring with a dot moves with your turn (DCS pipper). If it sits fixed below the nose, DCS gave no pipper (fallback) | screenshot |
-| 2-12 | Test – SAM Lane | Fly towards the SAMs [EW-4] | Two pings per new emitter; pulsed tone when locked; fast warble on launch | – |
+| 2-12 | SEAD vs SA-6 | Fly towards the SAMs [EW-4] | Two pings per new emitter; pulsed tone when locked; fast warble on launch | – |
 | 2-13 | Free Flight | MFI page key until NAV; turn the ТЧК knob (left knob under the HUD) [AV-4] | Steerpoint, bearing, range, time and turn change; the tick under the HUD heading points the way; the up-front display shows НАВ ТЧК and range | screenshot |
 | 2-14 | any | Look for new bindings in Options → Controls → Su-57: fuel pumps, gear lever, parking brake, lights, TVC, HUD brightness, warning test, steerpoint [IN-6] | Each listed | – |
 
@@ -139,6 +139,96 @@ If a key does nothing, check Options > Controls > Su-57 for a clash with a key y
 | 3-10 | BFM | Get a stabilator shot (or note any hit) | The jet stays controllable; CAUT page / damage behaves sensibly. Report what you see |
 | 3-11 | ME start options | Additional Properties: TVC OFF, HUD declutter | At spawn the TVC switch is off and the HUD is decluttered |
 
+## Round 21: 0.21.0 menus, options, hints, manual (one session, about 30 minutes)
+
+| ID | Where | Do this | Expected |
+|---|---|---|---|
+| 21-1 | Main menu | Look at the Su-57 picture, the loading screen and the encyclopedia entry | The current model in all of them |
+| 21-2 | Options > Special > Su-57 | Look at the page, change each option once, restart the mission | Two columns, nothing overlaps or is cut off; the change works |
+| 21-3 | Options > Gameplay | Set Avionics Language to English, leave Cockpit language "As set in DCS" | HUD, displays and compass letters are English; back to native: Russian |
+| 21-4 | Any mission | Hold the mouse over switches on both consoles | Name and positions, for example "…, ON/OFF" |
+| 21-5 | Ready on the Ramp | Press `Space` | "Weapons are locked while the jet is on the ground" |
+| 21-6 | Cold Start | Press the right start button (`RCtrl+Home`) with everything off | A line that names what is missing |
+| 21-7 | Options > Special > Su-57 | Switch off hints, assistant and automatic pages | No lines, no suggestions, the right display keeps its page |
+| 21-8 | Instant Action, Training | Read the lists, start each new name once | Clear names, lessons 01 to 14 in order |
+| 21-9 | Kneeboard | Go through all pages | 11 pages, readable; the last one is your route |
+| 21-10 | Mission editor | Look at the loadouts and the aircraft options | Names say what is carried and where; AI-only ones say so |
+| 21-11 | DCS in Russian (if you use it) | Controls, options, hints, tooltips | Russian text |
+
+## Round 20: 0.20.0 corrected exterior, swing-out side launcher (about 10 minutes)
+
+| ID | Do this | Pass when |
+|---|---|---|
+| 20-1 | Load R-73 or R-74M2 in the side bays, open them with LCtrl+LShift+B, look from the front below (F2) | The door swings down at the inner edge, then the rail swings the missile out. The missile stays on its rail |
+| 20-2 | Fire a side bay missile, watch from outside | It starts from the swung-out rail and not from inside the closed fairing; it does not hit the door |
+| 20-3 | Release a store from the rear main bay | It leaves the bay without touching the airframe |
+| 20-4 | Gear up and down on F2 | Wheels and legs pass the doors, nothing sticks out with the gear up |
+| 20-5 | Move stick, pedals and flaps on the ground (F2) | Every surface turns on its own hinge line, no gaps or overlaps with the wing |
+| 20-6 | Full afterburner on F2 | Flame starts at the nozzle exit |
+| 20-7 | Compare the default and the pixel grey livery from below | Bare metal cowls on the default, painted cowls on the pixel grey jet |
+| 20-8 | Fly by at some distance (LOD change) | The shape does not jump |
+| 20-9 | Look into the intakes on the ground, then above Mach 2 (F2) | Ramps lie flat on the ground and hang down at Mach 2, nothing pokes through the walls |
+| 20-10 | Load R-77M on stations 3 and 10, drop tanks on 2 and 11, taxi, take off, fire and jettison | Nothing touches the ground, the gear doors or the bay doors; the tanks' fuel is used first |
+| 20-11 | Full stick and pedal on the ground, look at the nozzles from behind | They swing behind the fixed collar without gaps and without touching the tail |
+| 20-12 | RAlt+` in flight, wait ten minutes, look at the NAV page; press it again | NO SATELLITE shows and the steerpoint is off by about 0.3 km; the error is gone seconds after switching on |
+| 20-13 | Position lights at night | Red and green sit on the wing's leading edge, white on the left fin |
+
+## Round 19: 0.19.0 pylons, bays, flame, cockpit from outside (about 10 minutes)
+
+| ID | Do this | Pass when |
+|---|---|---|
+| 19-1 | Mission Editor, loadout screen, turn the model around | Weapon bays are open. The front of every wing pylon is behind the leading edge |
+| 19-2 | Load R-73 in the side bays and R-77 in the main bays, start a flight, look from below (F2) | Doors are closed and no missile sticks out |
+| 19-3 | LCtrl+LAlt+B, then RAlt+B, LCtrl+LShift+B and the switch ОТСЕКИ on the left forward panel | Bays open and stay open, HUD shows BAY OPEN, the same key closes them |
+| 19-4 | Open the main bays by hand, release a store | It leaves at once and the doors stay open |
+| 19-5 | Full afterburner on F2, pull hard and roll | One flame per engine, it swings with the nozzle, slightly see-through |
+| 19-6 | Full afterburner at night, and an AI Su-57 with afterburner | Flame is visible on both, not too bright |
+| 19-7 | Look through the HUD against bright sky and against ground | Glass has no strong colour, symbols are easy to read |
+| 19-8 | F2, zoom to the cockpit from the front and the side | No hole ahead of the panel, dark parts look black or dark grey |
+
+## Round 18: 0.18.0 horizon, heading, display brightness (about 10 minutes)
+
+| ID | Do this | Pass when |
+|---|---|---|
+| 18-1 | Free Flight, look ahead, bank right 30 deg, then left, then pull up 10 deg while banked | The HUD horizon line and ladder lie on the real horizon all the time. The ball on the FLT page tilts the same way |
+| 18-2 | Compare the HUD heading with the F10 map, turn right | Heading matches the map (magnetic / true may differ a few degrees) and the number grows in a right turn |
+| 18-3 | FLT page: add power, speed up, climb | All needles turn clockwise and agree with the numbers. Knots option: the speed dial goes to 9 (900 kt) |
+| 18-4 | TAC and NAV page with a steerpoint | Steerpoint, contacts and the course needle point to the right side. Autopilot route mode flies to it |
+| 18-5 | Night mission | Displays start dim, the background is black and does not glow |
+| 18-6 | RShift+= / RShift+-, RCtrl+RShift+M, and the right small knob at the lower centre of the display | All displays get brighter and darker evenly; the knob turns |
+| 18-8 | Look at both display halves and the panel under the HUD | Every key and value has its label; the TAC page shows rings, own aircraft and route |
+| 18-9 | Look ahead without head tracking, press LAlt+H twice | No helmet text over the panel; the key shows and hides it |
+| 18-10 | Mirrors off in the graphics options | Black mirrors, no coloured noise. With mirrors on they show the view behind |
+| 18-7 | HUD brightness knob or RCtrl+RShift+H | The HUD gets dimmer in steps instead of only switching off |
+
+## Round 17: 0.17.0 playlist features (about 25 minutes)
+
+| ID | Do this | Pass when |
+|---|---|---|
+| 17-1 | Start DCS | It starts. If it stops with an error, send `dcs.log` |
+| 17-2 | Runway Takeoff, F2 from the side, pull back at about 150 km/h | The LEVCONs lift their front edge a little, then droop once the nose is up. The jet lifts off as easily as before |
+| 17-3 | 400 km/h, pull hard and roll left and right, F2 from the front | The two LEVCONs move differently. The jet rolls cleanly and does not depart |
+| 17-4 | Mission editor, Additional Properties, Engines = AL-51F1; fly at 11 km, full throttle without afterburner | "AL-51F1" on the ENG page; the jet settles near Mach 1.5 (1.3 with the AL-41F1) |
+| 17-5 | Bay Release or a payload with bombs in all main bays, F2 from below, drop four | Only the front or only the rear doors open each time. STRS page shows FRONT and REAR |
+| 17-6 | Switch the IRST off and on, F2 at the nose | The ball in front of the canopy turns its painted back forward, and back again |
+| 17-7 | Fire the gun, F2 at the right LEVCON root | The cover turns away and shows the muzzle, and closes a second later. The muzzle flash sits there |
+| 17-8 | Rearm window and EW page | 21 chaff and 21 flares, bars full. Dropping flares: they leave from the tail, two upwards, one downwards in turn |
+| 17-9 | SAM Lane with CM on AUTO | Short programs, 3 chaff and 1 flare for each launch warning |
+| 17-10 | BVR: lock, get locked, land | Top right of the right display: CLOSE IN, LAUNCH, BREAK LEFT / RIGHT, GEAR DOWN, DRAG CHUTE at sensible moments. Note any bad advice |
+| 17-11 | Radar page: O, LShift+O; tactical page with a contact beyond 60 degrees to the side | O turns all marks amber. With L-band on an amber ring marked L appears at about the right place |
+
+## Round 16: 0.16.0 nozzles and displays (about 15 minutes)
+
+| ID | Do this | Pass when |
+|---|---|---|
+| 16-1 | Engines running on the ground, F2 from behind, move stick and pedals | Both nozzles follow the stick up and down, work against each other in roll, and swing with the pedals |
+| 16-2 | Fly, F2: pull hard, roll, then very slow with high nose | The nozzles move visibly each time, most at low speed. The jet flies steadily, without shaking |
+| 16-3 | Displays: go through all 8 pages on both sides (LAlt / RAlt + 1 to 8) | All text is there in the new typeface, nothing overlaps or is missing, the panels and pictures look clean. If letters are missing set mfi_font = false in features.lua and tell me |
+| 16-4 | ENG or FLT page while moving the stick | The green rings move the same way as the nozzles outside |
+| 16-5 | Cold start, take off, master arm on, off | The right display goes from engines to flight to stores and back. A page key you press stays until the next change |
+| 16-6 | Get locked and shot at; fail a hydraulic system in the mission editor | A red or amber message appears at the top of every page. The right display changes to EW at the launch |
+| 16-7 | Frame rate with both displays in view | Not noticeably lower than in 0.15.0 |
+
 ## Round 15: 0.15.0 S-70 wingman (about 15 minutes)
 
 | ID | Do this | Pass when |
@@ -186,7 +276,7 @@ without it DCS may keep the old layout.
 |---|---|---|
 | 12-1 | F2, look into the intake from the front, engines running and stopped | You see vanes, nose cone and fan blades, neither black nor glowing. The fan turns with the engine and stops with it |
 | 12-2 | F2, look into the nozzle from behind, no afterburner | Turbine, cone and two rings are visible, no panel across the pipe |
-| 12-3 | Full afterburner, day and night, from behind and from the side | Violet, see-through flame with bright diamonds; the inside of the nozzle glows. Tell me if it is too weak, too strong, too long or too short |
+| 12-3 | Full afterburner, day and night, from behind and from the side | (new flame in 0.15.1) White at the nozzle, then a lavender plume you can see through a little, soft bands, a long fading tail and no separate discs. The inside of the nozzle glows white-violet. Tell me if it is too weak, too strong, too long or too short |
 | 12-4 | Controls screen, T.16000M and TWCS | Buttons and axes are filled as in section 11 of the manual, nothing red or marked with a warning |
 | 12-5 | Fly with them: trigger, hat trim, mini-stick, paddles | Trigger fires, the hat trims, the mini-stick moves the radar cursor in the right direction, the paddles brake one wheel each |
 | 12-6 | Keyboard: RShift+L, RShift+A, L, RCtrl+L, LAlt+1 to 8 | Battery, APU, panel light, navigation lights and display pages follow; the switches in the cockpit move |
@@ -221,7 +311,7 @@ New keys: LCtrl+D data link mode, LCtrl+O IRST on / off.
 | 10-0 | all `false` | Start DCS, Free Flight | Everything as in 0.9.0. The tactical page shows no DATALINK or IRST state |
 | 10-1 (**passed**) | `custom_missiles` | Start DCS, open the mission editor, Su-57 payloads | DCS starts. The list has R-77M, R-74M2, R-37M, Kh-58UShK. **This is the step most likely to stop DCS while loading** |
 | 10-2 | " | Give the jet R-77M in the BVR mission, lock, fire | It drops, lights, flies to the target. Tell me the range at launch and whether it hits |
-| 10-3 | " | R-74M2 against the BFM F-15C; Kh-58UShK in Test - SAM Lane | Seeker tone and hit; the Kh-58UShK needs an emitting radar on the EW page |
+| 10-3 | " | R-74M2 against the BFM F-15C; Kh-58UShK in SEAD vs SA-6 | Seeker tone and hit; the Kh-58UShK needs an emitting radar on the EW page |
 | 10-4 | `drop_tanks` | Two PTB-2000 on stations 3 and 10, fly, look at the engine page | DROP TANKS counts down first and the inner tanks stay full. Drop them: the total falls, the jet does not roll or jump |
 | 10-5 | `ai_bay_doors` | Test - AI vs AI, F2 on the AI Su-57 | Its bays open for each launch and close about 2 s later |
 | 10-6 | `missile_warning` | SAM Lane, and BFM (heat-seeking AIM-9: no radar warning) | MISSILE with the right clock position, tone, red arrowhead on the EW page. In CM AUTO flares and chaff leave late, not at launch |
@@ -271,7 +361,7 @@ Three FAB-500 released with no hit recorded, so 6-3 is still open. The gun destr
 | 7-5 | Cold Start | Navigation page after power-on | Alignment counts up to 100 % in 90 s, then steering appears |
 | 7-6 | Ready on the Ramp | Click the keys beside the page names on both displays | Each opens its page; names line up with keys |
 | 7-7 | Ready on the Ramp | Look around; M; flood knob (ЗАЛИВ) at dusk | Mirrors show the view behind and switch off; the light stays inside the cockpit; labels are readable |
-| 7-8 | Test - Tanker | Contact with the probe in, then LCtrl+R | No fuel with the probe in; fuel with it out; F2 view shows the probe |
+| 7-8 | Air Refuelling | Contact with the probe in, then LCtrl+R | No fuel with the probe in; fuel with it out; F2 view shows the probe |
 | 7-9 | Mission editor | Set failure "Left engine fire", fly | Warning; pulling the ЛЕВ fire handle stops the engine and the fire |
 | 7-10 | Free Flight | LAlt+R; crossfeed with one pump off | Fuel falls by about 25 kg/s; both engines keep running |
 | 7-11 | Free Flight | Fire the gun for 2 s; stores page | Count falls from 150 to about 100 |

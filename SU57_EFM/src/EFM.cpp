@@ -44,12 +44,12 @@ struct Plane {
     double axis_bk = 0, axis_bd = 0, axis_yl = 0, axis_yr = 0, axis_thr = 0;
     // engine fire (EN-5), refuelling probe (FM-9b), two hydraulic systems (FM-8), OBOGS back-up bottle (AV-16)
     bool fire[2] = {false, false}, bottle[2] = {true, true}, gear_emerg = false, fail_hyd2 = false, dumping = false;
-    double fire_t[2] = {0, 0}, burn[2] = {1, 1}, ext_t[2] = {0, 0}, probe = 0, hyd1 = 0, hyd2 = 0, oxy_s = 600;
+    double fire_t[2] = {0, 0}, burn[2] = {1, 1}, ext_t[2] = {0, 0}, probe = 0, ramp = 0, hyd1 = 0, hyd2 = 0, oxy_s = 600;
     double brake = 0, brakeL = 0, brakeR = 0;
     // systems
     bool gear_handle = true, flap_switch = false, airbrake_sw = false, canopy_open = false, wow = false;
     bool apu_on = false, autostart = false, immortal = false, unlimited_fuel = false, easy = false;
-    double gear = 1, canopy = 0, bay_main = 0, bay_side = 0, apu_rpm = 0, shake = 0;
+    double gear = 1, canopy = 0, bay_main = 0, bay_rear = 0, bay_side = 0, irst_park = 0, gun_door = 0, apu_rpm = 0, shake = 0;
     double integrity[111]; double wingL = 1, wingR = 1, tail = 1;
     FcsOutput fo; AeroOutput ao;
     double susp_comp[3] = {0, 0, 0};   // last strut compressions from ed_fm_suspension_feedback
@@ -72,7 +72,8 @@ struct Plane {
 
 // Cockpit <-> FM parameters
 Param p_fcs_mode("FCS_MODE"), p_apu_sw("APU_SWITCH"), p_start_L("ENG_START_L"), p_start_R("ENG_START_R"),
-      p_bay_main_cmd("WPN_BAY_MAIN_CMD"), p_bay_side_cmd("WPN_BAY_SIDE_CMD"), p_store_cd("WPN_STORES_CD"),
+      p_bay_main_cmd("WPN_BAY_MAIN_CMD"), p_bay_side_cmd("WPN_BAY_SIDE_CMD"), p_bay_rear_cmd("WPN_BAY_REAR_CMD"),
+      p_gun("WPN_GUN_DOOR"), p_irst("SENS_IRST"), p_al51("ENG_AL51"), p_store_cd("WPN_STORES_CD"),
       // Inverted sense (roadmap EN-3 / FM-3): 0 = normal, so an unset parameter (offline harness, first frame
       // before the cockpit Lua runs, hot / air starts) never cuts fuel or TVC. Systems/engine_apu.lua sets
       // ENG_FUEL_CUT_x = 1 when that engine's fuel pump or master is OFF; Systems/fcs_panel.lua sets
@@ -91,7 +92,7 @@ Param x_ap("FM_AP_MODE"), x_chute("FM_CHUTE"), x_chute_arg("FM_CHUTE_ARG"),
       x_fail_gear("FM_FAIL_GEAR"), x_fail_pitot("FM_FAIL_PITOT"),
       x_agl("FM_AGL");   // height above terrain / objects (ed_fm_set_surface): radar altimeter (AV-5)
 Param x_pedal("FM_PEDAL"), x_trimP("FM_TRIM_P"), x_trimR("FM_TRIM_R"), x_trimY("FM_TRIM_Y"), x_auto("FM_AUTO_SEQ");
-Param x_fuel_ext("FM_FUEL_EXT"), p_tank_L("WPN_ST3_TYPE"), p_tank_R("WPN_ST10_TYPE");   // 11 = drop tank on the pylon
+Param x_fuel_ext("FM_FUEL_EXT"), p_tank_L("WPN_ST2_TYPE"), p_tank_R("WPN_ST11_TYPE"), x_ramp("FM_RAMP");   // 11 = drop tank on the pylon
 // World state from ed_fm_set_current_state, for the sensors that need world directions (Native.cpp)
 Vec3 w_pos, w_vel; double w_q[4] = {0, 0, 0, 1};
 double autostop_t = 0;
@@ -166,8 +167,11 @@ Param x_ias("FM_IAS"), x_tas("FM_TAS"), x_mach("FM_MACH"), x_aoa("FM_AOA"), x_nz
       x_gear("FM_GEAR"), x_flap("FM_FLAP"), x_stall("FM_STALL_WARN"), x_buffet("FM_BUFFET"),
       x_lim("FM_LIMITER"), x_alim("FM_ALPHA_LIM"), x_mode("FM_FCS_MODE"), x_hyd("FM_HYD"), x_apu("FM_APU_RPM"),
       x_engL("FM_ENG_STATE_L"), x_engR("FM_ENG_STATE_R"), x_wow("FM_WOW"), x_bayM("FM_BAY_MAIN"),
-      x_bayS("FM_BAY_SIDE"), x_thr("FM_THROTTLE"), x_beta("FM_BETA"), x_sp("FM_STICK_PITCH"), x_sr("FM_STICK_ROLL"),
+      x_bayS("FM_BAY_SIDE"), x_bayR("FM_BAY_REAR"), x_thr("FM_THROTTLE"), x_beta("FM_BETA"), x_sp("FM_STICK_PITCH"), x_sr("FM_STICK_ROLL"),
       x_hdg("FM_HEADING"), x_pitch("FM_PITCH"), x_roll("FM_ROLL");
+// HUD flight-path marker and dial needles, written here so that they move every frame; the needles stop at the scale ends
+Param x_fpmX("HUD_FPM_X"), x_fpmY("HUD_FPM_Y"), x_fpmG("HUD_FPM_GHOST"), x_nRpmL("NDL_RPM_L"), x_nRpmR("NDL_RPM_R"),
+      x_nEgtL("NDL_EGT_L"), x_nEgtR("NDL_EGT_R"), x_nIas("NDL_IAS"), x_nKt("NDL_IAS_KT");
 Param x_tank[data::n_tanks] = {Param("FM_FUEL_FWD"), Param("FM_FUEL_CENTER"), Param("FM_FUEL_AFT"),
                                Param("FM_FUEL_WING_L"), Param("FM_FUEL_WING_R")};
 
@@ -205,7 +209,14 @@ void exportParams() {
     x_apu.set(P.apu_rpm); x_engL.set(P.eng[0].state()); x_engR.set(P.eng[1].state());
     x_sp.set(P.stick_p); x_sr.set(P.stick_r);
     x_hdg.set(deg(P.psi)); x_pitch.set(deg(P.theta)); x_roll.set(deg(P.phi));
-    x_wow.set(P.wow ? 1 : 0); x_bayM.set(P.bay_main); x_bayS.set(P.bay_side);
+    // below the waterline by AoA, sideways by sideslip, in HUD units (1 = 130 mrad); held inside the combiner = ghost
+    double fx = P.beta / 0.130, fy = -P.alpha / 0.130, cx = clamp(fx, -0.75, 0.75), cy = clamp(fy, -0.8, 0.6);
+    x_fpmX.set(cx); x_fpmY.set(cy); x_fpmG.set(cx != fx || cy != fy ? 1 : 0);
+    double ias = P.fail_pitot ? P.ias_frozen : P.ias;
+    x_nRpmL.set(clamp(P.eng[0].n2() * 100, 0, 110)); x_nRpmR.set(clamp(P.eng[1].n2() * 100, 0, 110));
+    x_nEgtL.set(clamp(P.eng[0].egt(), 0, 1200)); x_nEgtR.set(clamp(P.eng[1].egt(), 0, 1200));
+    x_nIas.set(clamp(ias, 0, 1600)); x_nKt.set(clamp(ias * 0.539957, 0, 900));
+    x_wow.set(P.wow ? 1 : 0); x_bayM.set(P.bay_main); x_bayS.set(P.bay_side); x_bayR.set(P.bay_rear);
     x_pedal.set(P.pedal); x_trimP.set(P.trim_p); x_trimR.set(P.trim_r); x_trimY.set(P.trim_y);
     x_auto.set(P.autostart ? 1 : (autostop_t > 0 ? 2 : 0));
     x_agl.set(P.agl); x_ap.set(P.ap_mode); x_at.set(P.at_on ? 1 : 0); x_chute.set(P.chute); x_chute_arg.set(P.chute_arg);
@@ -213,7 +224,7 @@ void exportParams() {
     x_fail_genR.set(P.fail_gen[1]); x_fail_hyd.set(P.fail_hyd); x_fail_fcs.set(P.fail_fcs);
     x_fail_gear.set(P.fail_gear); x_fail_pitot.set(P.fail_pitot); x_fail_hyd2.set(P.fail_hyd2);
     x_fireL.set(P.fire[0]); x_fireR.set(P.fire[1]); x_botL.set(P.bottle[0]); x_botR.set(P.bottle[1]);
-    x_hyd1.set(P.hyd1); x_hyd2.set(P.hyd2); x_probe.set(P.probe); x_dump.set(P.dumping); x_oxy.set(P.oxy_s);
+    x_hyd1.set(P.hyd1); x_hyd2.set(P.hyd2); x_probe.set(P.probe); x_ramp.set(P.ramp); x_dump.set(P.dumping); x_oxy.set(P.oxy_s);
     x_emerg.set(P.gear_emerg);
 }
 
@@ -347,6 +358,7 @@ EFM_API void ed_fm_simulate(double dt) {
         bool handle = (i ? p_fire_R : p_fire_L).get() > 0.5;
         bool cut_i = (cut[i] > 0.5 && !s.autostart) || handle;
         engineFire(s, i, handle, dt);
+        s.eng[i].setAL51(p_al51.get() > 0.5);
         s.eng[i].update(dt, s.at_on ? s.at_out : s.thr[i], s.mach, s.alt, s.T_amb,
                         fuel_ok && !cut_i && !s.fail_eng[i] && s.burn[i] > 0.05, air_src);
     }
@@ -368,6 +380,11 @@ EFM_API void ed_fm_simulate(double dt) {
     if (s.gear_emerg) s.gear = rateLimit(s.gear, 1.0, 1.0 / 10.0, dt);
     else if (!s.fail_gear) s.gear = rateLimit(s.gear, s.gear_handle ? 1.0 : 0.0, 1.0 / 7.0, dt * (s.hyd1 > 0 ? 1 : 0.15));
     s.probe = rateLimit(s.probe, p_probe.get() > 0.5 ? 1.0 : 0.0, 1.0 / 4.0, dt * (hyd ? 1 : 0.3));
+    // Intake ramps (arg 341): up below Mach 1.2, fully down at Mach 2. Without hydraulics they stay where they are, and
+    // an intake that does not fit the speed costs up to a quarter of the thrust.
+    double ramp_cmd = smoothstep(1.2, 2.0, s.mach);
+    if (hyd) s.ramp = rateLimit(s.ramp, ramp_cmd, 1.0 / 3.0, dt);
+    for (Engine& g : s.eng) g.setInlet(1 - 0.25 * std::max(0.0, std::fabs(ramp_cmd - s.ramp) - 0.1));
     // Breathing oxygen: the generator runs on engine (or APU) bleed air; without it a 10-minute bottle takes over.
     bool obogs = s.eng[0].n2() > 0.5 || s.eng[1].n2() > 0.5 || s.apu_rpm > 0.9;
     if (!obogs && !s.wow) s.oxy_s = std::max(0.0, s.oxy_s - dt);
@@ -381,15 +398,19 @@ EFM_API void ed_fm_simulate(double dt) {
     for (int i = 0; i < 2; ++i) s.fan[i] = std::fmod(s.fan[i] + 4.2 * std::max(0.0, s.eng[i].n2()) * dt, 1.0);
     s.canopy = rateLimit(s.canopy, s.canopy_open ? 1.0 : 0.0, 1.0 / 5.0, dt);
     s.bay_main = rateLimit(s.bay_main, p_bay_main_cmd.get() > 0.5 ? 1.0 : 0.0, 1.0 / 0.9, dt);
+    s.bay_rear = rateLimit(s.bay_rear, p_bay_rear_cmd.get() > 0.5 ? 1.0 : 0.0, 1.0 / 0.9, dt);
+    // The search-and-track ball turns its back to the front while it is off (SENS_IRST 1); the gun port opens with the gun.
+    s.irst_park = rateLimit(s.irst_park, std::fabs(p_irst.get() - 1) < 0.5 ? 1.0 : 0.0, 1.0 / 1.5, dt);
+    s.gun_door = rateLimit(s.gun_door, p_gun.get() > 0.5 ? 1.0 : 0.0, 1.0 / 0.25, dt);
     s.bay_side = rateLimit(s.bay_side, p_bay_side_cmd.get() > 0.5 ? 1.0 : 0.0, 1.0 / 0.6, dt);
 
     Vec3 cg = dcs2std(s.cg_dcs);
     AeroInput ai;
     ai.V = s.V; ai.rho = s.rho; ai.mach = s.mach; ai.alpha = s.alpha; ai.beta = s.beta;
     ai.p = s.p; ai.q = s.q; ai.r = s.r; ai.h_agl = s.agl; ai.cg = cg;
-    ai.gear = s.gear; ai.bays = std::max(s.bay_main, 0.5 * s.bay_side); ai.store_cd = p_store_cd.get();
+    ai.gear = s.gear; ai.bays = std::max(0.5 * (s.bay_main + s.bay_rear), 0.5 * s.bay_side); ai.store_cd = p_store_cd.get();
     ai.wingL = s.wingL; ai.wingR = s.wingR; ai.tail = s.tail;
-    ai.flap = s.fo.flap; ai.levcon = s.fo.levcon; ai.airbrake = s.fo.airbrake;
+    ai.flap = s.fo.flap; ai.levcon = s.fo.levcon; ai.dlev = 0.5 * (s.fo.levcon_L - s.fo.levcon_R); ai.airbrake = s.fo.airbrake;
 
     // Thrust (undeflected) for the free moment, then FCS.
     Vec3 nozL = dcs2std(data::nozzle_L), nozR = dcs2std(data::nozzle_R);
@@ -422,7 +443,7 @@ EFM_API void ed_fm_simulate(double dt) {
     const FcsOutput& f = s.fo;
     ai.dh = 0.5 * (f.stab_L * s.kSL + f.stab_R * s.kSR); ai.dhd = 0.5 * (f.stab_R * s.kSR - f.stab_L * s.kSL);
     ai.da = 0.5 * (f.flaperon_L * s.kFL - f.flaperon_R * s.kFR); ai.dr = 0.5 * (f.fin_L * s.kVL + f.fin_R * s.kVR);
-    ai.flap = s.fo.flap; ai.levcon = s.fo.levcon; ai.airbrake = s.fo.airbrake;
+    ai.flap = s.fo.flap; ai.levcon = s.fo.levcon; ai.dlev = 0.5 * (s.fo.levcon_L - s.fo.levcon_R); ai.airbrake = s.fo.airbrake;
     s.ao = s.aero.compute(ai, dt, true);
 
     s.eng[0].tvc_pitch = s.fo.tvc_pL; s.eng[0].tvc_yaw = s.fo.tvc_yL;
@@ -447,7 +468,7 @@ EFM_API void ed_fm_simulate(double dt) {
     if (!s.unlimited_fuel) s.fuel.consume((s.eng[0].fuelFlow() + s.eng[1].fuelFlow() + 0.02 * s.apu_rpm) * dt);
 
     // Head shake: separation buffet, high-q, gear/bays in the stream.
-    s.shake = 0.6 * s.ao.buffet + 0.15 * clamp(qbar / data::q_max, 0, 1) * (s.gear + s.bay_main)
+    s.shake = 0.6 * s.ao.buffet + 0.15 * clamp(qbar / data::q_max, 0, 1) * (s.gear + std::max(s.bay_main, s.bay_rear))
             + (s.mach > 0.95 && s.mach < 1.05 ? 0.08 : 0);
 
     s.F_dcs = std2dcs(F);
@@ -489,7 +510,8 @@ EFM_API void ed_fm_set_current_state_body_axis(double, double, double, double vx
                                                double, double) {
     P.vel_body_dcs = {vx, vy, vz}; P.wind_body_dcs = {wvx, wvy, wvz};
     P.p = wx; P.q = wz; P.r = -wy;                              // DCS omega (roll, yaw-left, pitch) -> std
-    P.psi = yaw; P.theta = pitch; P.phi = roll;
+    P.psi = std::fmod(4 * 3.14159265358979323846 - yaw, 2 * 3.14159265358979323846);   // DCS yaw grows to the left; ours is the compass heading
+    P.theta = pitch; P.phi = roll;
 }
 EFM_API void ed_fm_suspension_feedback(int idx, const ed_fm_suspension_info* info) {
     double* comp = P.susp_comp;
@@ -576,12 +598,13 @@ EFM_API void ed_fm_set_draw_args_v2(float* a, size_t n) {
     a[0] = a[3] = a[5] = (float)s.gear;
     a[2] = nrm(s.wow && s.gear > 0.9 ? steerAngle(s) : 0, rad(60));   // model: arg 1 = 60 deg (yaw_limit)
     a[11] = nrm(f.flaperon_L, rad(30)); a[12] = nrm(f.flaperon_R, rad(30));
-    a[13] = a[14] = (float)f.levcon;
+    a[13] = (float)f.levcon_L; a[14] = (float)f.levcon_R;                 // -0.25 raised .. 1 drooped
     a[15] = nrm(f.stab_L, rad(20)); a[16] = nrm(f.stab_R, rad(20));
     a[17] = nrm(f.fin_L, rad(25)); a[18] = nrm(f.fin_R, rad(25));
     a[21] = (float)f.airbrake;
     a[22] = (float)s.probe;                                              // refuelling probe (FM-9c)
-    a[26] = (float)s.bay_main; a[27] = (float)s.bay_side;
+    a[26] = (float)s.bay_main; a[27] = (float)s.bay_side; a[338] = (float)s.bay_rear;
+    a[339] = (float)s.irst_park; a[340] = (float)s.gun_door; a[341] = (float)s.ramp;
     a[28] = (float)s.eng[0].ab(); a[29] = (float)s.eng[1].ab();
     a[38] = (float)s.canopy;
     a[89] = (float)s.eng[0].nozzleArea(); a[90] = (float)s.eng[1].nozzleArea();
@@ -754,6 +777,7 @@ const AeroOutput& aero() { return P.ao; }
 const FcsOutput& fcs() { return P.fo; }
 double nz() { return P.nz; }
 double alpha() { return P.alpha; }
+double heading() { return P.psi; }
 double thrust(int i) { return P.eng[i].thrust(); }
 double fuel() { return P.fuel.total(); }
 void setWow(bool w) { P.wow = w; }

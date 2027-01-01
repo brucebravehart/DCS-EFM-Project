@@ -48,8 +48,8 @@ class Part:
 # ---------------------------------------------------------------- fuselage loft
 def stations():
     xs = [np.linspace(10.0, -10.1, 240), np.linspace(10.0, 9.4, 14), np.linspace(4.05, 3.85, 5),
-          np.linspace(2.55, 1.45, 12), np.linspace(2.25, 0.45, 16), np.linspace(-5.40, -5.90, 8),
-          np.linspace(-7.60, -7.80, 9), [NACELLE_END + 0.005, NACELLE_END - 0.005], np.linspace(-9.7, -10.1, 6),
+          np.linspace(2.55, 1.45, 12), np.linspace(2.25, 0.45, 16), np.linspace(-5.05, -5.50, 8),
+          np.linspace(NACELLE_END + .45, NACELLE_END - .05, 16), [NACELLE_END + 0.005, NACELLE_END - 0.005], np.linspace(-9.7, -10.1, 6),
           [CANOPY["x0"], CANOPY["x1"]]]
     xs = np.unique(np.round(np.concatenate(xs), 4))[::-1]
     keep = [xs[0]]
@@ -127,19 +127,23 @@ def cockpit_well():
         p.quad_grid(G, lambda pt, n: (0.5, 0.5))
     return p
 
+WEDGE_H = 0.13
 def duct_rings(n=64, nx=26, x_fwd=0.0):
     """Intake duct sections (nx, n, 3), right side: the opening outline on the lip plane, blending aft into the
     circle of the compressor face. x_fwd > 0 adds a first ring that far ahead of the lip (used as a cutter)."""
-    P = np.vstack([INTAKE, INTAKE[:1]]); c0 = P[:-1].mean(0)
-    P = c0 + (P - c0) * 0.99                                     # leaves a lip a few cm thick
-    s = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]; q = np.linspace(0, s[-1], n, endpoint=False)
-    A = np.c_[np.interp(q, s, P[:, 0]), np.interp(q, s, P[:, 1])]
+    c0 = np.array([1.40, -0.55]); P = c0 + (INTAKE - c0) * 0.99; k = len(P)             # leaves a sharp lip a few mm thick
+    d = np.hypot(*(np.roll(P, -1, 0) - P).T); cnt = np.maximum(1, np.floor(d / d.sum() * n)).astype(int)
+    while cnt.sum() < n: cnt[np.argmax(d / cnt)] += 1
+    while cnt.sum() > n: cnt[np.argmin(np.where(cnt > 1, d / cnt, 9))] -= 1
+    A = np.vstack([P[i] + (P[(i + 1) % k] - P[i]) * np.arange(cnt[i])[:, None] / cnt[i] for i in range(k)])      # every corner is a point
     th = np.unwrap(np.arctan2(A[:, 1] - c0[1], A[:, 0] - c0[0]))
     B = np.c_[DUCT["c"][0] + DUCT["r"] * np.cos(th), DUCT["c"][1] + DUCT["r"] * np.sin(th)]
     rows = []
     if x_fwd: rows.append([(intake_lip_x(y, z) + x_fwd, y, z) for z, y in A])
     for t in np.linspace(0, 1, nx) ** 1.5:                       # the walls draw in just behind the lip, inside the hull skin
         k = t * t * (3 - 2 * t); q = min(t / .09, 1); C = c0 + (A - c0) * [1 - .10 * q * q * (3 - 2 * q), 1 - .03 * q]; C = C + (B - C) * k
+        wedge = WEDGE_H * np.interp(t, [0, .035, .16, .30, .62], [0, 0, 1, 1, 0]) * np.clip(1 - np.abs(A[:, 1] + .43) / .24, 0, 1) * (A[:, 0] < .99)
+        C[:, 0] += wedge                                         # the inner wall kinks into a flat-sided ridge (intake photos)
         rows.append([((1 - t) * (intake_lip_x(ya, za) - 0.002) + t * DUCT["x_end"], y, z) for (z, y), (za, ya) in zip(C, A)])
     return np.array(rows)
 
@@ -252,11 +256,24 @@ def boom(side):
 def barrel(side):
     """Bare-metal engine section between the painted nacelle and the nozzle: a clean round shell just outside the hull."""
     p = Part("Barrel_" + ("R" if side > 0 else "L")); a = np.linspace(0, 2 * np.pi, 73); rows = []
-    for x in np.r_[np.linspace(BARREL_X + 0.02, -7.72, 54)]:
-        yt, yb, w = float(f(HUMP_TOP, x)) + 0.008, float(f(NAC_BOT, x)) - 0.006, float(lerp(x, -5.0, -6.0, 0.60, 0.628))
+    for x in np.r_[np.linspace(BARREL_X + 0.02, NACELLE_END, 54)]:
+        yt, yb, w = float(f(HUMP_TOP, x)) + 0.008, float(f(NAC_BOT, x)) - 0.006, float(lerp(x, -4.67, -5.63, 0.60, 0.628))
         yc, h = (yt + yb) / 2, (yt - yb) / 2; e = 2 / 2.05
-        rows.append([(x, yc + h * np.sign(np.sin(t)) * abs(np.sin(t)) ** e, side * (float(f(HUMP_ZC, x)) + w * np.sign(np.cos(t)) * abs(np.cos(t)) ** e)) for t in a])
+        z = float(f(HUMP_ZC, x)) + w * np.sign(np.cos(a)) * np.abs(np.cos(a)) ** e; y = yc + h * np.sign(np.sin(a)) * np.abs(np.sin(a)) ** e
+        skin = section_surfaces(x, np.clip(z, .84, 2.04))[1] - .006; y = np.where(np.sin(a) < 0, np.minimum(y, skin), y)      # underneath it follows the flat belly of the cowl
+        rows.append([(x, q, side * r) for q, r in zip(y, z)])
     G = np.array(rows); p.quad_grid(G if side > 0 else G[:, ::-1], atlas_uv); return p
+
+def nozzle_ring(side):
+    """Fixed dark collar between the cowl and the swinging nozzle."""
+    N = NOZZLE; p = Part("Barrel_Ring_" + ("R" if side > 0 else "L"), mat="SU57_Nozzle"); t = np.linspace(0, 2 * np.pi, 73); x0, x1, r = N["x_ring"], N["x"], N["r_in"]
+    prof = [(x0 + .10, r - .03, 0), (x0 + .02, r + .012, .010), (x0 - .09, r + .016, .035), (x0 - .10, r + .004, .040), (x0 - .27, r + .004, .068), (x1 + .02, r - .004, .072), (x1 + .02, r - .05, .076)]
+    G = np.array([[(x, N["y"] + q * np.sin(a), side * N["z"] + q * np.cos(a)) for a in t] for x, q, _ in prof]); nv = len(t)
+    for i, (_, _, u) in enumerate(prof):
+        for j in range(nv): p.v.append(G[i, j]); p.uv.append((u, t[j] / (2 * np.pi)))
+    for i in range(len(prof) - 1):
+        for j in range(nv - 1): a = i * nv + j; p.f.append((a, a + nv, a + nv + 1, a + 1))
+    return p
 
 def nozzle(side):
     """Vectoring nozzle: 16 overlapping outer petals with a serrated exit, inner petals and the jet pipe, closed behind
@@ -267,13 +284,14 @@ def nozzle(side):
     ridge = np.where(ph < 0.16, 1.0, 0.0) + np.where((ph >= 0.16) & (ph < 0.24), (0.24 - ph) / 0.08, 0.0)
     saw = np.abs(ph - 0.5) * 2                                                         # 1 at the gaps, 0 mid petal
     # x, radius, petal relief (m), serration (m), u
-    prof = [(x0 + 0.14, ri * 0.985, 0, 0, 0.00), (x0 - 0.02, ri * 1.0, 0, 0, 0.06), (x0 - 0.05, ri * 1.0, 0, 0, 0.08),
-            (x0 - 0.06, ri * 0.975, 0, 0, 0.09), (x0 - 0.24, ri * 0.972, .004, 0, 0.17), (x0 - 0.26, ri * 0.985, .007, 0, 0.18),
-            (x0 - 0.42, ri * 0.955, .009, 0, 0.27), (x0 - 0.44, ri * 0.935, .009, 0, 0.28),
-            (x0 - 0.70, (ri * 1.05 + ro) / 2, .010, 0, 0.42), (x1 + 0.12, ro + 0.030, .010, .0, 0.53), (x1, ro, .004, 0, 0.60),
-            (x1, ro - 0.018, .0, 0, 0.61), (x1 + 0.16, ro - 0.045, -.006, 0, 0.68), (x1 + 0.42, ro - 0.060, -.008, 0, 0.78),
-            (x1 + 0.62, ro - 0.02, -.004, 0, 0.86), (x1 + 1.05, ro + 0.03, 0, 0, 0.92), (x1 + 1.80, ro + 0.03, 0, 0, 0.945),
-            (x1 + 1.81, 0.0, 0, 0, 1.0)]                                                  # turbine and flame holders: details.py
+    # the outside is one convex curve: nearly parallel at the collar, then drawn in towards a thick, light inner lip (photos)
+    c = lambda x: ro + .012 + (ri - .012 - ro) * (1 - ((x0 - x) / (x0 - x1)) ** 1.9)
+    prof = [(x0 + 0.16, ri - .075, 0, 0, 0.076), (x0 + .05, ri - .022, 0, 0, 0.082), (x0 - .06, c(x0 - .06), 0, 0, 0.09), (x0 - 0.24, c(x0 - .24), .004, 0, 0.17), (x0 - 0.26, c(x0 - .26) + .006, .007, 0, 0.18),
+            (x0 - 0.44, c(x0 - .44) + .006, .009, 0, 0.27), (x0 - 0.46, c(x0 - .46), .009, 0, 0.28), (x0 - .64, c(x0 - .64), .010, 0, 0.35),
+            (x0 - .82, c(x0 - .82), .010, 0, 0.42), (x0 - 1.0, c(x0 - 1.0), .010, 0, 0.48), (x1 + 0.12, c(x1 + .12), .010, .0, 0.54), (x1, ro + .008, .004, 0, 0.60),
+            (x1 - .004, ro - 0.040, .0, 0, 0.625), (x1 + 0.16, ro - 0.062, -.006, 0, 0.68), (x1 + 0.42, ro - 0.075, -.008, 0, 0.78),
+            (x1 + 0.62, ro - 0.035, -.004, 0, 0.86), (x1 + 1.05, ro + 0.02, 0, 0, 0.92), (x1 + 1.70, ro + 0.02, 0, 0, 0.945),
+            (x1 + 1.71, 0.0, 0, 0, 1.0)]                                                  # turbine and flame holders: details.py
     G = np.array([[(x + ser * saw[i], N["y"] + (r + rel * (ridge[i] - 0.3)) * np.sin(a),
                     side * N["z"] + (r + rel * (ridge[i] - 0.3)) * np.cos(a)) for i, a in enumerate(t)] for x, r, rel, ser, _ in prof])
     U = np.array([[(u, a / (2 * np.pi)) for a in t] for *_, u in prof])
@@ -292,7 +310,7 @@ def main():
     parts = [loft_fuselage(), *canopy_parts(), irst(), cockpit_well()]
     for side, s in ((1, "R"), (-1, "L")):
         parts += wing_parts(side)
-        parts += [duct(side), barrel(side),
+        parts += [duct(side), barrel(side), nozzle_ring(side),
             simple_panel("LEVCON_" + s, LEVCON, side, 12, 18, pivot_xi=1.0, arg=14 if side > 0 else 13),
             simple_panel("Stab_" + s, STAB, side, 18, 26, pivot_xi=STAB_PIVOT_XI, arg=16 if side > 0 else 15, axis=(0, 0, 1)),
             fin(side), boom(side), *nozzle(side)]

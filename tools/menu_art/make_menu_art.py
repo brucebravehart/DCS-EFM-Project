@@ -98,6 +98,8 @@ def main():
     for n, size, fr in (("icon", 86, None), ("icon_active", 86, (255, 255, 255, 255)), ("icon_select", 86, (110, 205, 250, 255)), ("icon 76x76", 76, None), ("icon-38x38", 38, None)): icon(size, fr).save(os.path.join(SKIN, n + ".png"))
     icon(86, grey=True).save(os.path.join(SKIN, "icon_buy.png"))
     im = layer("menu_hero", 1000); pic = Image.new("RGBA", (1024, 512)); im.thumbnail((1000, 500), Image.LANCZOS); pic.alpha_composite(im, ((1024 - im.width) // 2, (512 - im.height) // 2)); gui = os.path.join(paths.MOD, "ImagesGUI"); os.makedirs(gui, exist_ok=True); pic.save(os.path.join(gui, "Su-57.png"))      # unit picture of the mission editor
+    w, h = 1600, 900; a = sky("menu", (w, h), (0, 300, *(lambda s: (s[0], min(s[1], 300 + int(s[0] * h / w))))(Image.open(os.path.join(SRC, "sky_menu.png")).size)))      # encyclopedia
+    a = put(a, layer("menu_hero", w * .84), (w * .5, h * .5), haze=.03); U(finish(a)).save(os.path.join(paths.MOD, "Encyclopedia", "Plane", "Su-57.png"))
     print("wrote", SKIN)
 
 

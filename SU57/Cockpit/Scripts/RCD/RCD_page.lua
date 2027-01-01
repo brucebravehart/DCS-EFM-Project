@@ -17,7 +17,7 @@ local rows = {
 	{ { "N2 L", "ОБ ЛЕВ", "%3.0f", "FM_RPM_L" }, { "N2 R", "ОБ ПРАВ", "%3.0f", "FM_RPM_R" } },
 	{ { "T L", "Т ЛЕВ", "%4.0f", "FM_EGT_L" }, { "T R", "Т ПРАВ", "%4.0f", "FM_EGT_R" } },
 	{ { "HYD 1", "ГИДРО 1", "%3.1f", "FM_HYD1" }, { "HYD 2", "ГИДРО 2", "%3.1f", "FM_HYD2" } },
-	{ { "O2 %", "О2 %", "%3.0f", "FM_OXY_S" }, { "APU %", "ВСУ %", "%3.0f", "APU_PCT" } },
+	{ { "O2 MIN", "О2 МИН", "%3.0f", "MFI_OXY" }, { "APU %", "ВСУ %", "%3.0f", "APU_PCT" } },
 	{ { "FUEL", "ТОПЛ", "%5.0f", "FM_FUEL" }, { "BINGO", "ВОЗВР", "%4.0f", "BINGO_KG" } },
 	{ { "CHAFF", "ДО", "%3.0f", "CM_CHAFF" }, { "FLARE", "ЛТЦ", "%3.0f", "CM_FLARE" } },
 }
@@ -40,3 +40,6 @@ tlabel("rcd_cl", root, -1.04, -1.17, "TIME", "ВРЕМЯ", "LeftCenter", S * 0.7
 text("rcd_ch", root, 0.585, -1.17, "%02.0f:", "CLOCK_H", "RightCenter", S * 1.05, FW)
 text("rcd_cm", root, 0.85, -1.17, "%02.0f:", "CLOCK_M", "RightCenter", S * 1.05, FW)
 text("rcd_cs", root, 1.02, -1.17, "%02.0f", "CLOCK_S", "RightCenter", S * 1.05, FW)
+
+-- Display brightness (Systems/mfi_common.lua): last, over everything
+dim_sheet("rcd_dim", root, 1.13, 1.60, "MFI_DIM")

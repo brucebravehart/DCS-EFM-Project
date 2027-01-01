@@ -10,7 +10,7 @@ struct AeroInput {
     // Surface deflections, rad (sign: positive gives positive std moment)
     double dh = 0, dhd = 0, da = 0, dr = 0;
     // Configuration 0..1
-    double flap = 0, levcon = 0, gear = 0, bays = 0, airbrake = 0, store_cd = 0;
+    double flap = 0, levcon = 0, dlev = 0 /* left minus right, half */, gear = 0, bays = 0, airbrake = 0, store_cd = 0;
     double wingL = 1, wingR = 1, tail = 1;                     // damage integrity 0..1
     Vec3 cg;                                                   // std body frame, m
 };

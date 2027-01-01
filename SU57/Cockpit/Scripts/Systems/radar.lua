@@ -4,7 +4,8 @@
 --   N036-1-01   nose X-band AESA, 1514 T/R modules: search, track-while-scan, single-target track, ground modes
 --   N036B-1-01  two side-looking X-band arrays in the forward-fuselage cheeks (404 modules each): widen the field
 --               of regard to the sides
---   N036L-1-01  two L-band arrays in the wing leading edges: IFF interrogation ("Pokosnik") and electronic warfare
+--   N036L-1-01  two L-band arrays in the wing leading edges: coarse early detection, also of stealthy aircraft
+--   N036Sh      IFF antennas ("Pokosnik") in the LEVCONs, a system of their own
 -- Detection and the single-target track (STT) that guides radar missiles come from DCS's own radar
 -- (Systems/radar_n036.lua, class avSimpleRadar). This device steers it through cockpit parameters, the same set
 -- the Su-35S community mod drives (pattern only):
@@ -17,7 +18,9 @@
 --
 -- Modes (RDR_MODE): 1 search (RWS, "ОБЗ"), 2 track-while-scan ("СНП": tracks with velocity vectors and numbers),
 -- 3 ground / sea surface targets ("ЗМЛ"). Arrays (RDR_WIDE): 0 nose only +-60 deg, 1 nose + cheek arrays
--- +-120 deg. L-band (RDR_LBAND): IFF interrogation of every track (friend / hostile marks); off = all unknown.
+-- +-120 deg. IFF (RDR_IFF_ACTIVE): friend / hostile marks on every track; off = all unknown. L-band (RDR_LBAND): coarse
+-- marks on the tactical page (RDR_LB<i>_VIS / _X / _Y) for what DCS's radar reports outside the sector the X-band arrays
+-- search, rounded to 5 deg and 5 km, no height, no lock. It cannot see anything DCS's radar does not report.
 --
 -- Published for the MFI radar page (MFI/MFI_pages.lua, B-scope: x = azimuth, y = range), the tactical page
 -- (Systems/map.lua) and the HUD (HUD/HUD_page.lua): see the setp() calls below.
@@ -44,7 +47,8 @@ local lock_step = 0         -- 1: start sent, 2: finish sent (waiting for STT)
 local lock_wait, unlock_wait = 0, 0
 local slots = {}            -- per DCS slot: last range and the time it last changed
 local clock = 0
-local iff_hold = 0          -- s left of a manual IFF interrogation's result (L-band off)
+local iff_on = true
+local N_LB, LB_KM = 6, 150    -- L-band marks shown, km they reach
 
 local function wrap_pi(a) return (a + math.pi) % (2 * math.pi) - math.pi end
 local atan2 = math.atan2 or math.atan      -- Lua 5.1 (DCS) has atan2; newer Lua folds it into atan
@@ -103,6 +107,7 @@ local function designate(next_one)
 		end
 	end
 	if best then lock_at(best.az, best.r) end
+	return best ~= nil
 end
 
 -- mini-stick: dead zone, then finer near the centre
@@ -114,12 +119,13 @@ function SetCommand(command, value)
 	elseif command == C.RadarMode and on(value) then mode = mode % 3 + 1
 	elseif command == C.RadarArrays and on(value) then wide = 1 - wide
 	elseif command == C.RadarLband and on(value) then lband = 1 - lband
-	elseif command == C.RadarIFF and on(value) then iff_hold = 8.0
+	elseif command == C.RadarIFF and on(value) then iff_on = not iff_on
 	elseif command == C.RadarLock and on(value) then
-		if power < 2 then return end
-		if locked() then unlock() else designate(false) end
+		if power < 2 then hint(tr("The radar is not transmitting: switch it ON")) return end
+		if locked() then unlock() elseif not designate(false) then hint(tr("No target under the radar cursor")) end
 	elseif command == C.RadarNext and on(value) then
-		if power == 2 then designate(true) end
+		if power < 2 then hint(tr("The radar is not transmitting: switch it ON"))
+		elseif not designate(true) then hint(tr("The radar has no targets")) end
 	elseif command == C.RadarRangeUp and on(value) then range_i = math.min(#RANGES, range_i + 1)
 	elseif command == C.RadarRangeDown and on(value) then range_i = math.max(1, range_i - 1)
 	elseif command == C.RadarCurUp then slew_y = on(value) and 1 or 0
@@ -164,6 +170,7 @@ local function clear_display()
 	for i = 1, N_SHOW do setp("RDR_C" .. i .. "_VIS", 0); setp("RDR_C" .. i .. "_LOCK", 0) end
 	setp("RDR_LOCK", 0); setp("HUD_TD_VIS", 0); setp("HUD_RS_VIS", 0); setp("RDR_SHOOT", 0)
 	setp("RDR_IN_ZONE", 0)
+	for i = 1, N_LB do setp("RDR_LB" .. i .. "_VIS", 0) end
 end
 
 function update()
@@ -175,9 +182,7 @@ function update()
 	setp("RDR_POWER", ac and power or 0)
 	setp("RDR_MODE", mode); setp("RDR_WIDE", wide); setp("RDR_LBAND", lband)
 	setp("RDR_RANGE_KM", RANGES[range_i]); setp("RDR_AZ_HALF", az_half())
-	-- IFF: continuous while the L-band arrays run; otherwise only for a few seconds after an interrogation
-	iff_hold = math.max(0, iff_hold - DT)
-	local ident = lband == 1 or iff_hold > 0
+	local ident = iff_on
 	setp("RDR_IFF_ACTIVE", ident and 1 or 0)
 
 	-- cursor
@@ -214,6 +219,7 @@ function update()
 	local own_hdg = getp("FM_HEADING")
 	local own_v = getp("FM_TAS") / 3.6
 	shown = {}
+	local coarse, cells = {}, {}
 	for i = 1, N_SLOTS do
 		local r = contact(i, "RANGE")
 		local s = slots[i] or { r = 0, t = -99 }; slots[i] = s
@@ -227,10 +233,21 @@ function update()
 			if ok then
 				shown[#shown + 1] = { az = az, r = r, el = el, alt = alt, vx = contact(i, "VX"), vz = contact(i, "VZ"),
 				                      friendly = contact(i, "FRIENDLY") }
+			elseif lband == 1 and mode ~= 3 and math.abs(math.deg(az)) > az_half() and math.abs(math.deg(az)) <= 120 and r <= LB_KM * 1000 and alt > 50 then
+				local a, d = 5 * math.floor(math.deg(az) / 5 + 0.5), 5 * math.max(1, math.floor(r / 5000 + 0.5))
+				if not cells[a * 1000 + d] then cells[a * 1000 + d] = true; coarse[#coarse + 1] = { a = math.rad(a), d = d } end
 			end
 		end
 	end
 	table.sort(shown, function(a, b) return a.r < b.r end)
+	table.sort(coarse, function(a, b) return a.d < b.d end)
+	local map_km = math.max(1, getp("MAP_RANGE_KM"))
+	for i = 1, N_LB do
+		local c, p = coarse[i], "RDR_LB" .. i .. "_"
+		local v = c and c.d <= map_km
+		setp(p .. "VIS", v and 1 or 0)
+		if v then setp(p .. "X", 0.72 * c.d / map_km * math.sin(c.a)); setp(p .. "Y", 0.72 * c.d / map_km * math.cos(c.a)) end
+	end
 
 	-- the locked target: STT data, matched to the nearest contact for its velocity
 	local L = nil
@@ -255,7 +272,7 @@ function update()
 			setp(p .. "VIS", 1); setp(p .. "X", x); setp(p .. "Y", y)
 			setp(p .. "AZ", c.az); setp(p .. "R", c.r)
 			setp(p .. "ALT", c.alt / 1000)
-			-- IFF from the L-band arrays: 1 friend, 2 no reply (hostile); 0 unknown (L-band off, no interrogation)
+			-- IFF: 1 friend, 2 no reply (hostile); 0 unknown (interrogator off)
 			setp(p .. "IFF", ident and (c.friendly > 0.5 and 1 or 2) or 0)
 			-- velocity vector, drawn relative to the display "up" (own heading)
 			local spd = math.sqrt(c.vx * c.vx + c.vz * c.vz)

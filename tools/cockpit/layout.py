@@ -154,6 +154,7 @@ SWITCHES = {
     136: ("sw3", "lfwd", 0.0830, 0.148, "РЕЖИМ"),
     137: ("btn", "lfwd", 0.1680, 0.140, "ТОЧКА"),
     138: ("btn", "lfwd", 0.0340, 0.140, "СБРОС"),
+    187: ("sw3", "lfwd", 0.0830, 0.078, "ОТСЕКИ"),     # weapon bays by hand: AUTO / MAIN / ALL
     139: ("sw3", "lfwd", 0.1220, 0.148, "ЛТЦ"),
     140: ("btn", "lfwd", 0.1680, 0.100, "ОТСТР"),
     161: ("btn", "rwing", 0.0270, 0.232, "КОНТР"),
@@ -179,6 +180,7 @@ MFD_PAGE_BTN = {"L": 145, "R": 146}             # bottom-centre bezel key on eac
 MFD_PAGE_KEYS = {"L": ("B1", "B2", "B3", "B4", "B6", "B7", "B8", "B9"), "R": ("B2", "B3", "B4", "B5", "B7", "B8", "B9", "B10")}
 MFD_PAGE_STEP = {"L": "B5", "R": "B6"}          # steps to the next page
 MFD_PAGE_ARG0 = {"L": 170, "R": 178}
+MFD_BRIGHT_KNOB = 186                           # right one of the two small knobs at the lower centre of the display frame
 FLOOD_ARG = 301                                 # flood light brightness (Systems/lights.lua)
 
 # ---------------------------------------------------------------- gauges: (surface, s, t, radius, arg, dial, label)

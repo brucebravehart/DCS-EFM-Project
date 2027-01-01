@@ -11,9 +11,17 @@ dialog = {
 					["skin"] = { ["params"] = { ["name"] = "staticOptionsTitleSkin" } },
 					["type"] = "Static",
 				},
+				["section0Label"] = {
+					["params"] = {
+						["bounds"] = { ["h"] = 24, ["w"] = 440, ["x"] = 20, ["y"] = 55 },
+						["enabled"] = true, ["text"] = "$SU57_SECTION0", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
+					},
+					["skin"] = { ["params"] = { ["name"] = "staticOptionsTitleSkin" } },
+					["type"] = "Static",
+				},
 				["cockpitLangLabel"] = {
 					["params"] = {
-						["bounds"] = { ["h"] = 24, ["w"] = 260, ["x"] = 20, ["y"] = 60 },
+						["bounds"] = { ["h"] = 24, ["w"] = 200, ["x"] = 20, ["y"] = 89 },
 						["enabled"] = true, ["text"] = "$SU57_cockpitLang", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
 					},
 					["skin"] = { ["params"] = { ["name"] = "staticOptionsCaptionSkin" } },
@@ -21,7 +29,7 @@ dialog = {
 				},
 				["cockpitLangComboList"] = {
 					["params"] = {
-						["bounds"] = { ["h"] = 24, ["w"] = 220, ["x"] = 290, ["y"] = 60 },
+						["bounds"] = { ["h"] = 24, ["w"] = 220, ["x"] = 230, ["y"] = 89 },
 						["enabled"] = true, ["text"] = "", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
 						["tabOrder"] = 0,
 					},
@@ -30,7 +38,7 @@ dialog = {
 				},
 				["cockpitLangHelp"] = {
 					["params"] = {
-						["bounds"] = { ["h"] = 20, ["w"] = 760, ["x"] = 30, ["y"] = 82 },
+						["bounds"] = { ["h"] = 20, ["w"] = 450, ["x"] = 30, ["y"] = 110 },
 						["enabled"] = true, ["text"] = "$SU57_cockpitLang_HELP", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
 					},
 					["skin"] = { ["params"] = { ["name"] = "staticSkin2" } },
@@ -38,7 +46,7 @@ dialog = {
 				},
 				["unitsLabel"] = {
 					["params"] = {
-						["bounds"] = { ["h"] = 24, ["w"] = 260, ["x"] = 20, ["y"] = 110 },
+						["bounds"] = { ["h"] = 24, ["w"] = 200, ["x"] = 20, ["y"] = 137 },
 						["enabled"] = true, ["text"] = "$SU57_units", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
 					},
 					["skin"] = { ["params"] = { ["name"] = "staticOptionsCaptionSkin" } },
@@ -46,7 +54,7 @@ dialog = {
 				},
 				["unitsComboList"] = {
 					["params"] = {
-						["bounds"] = { ["h"] = 24, ["w"] = 220, ["x"] = 290, ["y"] = 110 },
+						["bounds"] = { ["h"] = 24, ["w"] = 220, ["x"] = 230, ["y"] = 137 },
 						["enabled"] = true, ["text"] = "", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
 						["tabOrder"] = 0,
 					},
@@ -55,206 +63,15 @@ dialog = {
 				},
 				["unitsHelp"] = {
 					["params"] = {
-						["bounds"] = { ["h"] = 20, ["w"] = 760, ["x"] = 30, ["y"] = 132 },
+						["bounds"] = { ["h"] = 20, ["w"] = 450, ["x"] = 30, ["y"] = 158 },
 						["enabled"] = true, ["text"] = "$SU57_units_HELP", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
-					},
-					["skin"] = { ["params"] = { ["name"] = "staticSkin2" } },
-					["type"] = "Static",
-				},
-				["voiceWarningsLabel"] = {
-					["params"] = {
-						["bounds"] = { ["h"] = 24, ["w"] = 260, ["x"] = 20, ["y"] = 160 },
-						["enabled"] = true, ["text"] = "$SU57_voiceWarnings", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
-					},
-					["skin"] = { ["params"] = { ["name"] = "staticOptionsCaptionSkin" } },
-					["type"] = "Static",
-				},
-				["voiceWarningsCheckbox"] = {
-					["params"] = {
-						["bounds"] = { ["h"] = 24, ["w"] = 40, ["x"] = 290, ["y"] = 163 },
-						["enabled"] = true, ["text"] = "", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
-						["state"] = true, ["tabOrder"] = 0,
-					},
-					["skin"] = { ["params"] = { ["name"] = "checkBoxSkin_options" } },
-					["type"] = "CheckBox",
-				},
-				["voiceWarningsHelp"] = {
-					["params"] = {
-						["bounds"] = { ["h"] = 20, ["w"] = 760, ["x"] = 30, ["y"] = 182 },
-						["enabled"] = true, ["text"] = "$SU57_voiceWarnings_HELP", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
-					},
-					["skin"] = { ["params"] = { ["name"] = "staticSkin2" } },
-					["type"] = "Static",
-				},
-				["failureMessagesLabel"] = {
-					["params"] = {
-						["bounds"] = { ["h"] = 24, ["w"] = 260, ["x"] = 20, ["y"] = 210 },
-						["enabled"] = true, ["text"] = "$SU57_failureMessages", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
-					},
-					["skin"] = { ["params"] = { ["name"] = "staticOptionsCaptionSkin" } },
-					["type"] = "Static",
-				},
-				["failureMessagesCheckbox"] = {
-					["params"] = {
-						["bounds"] = { ["h"] = 24, ["w"] = 40, ["x"] = 290, ["y"] = 213 },
-						["enabled"] = true, ["text"] = "", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
-						["state"] = true, ["tabOrder"] = 0,
-					},
-					["skin"] = { ["params"] = { ["name"] = "checkBoxSkin_options" } },
-					["type"] = "CheckBox",
-				},
-				["failureMessagesHelp"] = {
-					["params"] = {
-						["bounds"] = { ["h"] = 20, ["w"] = 760, ["x"] = 30, ["y"] = 232 },
-						["enabled"] = true, ["text"] = "$SU57_failureMessages_HELP", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
-					},
-					["skin"] = { ["params"] = { ["name"] = "staticSkin2" } },
-					["type"] = "Static",
-				},
-				["hmdOnLabel"] = {
-					["params"] = {
-						["bounds"] = { ["h"] = 24, ["w"] = 260, ["x"] = 20, ["y"] = 260 },
-						["enabled"] = true, ["text"] = "$SU57_hmdOn", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
-					},
-					["skin"] = { ["params"] = { ["name"] = "staticOptionsCaptionSkin" } },
-					["type"] = "Static",
-				},
-				["hmdOnCheckbox"] = {
-					["params"] = {
-						["bounds"] = { ["h"] = 24, ["w"] = 40, ["x"] = 290, ["y"] = 263 },
-						["enabled"] = true, ["text"] = "", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
-						["state"] = true, ["tabOrder"] = 0,
-					},
-					["skin"] = { ["params"] = { ["name"] = "checkBoxSkin_options" } },
-					["type"] = "CheckBox",
-				},
-				["hmdOnHelp"] = {
-					["params"] = {
-						["bounds"] = { ["h"] = 20, ["w"] = 760, ["x"] = 30, ["y"] = 282 },
-						["enabled"] = true, ["text"] = "$SU57_hmdOn_HELP", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
-					},
-					["skin"] = { ["params"] = { ["name"] = "staticSkin2" } },
-					["type"] = "Static",
-				},
-				["ejectHoldTenthsLabel"] = {
-					["params"] = {
-						["bounds"] = { ["h"] = 24, ["w"] = 260, ["x"] = 20, ["y"] = 310 },
-						["enabled"] = true, ["text"] = "$SU57_ejectHoldTenths", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
-					},
-					["skin"] = { ["params"] = { ["name"] = "staticOptionsCaptionSkin" } },
-					["type"] = "Static",
-				},
-				["ejectHoldTenthsSlider"] = {
-					["params"] = {
-						["bounds"] = { ["h"] = 24, ["w"] = 220, ["x"] = 290, ["y"] = 308 },
-						["enabled"] = true, ["text"] = "", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
-						["step"] = 1, ["range"] = { ["max"] = 30, ["min"] = 5 }, ["tabOrder"] = 0,
-					},
-					["skin"] = { ["params"] = { ["name"] = "horzSliderSkin_options" } },
-					["type"] = "HorzSlider",
-				},
-				["ejectHoldTenthsWidget"] = {
-					["params"] = {
-						["bounds"] = { ["h"] = 24, ["w"] = 50, ["x"] = 520, ["y"] = 310 },
-						["enabled"] = true, ["text"] = "0", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
-					},
-					["skin"] = { ["params"] = { ["name"] = "staticOptionsSliderValueSkin" } },
-					["type"] = "Static",
-				},
-				["ejectHoldTenthsHelp"] = {
-					["params"] = {
-						["bounds"] = { ["h"] = 20, ["w"] = 760, ["x"] = 30, ["y"] = 332 },
-						["enabled"] = true, ["text"] = "$SU57_ejectHoldTenths_HELP", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
-					},
-					["skin"] = { ["params"] = { ["name"] = "staticSkin2" } },
-					["type"] = "Static",
-				},
-				["cmSalvosLabel"] = {
-					["params"] = {
-						["bounds"] = { ["h"] = 24, ["w"] = 260, ["x"] = 20, ["y"] = 360 },
-						["enabled"] = true, ["text"] = "$SU57_cmSalvos", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
-					},
-					["skin"] = { ["params"] = { ["name"] = "staticOptionsCaptionSkin" } },
-					["type"] = "Static",
-				},
-				["cmSalvosSlider"] = {
-					["params"] = {
-						["bounds"] = { ["h"] = 24, ["w"] = 220, ["x"] = 290, ["y"] = 358 },
-						["enabled"] = true, ["text"] = "", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
-						["step"] = 1, ["range"] = { ["max"] = 8, ["min"] = 1 }, ["tabOrder"] = 0,
-					},
-					["skin"] = { ["params"] = { ["name"] = "horzSliderSkin_options" } },
-					["type"] = "HorzSlider",
-				},
-				["cmSalvosWidget"] = {
-					["params"] = {
-						["bounds"] = { ["h"] = 24, ["w"] = 50, ["x"] = 520, ["y"] = 360 },
-						["enabled"] = true, ["text"] = "0", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
-					},
-					["skin"] = { ["params"] = { ["name"] = "staticOptionsSliderValueSkin" } },
-					["type"] = "Static",
-				},
-				["cmSalvosHelp"] = {
-					["params"] = {
-						["bounds"] = { ["h"] = 20, ["w"] = 760, ["x"] = 30, ["y"] = 382 },
-						["enabled"] = true, ["text"] = "$SU57_cmSalvos_HELP", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
-					},
-					["skin"] = { ["params"] = { ["name"] = "staticSkin2" } },
-					["type"] = "Static",
-				},
-				["cmIntervalLabel"] = {
-					["params"] = {
-						["bounds"] = { ["h"] = 24, ["w"] = 260, ["x"] = 20, ["y"] = 410 },
-						["enabled"] = true, ["text"] = "$SU57_cmInterval", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
-					},
-					["skin"] = { ["params"] = { ["name"] = "staticOptionsCaptionSkin" } },
-					["type"] = "Static",
-				},
-				["cmIntervalComboList"] = {
-					["params"] = {
-						["bounds"] = { ["h"] = 24, ["w"] = 220, ["x"] = 290, ["y"] = 410 },
-						["enabled"] = true, ["text"] = "", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
-						["tabOrder"] = 0,
-					},
-					["skin"] = { ["params"] = { ["name"] = "comboListSkin_options" } },
-					["type"] = "ComboList",
-				},
-				["cmIntervalHelp"] = {
-					["params"] = {
-						["bounds"] = { ["h"] = 20, ["w"] = 760, ["x"] = 30, ["y"] = 432 },
-						["enabled"] = true, ["text"] = "$SU57_cmInterval_HELP", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
-					},
-					["skin"] = { ["params"] = { ["name"] = "staticSkin2" } },
-					["type"] = "Static",
-				},
-				["cmMixLabel"] = {
-					["params"] = {
-						["bounds"] = { ["h"] = 24, ["w"] = 260, ["x"] = 20, ["y"] = 460 },
-						["enabled"] = true, ["text"] = "$SU57_cmMix", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
-					},
-					["skin"] = { ["params"] = { ["name"] = "staticOptionsCaptionSkin" } },
-					["type"] = "Static",
-				},
-				["cmMixComboList"] = {
-					["params"] = {
-						["bounds"] = { ["h"] = 24, ["w"] = 220, ["x"] = 290, ["y"] = 460 },
-						["enabled"] = true, ["text"] = "", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
-						["tabOrder"] = 0,
-					},
-					["skin"] = { ["params"] = { ["name"] = "comboListSkin_options" } },
-					["type"] = "ComboList",
-				},
-				["cmMixHelp"] = {
-					["params"] = {
-						["bounds"] = { ["h"] = 20, ["w"] = 760, ["x"] = 30, ["y"] = 482 },
-						["enabled"] = true, ["text"] = "$SU57_cmMix_HELP", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
 					},
 					["skin"] = { ["params"] = { ["name"] = "staticSkin2" } },
 					["type"] = "Static",
 				},
 				["mapRangeLabel"] = {
 					["params"] = {
-						["bounds"] = { ["h"] = 24, ["w"] = 260, ["x"] = 20, ["y"] = 510 },
+						["bounds"] = { ["h"] = 24, ["w"] = 200, ["x"] = 20, ["y"] = 185 },
 						["enabled"] = true, ["text"] = "$SU57_mapRange", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
 					},
 					["skin"] = { ["params"] = { ["name"] = "staticOptionsCaptionSkin" } },
@@ -262,7 +79,7 @@ dialog = {
 				},
 				["mapRangeComboList"] = {
 					["params"] = {
-						["bounds"] = { ["h"] = 24, ["w"] = 220, ["x"] = 290, ["y"] = 510 },
+						["bounds"] = { ["h"] = 24, ["w"] = 220, ["x"] = 230, ["y"] = 185 },
 						["enabled"] = true, ["text"] = "", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
 						["tabOrder"] = 0,
 					},
@@ -271,8 +88,282 @@ dialog = {
 				},
 				["mapRangeHelp"] = {
 					["params"] = {
-						["bounds"] = { ["h"] = 20, ["w"] = 760, ["x"] = 30, ["y"] = 532 },
+						["bounds"] = { ["h"] = 20, ["w"] = 450, ["x"] = 30, ["y"] = 206 },
 						["enabled"] = true, ["text"] = "$SU57_mapRange_HELP", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
+					},
+					["skin"] = { ["params"] = { ["name"] = "staticSkin2" } },
+					["type"] = "Static",
+				},
+				["hmdOnLabel"] = {
+					["params"] = {
+						["bounds"] = { ["h"] = 24, ["w"] = 200, ["x"] = 20, ["y"] = 233 },
+						["enabled"] = true, ["text"] = "$SU57_hmdOn", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
+					},
+					["skin"] = { ["params"] = { ["name"] = "staticOptionsCaptionSkin" } },
+					["type"] = "Static",
+				},
+				["hmdOnCheckbox"] = {
+					["params"] = {
+						["bounds"] = { ["h"] = 24, ["w"] = 40, ["x"] = 230, ["y"] = 236 },
+						["enabled"] = true, ["text"] = "", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
+						["state"] = true, ["tabOrder"] = 0,
+					},
+					["skin"] = { ["params"] = { ["name"] = "checkBoxSkin_options" } },
+					["type"] = "CheckBox",
+				},
+				["hmdOnHelp"] = {
+					["params"] = {
+						["bounds"] = { ["h"] = 20, ["w"] = 450, ["x"] = 30, ["y"] = 254 },
+						["enabled"] = true, ["text"] = "$SU57_hmdOn_HELP", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
+					},
+					["skin"] = { ["params"] = { ["name"] = "staticSkin2" } },
+					["type"] = "Static",
+				},
+				["autoPagesLabel"] = {
+					["params"] = {
+						["bounds"] = { ["h"] = 24, ["w"] = 200, ["x"] = 20, ["y"] = 281 },
+						["enabled"] = true, ["text"] = "$SU57_autoPages", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
+					},
+					["skin"] = { ["params"] = { ["name"] = "staticOptionsCaptionSkin" } },
+					["type"] = "Static",
+				},
+				["autoPagesCheckbox"] = {
+					["params"] = {
+						["bounds"] = { ["h"] = 24, ["w"] = 40, ["x"] = 230, ["y"] = 284 },
+						["enabled"] = true, ["text"] = "", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
+						["state"] = true, ["tabOrder"] = 0,
+					},
+					["skin"] = { ["params"] = { ["name"] = "checkBoxSkin_options" } },
+					["type"] = "CheckBox",
+				},
+				["autoPagesHelp"] = {
+					["params"] = {
+						["bounds"] = { ["h"] = 20, ["w"] = 450, ["x"] = 30, ["y"] = 302 },
+						["enabled"] = true, ["text"] = "$SU57_autoPages_HELP", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
+					},
+					["skin"] = { ["params"] = { ["name"] = "staticSkin2" } },
+					["type"] = "Static",
+				},
+				["section1Label"] = {
+					["params"] = {
+						["bounds"] = { ["h"] = 24, ["w"] = 440, ["x"] = 500, ["y"] = 55 },
+						["enabled"] = true, ["text"] = "$SU57_SECTION1", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
+					},
+					["skin"] = { ["params"] = { ["name"] = "staticOptionsTitleSkin" } },
+					["type"] = "Static",
+				},
+				["pilotHintsLabel"] = {
+					["params"] = {
+						["bounds"] = { ["h"] = 24, ["w"] = 200, ["x"] = 500, ["y"] = 89 },
+						["enabled"] = true, ["text"] = "$SU57_pilotHints", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
+					},
+					["skin"] = { ["params"] = { ["name"] = "staticOptionsCaptionSkin" } },
+					["type"] = "Static",
+				},
+				["pilotHintsCheckbox"] = {
+					["params"] = {
+						["bounds"] = { ["h"] = 24, ["w"] = 40, ["x"] = 710, ["y"] = 92 },
+						["enabled"] = true, ["text"] = "", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
+						["state"] = true, ["tabOrder"] = 0,
+					},
+					["skin"] = { ["params"] = { ["name"] = "checkBoxSkin_options" } },
+					["type"] = "CheckBox",
+				},
+				["pilotHintsHelp"] = {
+					["params"] = {
+						["bounds"] = { ["h"] = 20, ["w"] = 450, ["x"] = 510, ["y"] = 110 },
+						["enabled"] = true, ["text"] = "$SU57_pilotHints_HELP", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
+					},
+					["skin"] = { ["params"] = { ["name"] = "staticSkin2" } },
+					["type"] = "Static",
+				},
+				["assistantLabel"] = {
+					["params"] = {
+						["bounds"] = { ["h"] = 24, ["w"] = 200, ["x"] = 500, ["y"] = 137 },
+						["enabled"] = true, ["text"] = "$SU57_assistant", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
+					},
+					["skin"] = { ["params"] = { ["name"] = "staticOptionsCaptionSkin" } },
+					["type"] = "Static",
+				},
+				["assistantCheckbox"] = {
+					["params"] = {
+						["bounds"] = { ["h"] = 24, ["w"] = 40, ["x"] = 710, ["y"] = 140 },
+						["enabled"] = true, ["text"] = "", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
+						["state"] = true, ["tabOrder"] = 0,
+					},
+					["skin"] = { ["params"] = { ["name"] = "checkBoxSkin_options" } },
+					["type"] = "CheckBox",
+				},
+				["assistantHelp"] = {
+					["params"] = {
+						["bounds"] = { ["h"] = 20, ["w"] = 450, ["x"] = 510, ["y"] = 158 },
+						["enabled"] = true, ["text"] = "$SU57_assistant_HELP", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
+					},
+					["skin"] = { ["params"] = { ["name"] = "staticSkin2" } },
+					["type"] = "Static",
+				},
+				["voiceWarningsLabel"] = {
+					["params"] = {
+						["bounds"] = { ["h"] = 24, ["w"] = 200, ["x"] = 500, ["y"] = 185 },
+						["enabled"] = true, ["text"] = "$SU57_voiceWarnings", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
+					},
+					["skin"] = { ["params"] = { ["name"] = "staticOptionsCaptionSkin" } },
+					["type"] = "Static",
+				},
+				["voiceWarningsCheckbox"] = {
+					["params"] = {
+						["bounds"] = { ["h"] = 24, ["w"] = 40, ["x"] = 710, ["y"] = 188 },
+						["enabled"] = true, ["text"] = "", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
+						["state"] = true, ["tabOrder"] = 0,
+					},
+					["skin"] = { ["params"] = { ["name"] = "checkBoxSkin_options" } },
+					["type"] = "CheckBox",
+				},
+				["voiceWarningsHelp"] = {
+					["params"] = {
+						["bounds"] = { ["h"] = 20, ["w"] = 450, ["x"] = 510, ["y"] = 206 },
+						["enabled"] = true, ["text"] = "$SU57_voiceWarnings_HELP", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
+					},
+					["skin"] = { ["params"] = { ["name"] = "staticSkin2" } },
+					["type"] = "Static",
+				},
+				["failureMessagesLabel"] = {
+					["params"] = {
+						["bounds"] = { ["h"] = 24, ["w"] = 200, ["x"] = 500, ["y"] = 233 },
+						["enabled"] = true, ["text"] = "$SU57_failureMessages", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
+					},
+					["skin"] = { ["params"] = { ["name"] = "staticOptionsCaptionSkin" } },
+					["type"] = "Static",
+				},
+				["failureMessagesCheckbox"] = {
+					["params"] = {
+						["bounds"] = { ["h"] = 24, ["w"] = 40, ["x"] = 710, ["y"] = 236 },
+						["enabled"] = true, ["text"] = "", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
+						["state"] = true, ["tabOrder"] = 0,
+					},
+					["skin"] = { ["params"] = { ["name"] = "checkBoxSkin_options" } },
+					["type"] = "CheckBox",
+				},
+				["failureMessagesHelp"] = {
+					["params"] = {
+						["bounds"] = { ["h"] = 20, ["w"] = 450, ["x"] = 510, ["y"] = 254 },
+						["enabled"] = true, ["text"] = "$SU57_failureMessages_HELP", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
+					},
+					["skin"] = { ["params"] = { ["name"] = "staticSkin2" } },
+					["type"] = "Static",
+				},
+				["ejectHoldTenthsLabel"] = {
+					["params"] = {
+						["bounds"] = { ["h"] = 24, ["w"] = 200, ["x"] = 500, ["y"] = 281 },
+						["enabled"] = true, ["text"] = "$SU57_ejectHoldTenths", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
+					},
+					["skin"] = { ["params"] = { ["name"] = "staticOptionsCaptionSkin" } },
+					["type"] = "Static",
+				},
+				["ejectHoldTenthsComboList"] = {
+					["params"] = {
+						["bounds"] = { ["h"] = 24, ["w"] = 220, ["x"] = 710, ["y"] = 281 },
+						["enabled"] = true, ["text"] = "", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
+						["tabOrder"] = 0,
+					},
+					["skin"] = { ["params"] = { ["name"] = "comboListSkin_options" } },
+					["type"] = "ComboList",
+				},
+				["ejectHoldTenthsHelp"] = {
+					["params"] = {
+						["bounds"] = { ["h"] = 20, ["w"] = 450, ["x"] = 510, ["y"] = 302 },
+						["enabled"] = true, ["text"] = "$SU57_ejectHoldTenths_HELP", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
+					},
+					["skin"] = { ["params"] = { ["name"] = "staticSkin2" } },
+					["type"] = "Static",
+				},
+				["section2Label"] = {
+					["params"] = {
+						["bounds"] = { ["h"] = 24, ["w"] = 440, ["x"] = 20, ["y"] = 339 },
+						["enabled"] = true, ["text"] = "$SU57_SECTION2", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
+					},
+					["skin"] = { ["params"] = { ["name"] = "staticOptionsTitleSkin" } },
+					["type"] = "Static",
+				},
+				["cmSalvosLabel"] = {
+					["params"] = {
+						["bounds"] = { ["h"] = 24, ["w"] = 200, ["x"] = 20, ["y"] = 373 },
+						["enabled"] = true, ["text"] = "$SU57_cmSalvos", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
+					},
+					["skin"] = { ["params"] = { ["name"] = "staticOptionsCaptionSkin" } },
+					["type"] = "Static",
+				},
+				["cmSalvosSlider"] = {
+					["params"] = {
+						["bounds"] = { ["h"] = 24, ["w"] = 180, ["x"] = 230, ["y"] = 371 },
+						["enabled"] = true, ["text"] = "", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
+						["step"] = 1, ["range"] = { ["max"] = 8, ["min"] = 1 }, ["tabOrder"] = 0,
+					},
+					["skin"] = { ["params"] = { ["name"] = "horzSliderSkin_options" } },
+					["type"] = "HorzSlider",
+				},
+				["cmSalvosWidget"] = {
+					["params"] = {
+						["bounds"] = { ["h"] = 24, ["w"] = 50, ["x"] = 420, ["y"] = 373 },
+						["enabled"] = true, ["text"] = "0", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
+					},
+					["skin"] = { ["params"] = { ["name"] = "staticOptionsSliderValueSkin" } },
+					["type"] = "Static",
+				},
+				["cmSalvosHelp"] = {
+					["params"] = {
+						["bounds"] = { ["h"] = 20, ["w"] = 450, ["x"] = 30, ["y"] = 394 },
+						["enabled"] = true, ["text"] = "$SU57_cmSalvos_HELP", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
+					},
+					["skin"] = { ["params"] = { ["name"] = "staticSkin2" } },
+					["type"] = "Static",
+				},
+				["cmIntervalLabel"] = {
+					["params"] = {
+						["bounds"] = { ["h"] = 24, ["w"] = 200, ["x"] = 20, ["y"] = 421 },
+						["enabled"] = true, ["text"] = "$SU57_cmInterval", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
+					},
+					["skin"] = { ["params"] = { ["name"] = "staticOptionsCaptionSkin" } },
+					["type"] = "Static",
+				},
+				["cmIntervalComboList"] = {
+					["params"] = {
+						["bounds"] = { ["h"] = 24, ["w"] = 220, ["x"] = 230, ["y"] = 421 },
+						["enabled"] = true, ["text"] = "", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
+						["tabOrder"] = 0,
+					},
+					["skin"] = { ["params"] = { ["name"] = "comboListSkin_options" } },
+					["type"] = "ComboList",
+				},
+				["cmIntervalHelp"] = {
+					["params"] = {
+						["bounds"] = { ["h"] = 20, ["w"] = 450, ["x"] = 30, ["y"] = 442 },
+						["enabled"] = true, ["text"] = "$SU57_cmInterval_HELP", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
+					},
+					["skin"] = { ["params"] = { ["name"] = "staticSkin2" } },
+					["type"] = "Static",
+				},
+				["cmMixLabel"] = {
+					["params"] = {
+						["bounds"] = { ["h"] = 24, ["w"] = 200, ["x"] = 20, ["y"] = 469 },
+						["enabled"] = true, ["text"] = "$SU57_cmMix", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
+					},
+					["skin"] = { ["params"] = { ["name"] = "staticOptionsCaptionSkin" } },
+					["type"] = "Static",
+				},
+				["cmMixComboList"] = {
+					["params"] = {
+						["bounds"] = { ["h"] = 24, ["w"] = 220, ["x"] = 230, ["y"] = 469 },
+						["enabled"] = true, ["text"] = "", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
+						["tabOrder"] = 0,
+					},
+					["skin"] = { ["params"] = { ["name"] = "comboListSkin_options" } },
+					["type"] = "ComboList",
+				},
+				["cmMixHelp"] = {
+					["params"] = {
+						["bounds"] = { ["h"] = 20, ["w"] = 450, ["x"] = 30, ["y"] = 490 },
+						["enabled"] = true, ["text"] = "$SU57_cmMix_HELP", ["tooltip"] = "", ["visible"] = true, ["zindex"] = 1,
 					},
 					["skin"] = { ["params"] = { ["name"] = "staticSkin2" } },
 					["type"] = "Static",

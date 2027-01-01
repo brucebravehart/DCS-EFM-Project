@@ -224,10 +224,10 @@ def pack():
 
 
 def hud_coating():
-    """Coated combiner glass: magenta towards the top, green towards the lower edge, as on the daylight photo; the alpha is
-    what makes the EDM glass visible at all."""
+    """Coated combiner glass: a hint of violet at the top and green at the lower edge. DCS lights this layer like paint, so more than
+    a few percent of it covers the outside world and the symbols (0.18: a pink and green pane)."""
     n = 64; t = np.linspace(0, 1, n)[:, None]; u = np.linspace(-1, 1, n)[None]; k = np.clip((t - .42) / .4 + .10 * u, 0, 1)[..., None]
-    q = [np.interp(k[..., 0], (0, .45, .8, 1), v) for v in ((214, 110, 60, 26), (104, 170, 205, 200), (200, 214, 190, 96))]; c = np.dstack(q); a = np.interp(k[..., 0], (0, .45, .8, 1), (58, 30, 44, 84)); Image.fromarray(np.uint8(np.dstack([c, a])), "RGBA").save(os.path.join(paths.COCKPIT_TEX, "su57_cpt_hudglass_dirt.png"))
+    q = [np.interp(k[..., 0], (0, .45, .8, 1), v) for v in ((120, 100, 80, 60), (108, 118, 126, 128), (124, 126, 116, 90))]; c = np.dstack(q); a = np.interp(k[..., 0], (0, .45, .8, 1), (9, 5, 5, 10)); Image.fromarray(np.uint8(np.dstack([c, a])), "RGBA").save(os.path.join(paths.COCKPIT_TEX, "su57_cpt_hudglass_dirt.png"))
 
 
 def main():

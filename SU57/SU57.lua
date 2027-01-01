@@ -11,7 +11,11 @@ local function wing_store(clsids)
 	return t
 end
 -- Store pushed off by an ejector although the pylon is a rail (Type = 1 per launcher, as the stock Su-34 / J-11A do)
-local function ejected(clsid) return { CLSID = clsid, Type = 1 } end
+local function ejected(clsid, dx) return { CLSID = clsid, Type = 1, attach_point_position = dx and { dx, 0, 0 } or nil } end
+-- ED's missile models have their origin well behind the middle (measured: R-77 0.63 m, R-73 0.44 m), so on a station that is
+-- centred they stick out at the front. attach_point_position moves the store (x, y, z in m) from the hanging point.
+local function moved(clsid, dx) return { CLSID = clsid, attach_point_position = { dx, 0, 0 } } end
+local R77_BAY, R73_BAY, R77_WING, R73_WING = -0.63, -0.44, -0.35, -0.20
 
 -- Stock DCS weapons (CLSIDs as used by the Su-34 / MiG-29 in this DCS install). Always available, also with
 -- custom_missiles = false in features.lua.
@@ -34,11 +38,11 @@ SU57_STRIKE = {
 }
 local W = SU57_STOCK
 -- R-77 on a wing pylon hangs on the AKU-170 ejector, the R-73 on a rail
-local AA_WING_OUT = wing_store({ ejected(W.R77), W.R73 })
-local WING_MID    = wing_store({ ejected(W.R77), W.R73, ejected(W.FAB500), ejected(W.FAB250) })
-local WING_IN     = wing_store({ ejected(W.R77), W.R73, ejected(W.FAB500), ejected(W.FAB250) })
-local MAIN_BAY    = wing_store({ W.R77, W.FAB500, W.FAB250 })
-local SIDE_BAY    = wing_store({ W.R73 })
+local AA_WING_OUT = wing_store({ ejected(W.R77, R77_WING), moved(W.R73, R73_WING) })
+local WING_MID    = wing_store({ ejected(W.R77, R77_WING), moved(W.R73, R73_WING), ejected(W.FAB500), ejected(W.FAB250) })
+local NACELLE     = wing_store({ ejected(W.R77, R77_WING), moved(W.R73, R73_WING), ejected(W.FAB500), ejected(W.FAB250) })
+local MAIN_BAY    = wing_store({ moved(W.R77, R77_BAY), W.FAB500, W.FAB250 })
+local SIDE_BAY    = wing_store({ moved(W.R73, R73_BAY) })
 
 -- Own weapons (Weapons/SU57_Weapons.lua). The R-37M is too long for the bays. The Kh-58UShK has a second store with its
 -- fins folded for the main bays.
@@ -48,20 +52,20 @@ if FEATURES.custom_missiles then
 	local R77M, R74M2, R37M, KH58 = "{SU57_R77M}", "{SU57_R74M2}", "{SU57_R37M}", "{SU57_KH58USHK}"
 	add(AA_WING_OUT, ejected(R77M), R74M2)
 	add(WING_MID, ejected(R77M), R74M2, ejected(R37M), ejected(KH58), ejected("{SU57_FAB500}"))
-	add(WING_IN, ejected(R77M), R74M2, ejected(R37M), ejected(KH58), ejected("{SU57_FAB500}"))
+	add(NACELLE, ejected(R77M), R74M2, ejected(R37M), ejected(KH58), ejected("{SU57_FAB500}"))
 	add(MAIN_BAY, R77M, "{SU57_FAB500}", "{SU57_KH58USHK_BAY}")
 	add(SIDE_BAY, R74M2)
 end
 if FEATURES.strike_weapons then
 	local S = SU57_STRIKE
-	for _, wing in ipairs({ WING_MID, WING_IN }) do
+	for _, wing in ipairs({ WING_MID, NACELLE }) do
 		for _, k in ipairs({ "KH31A", "KH31P", "KH35", "KH29T", "KH29L", "KAB500L", "KAB500KR", "KAB500S", "RBK500" }) do add(wing, ejected(S[k])) end
 	end
-	add(WING_IN, ejected(S.KH59M), ejected(S.KAB1500L))
+	add(WING_MID, ejected(S.KH59M), ejected(S.KAB1500L))        -- too thick for the ground clearance under the engines
 	add(MAIN_BAY, S.KAB500L, S.KAB500KR, S.KAB500S, S.RBK500)
 end
 -- PTB-2000 drop tank (stock, the Su-24M's), burnt first by the EFM (Fuel.h)
-if FEATURES.drop_tanks then add(WING_IN, ejected("{16602053-4A12-40A2-B214-AB60D481B20E}")) end
+if FEATURES.drop_tanks then add(WING_MID, ejected("{16602053-4A12-40A2-B214-AB60D481B20E}")) end
 
 -- pylon(number, type, x, y, z, params, launchers). Positions in the model frame (x fwd, y up, z right).
 -- type 0 = rail launch (the missile fires off the rail at once); type 1 = ejector: the store is pushed away along
@@ -111,6 +115,9 @@ SU57 = {
 
 	-- WorldID is required by db_scan (like the stock aircraft and the A-4E-C mod); without it
 	-- db_units.lua:34 asserts
+	-- Only the model previews (loadout screen, static objects, encyclopedia) set these arguments: all weapon bays open.
+	encyclopediaAnimation = { args = { [26] = 1, [338] = 1, [27] = 1 } },
+
 	WorldID     = WSTYPE_PLACEHOLDER,
 	mapclasskey = "P0091000024",
 	attribute   = { wsType_Air, wsType_Airplane, wsType_Fighter, WSTYPE_PLACEHOLDER, "Multirole fighters", "Refuelable" },
@@ -174,18 +181,18 @@ SU57 = {
 	is_tanker  = false,
 	tanker_type = 2,           -- probe
 	air_refuel_receptacle_pos = { 7.64, 1.05, -0.50 },   -- tip of the raised probe (build_exterior.py add_probe)
-	wing_tip_pos = { -5.10, -0.05, 7.15 },
+	wing_tip_pos = { -4.95, -0.05, 7.00 },
 
 	engines_count   = 2,
-	-- Own flame (tools/exterior/make_flame.py): Textures/su57_afterburner.dds + su57_afterburner_circle.dds, drawn by DCS's
-	-- standard afterburner effect. The glow inside the nozzle is part of the model (args 28 / 29).
+	-- The flame is part of the model (args 28 / 29, build_exterior.py add_afterburner), so that it swings with the nozzles: DCS's own
+	-- effect is fixed to the airframe. It gets an empty picture here and only lights up the surroundings.
 	engines_nozzles = {
-		[1] = { pos = { -8.75, 0.00, -1.44 }, elevation = 0, diameter = 0.90, exhaust_length_ab = 8.5, exhaust_length_ab_K = 0.76, smokiness_level = 0.05,
-		        afterburner_effect_texture = "su57_afterburner", afterburner_circles_count = 8, afterburner_circles_pos = { 0.08, 0.55 },
-		        afterburner_circles_scale = 0.85, afterburner_light_color = { 1.0, 0.62, 0.72 } },
-		[2] = { pos = { -8.75, 0.00,  1.44 }, elevation = 0, diameter = 0.90, exhaust_length_ab = 8.5, exhaust_length_ab_K = 0.76, smokiness_level = 0.05,
-		        afterburner_effect_texture = "su57_afterburner", afterburner_circles_count = 8, afterburner_circles_pos = { 0.08, 0.55 },
-		        afterburner_circles_scale = 0.85, afterburner_light_color = { 1.0, 0.62, 0.72 } },
+		[1] = { pos = { -8.37, 0.00, -1.44 }, elevation = 0, diameter = 0.90, exhaust_length_ab = 10.0, exhaust_length_ab_K = 0.76, smokiness_level = 0.05,
+		        afterburner_effect_texture = "su57_no_flame", afterburner_circles_count = 16, afterburner_circles_pos = { 0.0, 0.72 },
+		        afterburner_circles_scale = 0.95, afterburner_light_color = { 0.86, 0.74, 1.0 } },
+		[2] = { pos = { -8.37, 0.00,  1.44 }, elevation = 0, diameter = 0.90, exhaust_length_ab = 10.0, exhaust_length_ab_K = 0.76, smokiness_level = 0.05,
+		        afterburner_effect_texture = "su57_no_flame", afterburner_circles_count = 16, afterburner_circles_pos = { 0.0, 0.72 },
+		        afterburner_circles_scale = 0.95, afterburner_light_color = { 0.86, 0.74, 1.0 } },
 	},
 
 	crew_members = {
@@ -208,13 +215,23 @@ SU57 = {
 	},
 
 	-- Countermeasures
-	passivCounterm = {
+	-- The real jet has three UV-50 dispensers with 14 cartridges of 50 mm each, two firing up and one down.
+	passivCounterm = FEATURES.real_dispensers and {
+		CMDS_Edit = true,
+		SingleChargeTotal = 42,
+		chaff = { default = 21, increment = 3, chargeSz = 1 },
+		flare = { default = 21, increment = 3, chargeSz = 1 },
+	} or {
 		CMDS_Edit = true,
 		SingleChargeTotal = 192,
 		chaff = { default = 96, increment = 24, chargeSz = 1 },
 		flare = { default = 96, increment = 24, chargeSz = 1 },
 	},
-	chaff_flare_dispenser = {
+	chaff_flare_dispenser = FEATURES.real_dispensers and {
+		[1] = { dir = { 0,  1, -0.6 }, pos = { -7.6, 0.35, -0.45 } },
+		[2] = { dir = { 0,  1,  0.6 }, pos = { -7.6, 0.35,  0.45 } },
+		[3] = { dir = { 0, -1,  0 },   pos = { -7.6, -0.35, 0 } },
+	} or {
 		[1] = { dir = { 0, -1, -1 }, pos = { -4.5, -0.30, -0.60 } },
 		[2] = { dir = { 0, -1,  1 }, pos = { -4.5, -0.30,  0.60 } },
 	},
@@ -270,15 +287,17 @@ SU57 = {
 	},
 	-- Mission-editor options (Additional Properties), read in the cockpit Lua with get_aircraft_property().
 	AddPropAircraft = {
-		{ id = "TVC_OFF", control = "checkbox", label = _("TVC switched OFF at start"), defValue = false, playerOnly = true },
-		{ id = "HUD_DECLUTTER", control = "checkbox", label = _("HUD decluttered at start"), defValue = false, playerOnly = true },
+		{ id = "TVC_OFF", control = "checkbox", label = _("Thrust vectoring off at start"), defValue = false, playerOnly = true },
+		{ id = "HUD_DECLUTTER", control = "checkbox", label = _("Decluttered HUD at start"), defValue = false, playerOnly = true },
+		{ id = "ENGINE_TYPE", control = "comboList", label = _("Engines"), defValue = 1, wCtrl = 150, playerOnly = true,
+		  values = { { id = 1, dispName = "AL-41F1 (Su-57)" }, { id = 2, dispName = "AL-51F1 (Su-57M1)" } } },
 		{ id = "BINGO", control = "comboList", label = _("Bingo fuel (kg)"), defValue = 2000, wCtrl = 150, playerOnly = true,
 		  values = { { id = 1000, dispName = "1000" }, { id = 1500, dispName = "1500" }, { id = 2000, dispName = "2000" },
 		             { id = 2500, dispName = "2500" }, { id = 3000, dispName = "3000" }, { id = 4000, dispName = "4000" },
 		             { id = 5000, dispName = "5000" } } },
-		{ id = "CM_AUTO", control = "checkbox", label = _("Countermeasures program AUTO at start"), defValue = false,
+		{ id = "CM_AUTO", control = "checkbox", label = _("Countermeasures AUTO at start"), defValue = false,
 		  playerOnly = true },
-		{ id = "PANEL_LIGHTS", control = "checkbox", label = _("Cockpit panel lighting on at start"), defValue = false,
+		{ id = "PANEL_LIGHTS", control = "checkbox", label = _("Panel lighting on at start"), defValue = false,
 		  playerOnly = true },
 		{ id = "RADIO_CHANNEL", control = "comboList", label = _("Radio channel at start"), defValue = 1, wCtrl = 150,
 		  playerOnly = true,
@@ -295,20 +314,21 @@ SU57 = {
 	},
 	ammo_type = { _("HE-T / AP-T"), _("HE-T") },
 
-	-- 12 stations: 6 wing, 2 side bays (R-74M2), 4 main bays.
+	-- 12 stations: 4 wing, 2 under the engines, 2 side bays (R-74M2), 4 main bays. The front of a wing pylon (half its length ahead of the station,
+	-- WING_PYLONS in build_exterior.py) stays behind the leading edge: x -0.84 / -2.08 at the inner / outer one.
 	Pylons = {
-		st(1,  -3.20, -0.42, -5.60, AA_WING_OUT),  -- left wing outer
-		st(2,  -2.00, -0.46, -4.20, WING_MID),     -- left wing mid
-		st(3,  -1.00, -0.50, -3.10, WING_IN),      -- left wing inner
-		st(4,  -0.05, -0.08, -2.37, SIDE_BAY),     -- left side bay (wing-root fairing)
-		st(5,  -0.02,  0.05, -0.30, MAIN_BAY, EJECT_DOWN),     -- main bay front left (UVKU-50 ejector)
-		st(6,  -4.46,  0.05, -0.30, MAIN_BAY, EJECT_DOWN),     -- main bay rear left
-		st(7,  -4.46,  0.05,  0.30, MAIN_BAY, EJECT_DOWN),     -- main bay rear right
-		st(8,  -0.02,  0.05,  0.30, MAIN_BAY, EJECT_DOWN),     -- main bay front right
-		st(9,  -0.05, -0.08,  2.37, SIDE_BAY),     -- right side bay
-		st(10, -1.00, -0.50,  3.10, WING_IN),
-		st(11, -2.00, -0.46,  4.20, WING_MID),
-		st(12, -3.20, -0.42,  5.60, AA_WING_OUT),
+		st(1,  -3.27, -0.42, -5.00, AA_WING_OUT),  -- left wing outer
+		st(2,  -2.36, -0.46, -3.90, WING_MID),     -- left wing inner
+		st(3,  -1.20, -1.33, -1.28, NACELLE),      -- under the left engine
+		st(4,  -0.01, -0.08, -2.67, SIDE_BAY),     -- left side bay (wing-root fairing)
+		st(5,   0.20,  0.05, -0.29, MAIN_BAY, EJECT_DOWN),     -- main bay front left (UVKU-50 ejector)
+		st(6,  -5.10,  0.05, -0.29, MAIN_BAY, EJECT_DOWN),     -- main bay rear left
+		st(7,  -5.10,  0.05,  0.29, MAIN_BAY, EJECT_DOWN),     -- main bay rear right
+		st(8,   0.20,  0.05,  0.29, MAIN_BAY, EJECT_DOWN),     -- main bay front right
+		st(9,  -0.01, -0.08,  2.67, SIDE_BAY),     -- right side bay
+		st(10, -1.20, -1.33,  1.28, NACELLE),
+		st(11, -2.36, -0.46,  3.90, WING_MID),
+		st(12, -3.27, -0.42,  5.00, AA_WING_OUT),
 	},
 
 	-- Only tasks that have a payload in UnitPayloads/Su-57.lua: air-to-air, and free-fall bombs (roadmap W-2).
@@ -395,7 +415,7 @@ SU57 = {
 	-- 6 refuel, 7 anti-collision. The args match the fake lights in Shapes/Su-57.edm.
 	-- Model args sent to other players in multiplayer (roadmap ME-7; the A-4E-C keeps this under ~32 entries).
 	-- Written by the EFM (EFM.cpp) or Systems/lights.lua. Light args are also covered by lights_data, so they are
-	-- the first to drop when a new arg (drag chute) needs a slot. AB args 28/29 are left out: no mesh uses them.
+	-- the first to drop when a new arg (drag chute) needs a slot. Formation lights and strobes (194, 195) were dropped for the flame.
 	net_animation = {
 		0, 3, 5,            -- gear struts (nose, right, left)
 		2,                  -- nose-wheel steering
@@ -403,12 +423,14 @@ SU57 = {
 		15, 16, 17, 18,     -- stabilators, rudders
 		21,                 -- airbrake
 		22,                 -- refuelling probe
-		26, 27,             -- weapon bay doors (left/right)
+		26, 338, 27,        -- weapon bay doors (front main, rear main, side)
+		340,                -- gun port
 		35,                 -- drag chute (EFM.cpp FM_CHUTE_ARG)
 		38,                 -- canopy
 		89, 90,             -- nozzle area (left/right)
 		91, 92, 93, 94,     -- TVC nozzle pitch / yaw
-		190, 191, 192, 193, 194, 195, 200, 208,   -- lights
+		28, 29,             -- afterburner flame (left / right)
+		190, 191, 192, 193, -- lights (taxi 200 and landing 208 come from lights_data)
 	},
 
 	lights_data = {

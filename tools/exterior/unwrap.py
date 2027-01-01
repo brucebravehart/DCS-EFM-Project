@@ -4,6 +4,7 @@ the same scale. The result, with the 3D position of every corner, goes to su57_u
 from it, so paint, panel lines and markings are independent of the layout."""
 import bmesh
 import bpy
+import time
 import numpy as np
 
 PROJ = {0: (0, 2), 1: (0, 2), 2: (0, 1), 3: (0, 1), 4: (2, 1), 5: (2, 1)}       # DCS axes (x, y, z) used as u, v
@@ -63,4 +64,8 @@ def unwrap(coll, sheets, out):
         print(f"=== {sheet}: {len(obs)} objects, {len(P)} triangles, {a3:.0f} m2, atlas use {a2:.0%}, {4096 * (a2 / a3) ** .5:.0f} px/m at 4096")
         data.update({sheet + "_P": P.astype(np.float32), sheet + "_U": U.astype(np.float32), sheet + "_N": np.concatenate(NN).astype(np.float32),
                      sheet + "_I": np.concatenate(I).astype(np.int16), sheet + "_names": np.array(names)})
-    np.savez(out, **data)
+    for k in range(20):                                       # a virus scanner can hold the old file for a moment
+        try: np.savez(out, **data); break
+        except OSError:
+            if k == 19: raise
+            time.sleep(.5)

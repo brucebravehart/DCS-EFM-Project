@@ -19,11 +19,11 @@ MATS = {
     "teal":    (TEAL, .54, 0, dict(grain=("noise", .0016, .030), edge=((150, 164, 166), .85), mott=.12)),
     "tealdk":  ((61, 84, 95), .55, 0, dict(grain=("noise", .0018, .035), edge=((146, 158, 160), .8), mott=.14)),
     "frame":   ((83, 108, 121), .48, 0, dict(grain=("noise", .0022, .030), edge=((160, 172, 174), .5), mott=.05)),
-    "deck":    ((36, 44, 50), .50, 0, dict(grain=("noise", .0018, .035), edge=((128, 138, 142), .7), mott=.16)),
-    "black":   ((30, 31, 33), .66, 0, dict(grain=("noise", .0011, .10), edge=((74, 76, 78), .35), mott=.10)),
-    "shroud":  ((66, 72, 78), .32, 0, dict(grain=("cells", .0013, .035), edge=((74, 76, 78), .35), mott=.10)),
+    "deck":    ((34, 42, 49), .72, 0, dict(grain=("noise", .0018, .035), edge=((128, 138, 142), .7), mott=.16)),
+    "black":   ((25, 27, 31), .86, 0, dict(grain=("noise", .0011, .10), edge=((74, 76, 78), .35), mott=.10)),
+    "shroud":  ((38, 43, 49), .82, 0, dict(grain=("cells", .0013, .035), edge=((74, 76, 78), .35), mott=.10)),
     "blackin": ((15, 15, 16), .85, 0, dict(grain=("noise", .0020, .06), mott=.15)),
-    "plastic": ((27, 28, 30), .47, 0, dict(grain=("noise", .0008, .035), edge=((92, 94, 96), .55), mott=.08)),
+    "plastic": ((24, 26, 29), .70, 0, dict(grain=("noise", .0008, .035), edge=((92, 94, 96), .55), mott=.08)),
     "keycap":  ((25, 26, 28), .52, 0, dict(grain=("noise", .0006, .020), edge=((70, 72, 74), .4), mott=.05)),
     "grip":    ((26, 26, 28), .56, 0, dict(grain=("noise", .0012, .09), edge=((84, 84, 86), .5), mott=.10)),
     "leather": ((26, 25, 26), .55, 0, dict(grain=("cells", .0042, .32), edge=((66, 62, 60), .3), mott=.12)),
@@ -32,13 +32,13 @@ MATS = {
     "hosepink": ((168, 98, 84), .58, 0, dict(grain=("noise", .0030, .06), mott=.12)),
     "steel":   (STEEL, .34, 1, dict(grain=("noise", .0010, .012), mott=.10)),
     "alu":     ((128, 131, 130), .46, 1, dict(grain=("noise", .0012, .03), edge=((190, 192, 190), .5), mott=.12)),
-    "dark":    ((20, 21, 22), .70, 0, dict(grain=("noise", .0020, .05), edge=((60, 62, 62), .3), mott=.2)),
+    "dark":    ((17, 19, 21), .88, 0, dict(grain=("noise", .0020, .05), edge=((60, 62, 62), .3), mott=.2)),
     "red":     ((152, 24, 32), .36, 0, dict(grain=("noise", .0025, .02), edge=((205, 92, 84), .35), mott=.07)),
     "white":   ((214, 216, 210), .48, 0, dict(mott=.05, glow=1)),
     "amber":   ((214, 152, 30), .46, 0, dict(edge=((236, 206, 130), .5), mott=.10)),
     "knobgrey": ((176, 177, 172), .52, 0, dict(grain=("noise", .0012, .03), edge=((120, 122, 120), .5), mott=.09)),
-    "khaki":   ((172, 162, 118), .92, 0, dict(grain=("t_knit", .100, 0.9), mott=.16, cloth=1)),
-    "olive":   ((92, 92, 58), .92, 0, dict(grain=("t_weave", .016, .22), mott=.22, cloth=1)),
+    "khaki":   ((122, 119, 101), .95, 0, dict(grain=("t_knit", .100, 0.9), mott=.16, cloth=1)),
+    "olive":   ((62, 67, 57), .95, 0, dict(grain=("t_weave", .016, .22), mott=.22, cloth=1)),
     "web":     ((166, 168, 172), .84, 0, dict(grain=("t_weave", .018, .5), mott=.12, cloth=1)),
     "pad":     ((92, 97, 100), .80, 0, dict(grain=("t_weave", .012, .16), mott=.12, cloth=1)),
     "floor":   ((44, 50, 52), .70, .2, dict(grain=("noise", .0060, .25), edge=((110, 114, 112), .4), mott=.25)),
@@ -67,7 +67,7 @@ def bake_material(key):
     AO, near, big, mid, mt = occ(.10, 8), occ(.006, 4), noise(.09, 4), noise(.012, 4), o.get("mott", 0)
     v = mth("ADD", 1 - mt, mth("ADD", mth("MULTIPLY", big, mt * 1.3), mth("MULTIPLY", mid, mt * .7))); col = mix(1.0, lin(rgb), rgbc(v, v, v), "MULTIPLY")
     if key == "khaki": col = mix(mth("MULTIPLY", step(noise(.17, 1), .50, .56), .55), col, lin((138, 142, 96)))       # faded and green-brown patches (night photo)
-    if key == "olive": col = mix(step(noise(.075, 1), .49, .51), col, lin((96, 74, 50)))
+    if key == "olive": col = mix(step(noise(.075, 1), .49, .51), col, lin((45, 48, 43)))
     ro = mth("ADD", rough - .06, mth("MULTIPLY", mid, .12)); bump = None
     bev = N("ShaderNodeBevel"); bev.samples = 8; bev.inputs[0].default_value = .0007
     if "grain" in o:

@@ -35,6 +35,7 @@ struct FcsOutput {
     double stab_L = 0, stab_R = 0, flaperon_L = 0, flaperon_R = 0, fin_L = 0, fin_R = 0; // physical, rad
     double tvc_pL = 0, tvc_pR = 0, tvc_yL = 0, tvc_yR = 0;
     double flap = 0, levcon = 0, airbrake = 0;   // 0..1
+    double levcon_L = 0, levcon_R = 0;           // levcon_up (raised) .. 0 .. 1 (drooped); levcon = their mean
     double alpha_limit = 0, nz_cmd = 1;
     bool limiter_active = false;
 };
@@ -46,8 +47,8 @@ public:
     void reset() { iq_ = inz_ = 0; nzf_ = 1; for (auto* a : acts_) a->pos = 0; }
 private:
     double iq_ = 0, inz_ = 0, nzf_ = 1;
-    Actuator stabL_, stabR_, flpL_, flpR_, finL_, finR_, tpL_, tpR_, tyL_, tyR_, levcon_;
-    Actuator* acts_[11];
+    Actuator stabL_, stabR_, flpL_, flpR_, finL_, finR_, tpL_, tpR_, tyL_, tyR_, levL_, levR_;
+    Actuator* acts_[12];
 };
 
 } // namespace su57

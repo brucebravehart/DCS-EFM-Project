@@ -43,6 +43,7 @@ creators[devices.SENSORS]         = { "avLuaDevice",            S .. "sensors.lu
 if SU57_FEATURES and SU57_FEATURES.missile_warning then
 	creators[devices.MWS]         = { "avMLWS",                 S .. "mws_sensor.lua" }
 end
+creators[devices.ASSISTANT]       = { "avLuaDevice",            S .. "assistant.lua" }
 -- Developer probe devices (dev_flags.lua, roadmap AV-11): one per class, each logs its methods to dcs.log
 for id, cls in pairs(SU57_DUMP_NAMES or {}) do
 	creators[id] = { cls, S .. "dump_device.lua" }

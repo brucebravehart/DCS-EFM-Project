@@ -9,9 +9,10 @@
 namespace {
 const ed_object_api_entry* api = nullptr;
 constexpr int kFirst = 331, kStations = 6, kPlayer = 337;      // stations 4 .. 9; side bays are 4 and 9
-constexpr int kDoor[2] = {26, 27};                             // main, side
+constexpr int kDoors = 3, kDoor[kDoors] = {26, 338, 27};       // front main bay, rear main bay, side bays
+constexpr int kBay[kStations] = {2, 0, 1, 1, 0, 2};            // which of them each station uses
 constexpr double kOpen = 0.35, kHold = 1.8, kClose = 0.9;      // s
-struct Doors { float loaded[kStations]; double born, fired[2] = {-1e9, -1e9}; bool started = false, shown[2] = {false, false}; };
+struct Doors { float loaded[kStations]; double born, fired[kDoors] = {-1e9, -1e9, -1e9}; bool started = false, shown[kDoors] = {false, false, false}; };
 }
 
 extern "C" {
@@ -28,9 +29,9 @@ __declspec(dllexport) void ed_on_object_simulate(ED_OBJECT_HANDLE h, uint64_t& c
     for (int i = 0; i < kStations; ++i) {
         if (now[i] == d->loaded[i]) continue;
         d->loaded[i] = now[i];
-        if (t - d->born > 5) d->fired[i == 0 || i == kStations - 1] = t;              // the first seconds are loading
+        if (t - d->born > 5) d->fired[kBay[i]] = t;              // the first seconds are loading
     }
-    for (int b = 0; b < 2; ++b) {
+    for (int b = 0; b < kDoors; ++b) {
         double s = t - d->fired[b];
         double v = s < 0 ? 0 : s < kOpen ? s / kOpen : s < kOpen + kHold ? 1 : 1 - (s - kOpen - kHold) / kClose;
         if (v > 0) { api->ed_set_single_arg(h, kDoor[b], (float)v); d->shown[b] = true; }

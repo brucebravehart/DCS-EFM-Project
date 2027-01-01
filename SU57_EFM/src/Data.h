@@ -76,11 +76,17 @@ inline const Table1<6> ctrl_mach = {{0, 0.8, 0.95, 1.2, 1.6, 2.2}, {1.0, 1.0, 0.
 // High-lift / config increments.
 constexpr double dCL_flap = 0.28, dCD_flap = 0.030, dastar_flap = -3.0; // flaperons at landing (20 deg)
 constexpr double dCL_levcon = 0.06, dastar_levcon = 3.0;                  // LEVCON fully scheduled
+// Drooped LEVCONs push the nose down, raised ones (take-off run) lift it. They also work against each other in rolls
+// at high angle of attack. Estimates; the behaviour follows published descriptions of the aircraft.
+constexpr double dCm_levcon = -0.012, levcon_up = -0.25, levcon_diff = 0.25;
 constexpr double dCD_gear = 0.028, dCD_bays = 0.012, dCD_airbrake = 0.070;
 
 // ---- Propulsion: 2x AL-41F1 (izd. 117) ----
 constexpr double T_mil_sl = 88.3e3;   // N per engine, max dry, SL static
 constexpr double T_max_sl = 142.2e3;  // N per engine, full afterburner, SL static
+// AL-51F1 (izd. 30), mission-editor option "Engines": published 108 / 167 kN against 93 / 147 kN for the AL-41F1.
+// Fuel use: figures between -10 and -20 % are quoted, 15 % taken here. The engine's lower mass is not modelled.
+constexpr double al51_mil = 108.0 / 93.0, al51_max = 167.0 / 147.0, al51_sfc = 0.85;
 // Thrust lapse vs Mach (rows) and altitude km (cols), relative to SL static.
 inline const Table2<8, 6> lapse_mil = {
     {0, 0.4, 0.8, 1.2, 1.6, 2.0, 2.2, 2.5}, {0, 3, 6, 9, 11, 16},
@@ -107,7 +113,8 @@ constexpr double tsfc_ab  = 5.40e-5;  // kg/(N s) (~1.9 kg/kgf/h)
 constexpr double n2_idle = 0.66, n2_start_light = 0.22;
 constexpr double idle_thrust_frac = 0.03;   // ground idle thrust / max dry thrust (~2.6 kN per engine)
 constexpr double tvc_max = rad(15.0), tvc_rate = rad(60.0);
-constexpr double tvc_share = 0.3;     // share of the pitch / yaw moment demand flown by the nozzles (FCS.cpp)
+// Share of the moment demand flown by the nozzles in normal flight: pitch and yaw, roll (differential). FCS.cpp
+constexpr double tvc_share = 0.55, tvc_share_roll = 0.25;
 inline const Vec3 nozzle_L = {-8.60, -0.15, -1.55};
 inline const Vec3 nozzle_R = {-8.60, -0.15,  1.55};
 

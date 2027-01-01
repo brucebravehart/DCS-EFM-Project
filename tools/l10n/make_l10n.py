@@ -1,4 +1,4 @@
-"""Russian names for the Su-57's key bindings and cockpit hints (roadmap AC-5).
+"""Russian texts of the Su-57: key bindings, cockpit tooltips and hints, options page, mission editor, menus (roadmap AC-5).
 Reads tools/l10n/ru.txt, writes SU57/l10n/ru/LC_MESSAGES/messages.mo, the place where the stock modules (C-101, AJS37 ...)
 keep theirs. Fails if a name in the mod has no translation, or a translation no longer matches a name.
 Usage: python tools/l10n/make_l10n.py [--check]
@@ -9,15 +9,18 @@ from common import paths
 
 SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ru.txt")
 OUT = os.path.join(paths.MOD, "l10n", "ru", "LC_MESSAGES", "messages.mo")
-SAME = {"Su-57"}                       # names that stay as they are
+# names that stay as they are: type designations, and the author's name
+SAME = {"Su-57", "Robert", "AM", "HE-T", "HE-T / AP-T", "S-70 Okhotnik", "R-862 V/UHF",
+        "Show controls indicator"}      # DCS's own name: common_bindings.lua compares it with DCS's translation
 
 
 def used():
-    files = [os.path.join(paths.MOD, "Cockpit", "Scripts", "clickabledata.lua")]
-    for root, _, names in os.walk(os.path.join(paths.MOD, "Input")):
-        files += [os.path.join(root, n) for n in names if n.endswith(".lua")]
+    files = [os.path.join(paths.MOD, *p) for p in (("Cockpit", "Scripts", "clickabledata.lua"), ("entry.lua",), ("SU57.lua",))]
+    for d in (("Input",), ("Options",), ("Missions",), ("Cockpit", "Scripts", "Systems")):
+        for root, _, names in os.walk(os.path.join(paths.MOD, *d)):
+            files += [os.path.join(root, n) for n in names if n.endswith(".lua")]
     txt = "\n".join(open(f, encoding="utf-8").read() for f in files)
-    return {m[1] for m in re.findall(r"""_\((['"])(.+?)\1\)""", txt)} - SAME
+    return {m[1] for m in re.findall(r"""(?:_|\btr)\((['"])(.+?)\1\)""", txt)} - SAME
 
 
 def table():

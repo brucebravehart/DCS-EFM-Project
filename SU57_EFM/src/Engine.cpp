@@ -47,7 +47,7 @@ void Engine::update(double dt, double throttle, double mach, double alt_m, doubl
     ab_ = rateLimit(ab_, clamp(ab_cmd, 0, 1), ab_cmd > ab_ ? 0.6 : 1.5, dt);
 
     double h_km = alt_m / 1000.0;
-    double lm = lapse_mil(mach, h_km), lx = lapse_max(mach, h_km);
+    double lm = k_mil_ * lapse_mil(mach, h_km), lx = k_max_ * lapse_max(mach, h_km);
     double run = (state_ == RUNNING || state_ == LIGHTING) ? 1.0 : 0.0;
     double nf = clamp((n2_ - 0.5) / 0.5, 0, 1);
     // Dry thrust from idle (idle_thrust_frac of MIL) to MIL. The old curve, 0.04 + 0.96 * nf^2.6, gave ~9% at
@@ -59,9 +59,9 @@ void Engine::update(double dt, double throttle, double mach, double alt_m, doubl
     double wet = (T_max_sl * lx - T_mil_sl * lm) * ab_ * run;
     // Ram drag of a windmilling engine.
     double ram = (1 - run) * 1500.0 * mach * mach * clamp(1 - h_km / 20, 0.1, 1);
-    thrust_ = (dry + std::max(wet, 0.0)) * integrity_ - ram;
+    thrust_ = (dry + std::max(wet, 0.0)) * integrity_ * inlet_ - ram;
 
-    double tsfc_scale = 1.0 + 0.32 * mach;
+    double tsfc_scale = k_sfc_ * (1.0 + 0.32 * mach);
     ff_ = run * ((0.11 + dry * tsfc_mil * tsfc_scale) + std::max(wet, 0.0) * tsfc_ab * tsfc_scale);
 
     double egt_t = run ? 420 + 380 * std::pow(nf, 1.5) + 120 * ab_ : T_amb_C + 30 * n2_;

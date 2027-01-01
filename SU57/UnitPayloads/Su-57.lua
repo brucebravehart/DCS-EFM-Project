@@ -6,7 +6,7 @@ local unitPayloads = {
 	["name"] = "Su-57",
 	["payloads"] = {
 		[1] = {
-			["name"] = "Internal: R-77 *4, R-73 *2 (stealth)",
+			["name"] = "CAP stealth: R-77*4, R-73*2",
 			["pylons"] = {
 				[1] = { ["CLSID"] = "{FBC29BFE-3D24-4C64-B81D-941239D12249}", ["num"] = 4 },
 				[2] = { ["CLSID"] = "{B4C01D60-A8A3-4237-BD72-CA7655BC0FE9}", ["num"] = 5 },
@@ -18,7 +18,7 @@ local unitPayloads = {
 			["tasks"] = { [1] = 11 },
 		},
 		[2] = {
-			["name"] = "Air superiority: R-77 *8, R-73 *4",
+			["name"] = "CAP heavy: R-77*8, R-73*4",
 			["pylons"] = {
 				[1] = { ["CLSID"] = "{FBC29BFE-3D24-4C64-B81D-941239D12249}", ["num"] = 1 },
 				[2] = { ["CLSID"] = "{B4C01D60-A8A3-4237-BD72-CA7655BC0FE9}", ["num"] = 2 },
@@ -36,7 +36,7 @@ local unitPayloads = {
 			["tasks"] = { [1] = 11 },
 		},
 		[3] = {
-			["name"] = "Wings: R-77 *4, R-73 *2",
+			["name"] = "CAP wings only: R-77*4, R-73*2",
 			["pylons"] = {
 				[1] = { ["CLSID"] = "{FBC29BFE-3D24-4C64-B81D-941239D12249}", ["num"] = 1 },
 				[2] = { ["CLSID"] = "{B4C01D60-A8A3-4237-BD72-CA7655BC0FE9}", ["num"] = 2 },
@@ -54,7 +54,7 @@ local unitPayloads = {
 			["tasks"] = { [1] = 11 },
 		},
 		[5] = {
-			["name"] = "Strike internal: FAB-500 *4, R-73 *2",
+			["name"] = "Strike stealth: FAB-500*4, R-73*2",
 			["pylons"] = {
 				[1] = { ["CLSID"] = "{FBC29BFE-3D24-4C64-B81D-941239D12249}", ["num"] = 4 },
 				[2] = { ["CLSID"] = "{37DCC01E-9E02-432F-B61D-10C166CA2798}", ["num"] = 5 },
@@ -66,7 +66,7 @@ local unitPayloads = {
 			["tasks"] = { [1] = 31, [2] = 32, [3] = 34 },
 		},
 		[6] = {
-			["name"] = "Strike heavy: FAB-500 *8, R-73 *4",
+			["name"] = "Strike heavy: FAB-500*8, R-73*4",
 			["pylons"] = {
 				[1] = { ["CLSID"] = "{FBC29BFE-3D24-4C64-B81D-941239D12249}", ["num"] = 1 },
 				[2] = { ["CLSID"] = "{37DCC01E-9E02-432F-B61D-10C166CA2798}", ["num"] = 2 },
@@ -84,7 +84,7 @@ local unitPayloads = {
 			["tasks"] = { [1] = 31, [2] = 32, [3] = 34 },
 		},
 		[7] = {
-			["name"] = "CAS: FAB-250 *8, R-77 *2, R-73 *2",
+			["name"] = "CAS: FAB-250*8, R-77*2, R-73*2",
 			["pylons"] = {
 				[1] = { ["CLSID"] = "{B4C01D60-A8A3-4237-BD72-CA7655BC0FE9}", ["num"] = 1 },
 				[2] = { ["CLSID"] = "{3C612111-C7AD-476E-8A8E-2485812F4E5C}", ["num"] = 2 },
@@ -103,7 +103,7 @@ local unitPayloads = {
 		},
 		-- Own weapons and drop tanks: offered only with custom_missiles / drop_tanks = true in features.lua
 		[8] = {
-			["name"] = "Internal: R-77M *4, R-74M2 *2 (stealth)",
+			["name"] = "CAP stealth: R-77M*4, R-74M2*2",
 			["pylons"] = {
 				[1] = { ["CLSID"] = "{SU57_R74M2}", ["num"] = 4 },
 				[2] = { ["CLSID"] = "{SU57_R77M}", ["num"] = 5 },
@@ -115,7 +115,7 @@ local unitPayloads = {
 			["tasks"] = { [1] = 11 },
 		},
 		[9] = {
-			["name"] = "Air superiority: R-77M *8, R-74M2 *4",
+			["name"] = "CAP heavy: R-77M*8, R-74M2*4",
 			["pylons"] = {
 				[1] = { ["CLSID"] = "{SU57_R74M2}", ["num"] = 1 },
 				[2] = { ["CLSID"] = "{SU57_R77M}", ["num"] = 2 },
@@ -133,7 +133,7 @@ local unitPayloads = {
 			["tasks"] = { [1] = 11 },
 		},
 		[10] = {
-			["name"] = "Long range: R-37M *2, R-77M *4, R-74M2 *2",
+			["name"] = "Intercept: R-37M*2, R-77M*4, R-74M2*2",
 			["pylons"] = {
 				[1] = { ["CLSID"] = "{SU57_R37M}", ["num"] = 3 },
 				[2] = { ["CLSID"] = "{SU57_R74M2}", ["num"] = 4 },
@@ -147,7 +147,7 @@ local unitPayloads = {
 			["tasks"] = { [1] = 11 },
 		},
 		[11] = {
-			["name"] = "SEAD: Kh-58UShK *2, R-77M *4, R-74M2 *2",
+			["name"] = "SEAD: Kh-58UShK*2, R-77M*4, R-74M2*2",
 			["pylons"] = {
 				[1] = { ["CLSID"] = "{SU57_KH58USHK}", ["num"] = 3 },
 				[2] = { ["CLSID"] = "{SU57_R74M2}", ["num"] = 4 },
@@ -161,7 +161,7 @@ local unitPayloads = {
 			["tasks"] = { [1] = 29 },
 		},
 		[12] = {
-			["name"] = "Strike internal: own FAB-500 *4, R-74M2 *2",
+			["name"] = "Strike stealth: FAB-500*4, R-74M2*2",
 			["pylons"] = {
 				[1] = { ["CLSID"] = "{SU57_R74M2}", ["num"] = 4 },
 				[2] = { ["CLSID"] = "{SU57_FAB500}", ["num"] = 5 },
@@ -173,21 +173,21 @@ local unitPayloads = {
 			["tasks"] = { [1] = 31, [2] = 32, [3] = 34 },
 		},
 		[13] = {
-			["name"] = "Ferry: PTB-2000 *2, R-77 *4, R-73 *2",
+			["name"] = "Long range: PTB-2000*2, R-77*4, R-73*2",
 			["pylons"] = {
-				[1] = { ["CLSID"] = "{16602053-4A12-40A2-B214-AB60D481B20E}", ["num"] = 3 },
+				[1] = { ["CLSID"] = "{16602053-4A12-40A2-B214-AB60D481B20E}", ["num"] = 2 },
 				[2] = { ["CLSID"] = "{FBC29BFE-3D24-4C64-B81D-941239D12249}", ["num"] = 4 },
 				[3] = { ["CLSID"] = "{B4C01D60-A8A3-4237-BD72-CA7655BC0FE9}", ["num"] = 5 },
 				[4] = { ["CLSID"] = "{B4C01D60-A8A3-4237-BD72-CA7655BC0FE9}", ["num"] = 6 },
 				[5] = { ["CLSID"] = "{B4C01D60-A8A3-4237-BD72-CA7655BC0FE9}", ["num"] = 7 },
 				[6] = { ["CLSID"] = "{B4C01D60-A8A3-4237-BD72-CA7655BC0FE9}", ["num"] = 8 },
 				[7] = { ["CLSID"] = "{FBC29BFE-3D24-4C64-B81D-941239D12249}", ["num"] = 9 },
-				[8] = { ["CLSID"] = "{16602053-4A12-40A2-B214-AB60D481B20E}", ["num"] = 10 },
+				[8] = { ["CLSID"] = "{16602053-4A12-40A2-B214-AB60D481B20E}", ["num"] = 11 },
 			},
 			["tasks"] = { [1] = 11 },
 		},
 		[14] = {
-			["name"] = "SEAD internal: Kh-58UShK *4, R-74M2 *2",
+			["name"] = "SEAD stealth: Kh-58UShK*4, R-74M2*2",
 			["pylons"] = {
 				[1] = { ["CLSID"] = "{SU57_R74M2}", ["num"] = 4 },
 				[2] = { ["CLSID"] = "{SU57_KH58USHK_BAY}", ["num"] = 5 },
@@ -199,7 +199,7 @@ local unitPayloads = {
 			["tasks"] = { [1] = 29 },
 		},
 		[15] = {
-			["name"] = "SEAD: Kh-31P *2, Kh-58UShK *4, R-74M2 *2",
+			["name"] = "SEAD heavy: Kh-31P*2, Kh-58UShK*4, R-74M2*2",
 			["pylons"] = {
 				[1] = { ["CLSID"] = "{D8F2C90B-887B-4B9E-9FE2-996BC9E9AF03}", ["num"] = 3 },
 				[2] = { ["CLSID"] = "{SU57_R74M2}", ["num"] = 4 },
@@ -213,7 +213,7 @@ local unitPayloads = {
 			["tasks"] = { [1] = 29 },
 		},
 		[16] = {
-			["name"] = "Anti-ship: Kh-31A *4, R-77M *4, R-74M2 *2",
+			["name"] = "Anti-ship: Kh-31A*4, R-77M*4, R-74M2*2",
 			["pylons"] = {
 				[1] = { ["CLSID"] = "{4D13E282-DF46-4B23-864A-A9423DFDE504}", ["num"] = 2 },
 				[2] = { ["CLSID"] = "{4D13E282-DF46-4B23-864A-A9423DFDE504}", ["num"] = 3 },
@@ -229,7 +229,7 @@ local unitPayloads = {
 			["tasks"] = { [1] = 30 },
 		},
 		[17] = {
-			["name"] = "Anti-ship: Kh-35 *2, R-77M *4, R-74M2 *2",
+			["name"] = "Anti-ship: Kh-35*2, R-77M*4, R-74M2*2",
 			["pylons"] = {
 				[1] = { ["CLSID"] = "{2234F529-1D57-4496-8BB0-0150F9BDBBD2}", ["num"] = 3 },
 				[2] = { ["CLSID"] = "{SU57_R74M2}", ["num"] = 4 },
@@ -243,7 +243,7 @@ local unitPayloads = {
 			["tasks"] = { [1] = 30 },
 		},
 		[18] = {
-			["name"] = "Cluster: RBK-500 *4, R-74M2 *2",
+			["name"] = "Strike area: RBK-500*4, R-74M2*2",
 			["pylons"] = {
 				[1] = { ["CLSID"] = "{SU57_R74M2}", ["num"] = 4 },
 				[2] = { ["CLSID"] = "{D5435F26-F120-4FA3-9867-34ACE562EF1B}", ["num"] = 5 },
@@ -255,7 +255,7 @@ local unitPayloads = {
 			["tasks"] = { [1] = 31, [2] = 32 },
 		},
 		[19] = {
-			["name"] = "AI only: KAB-500S *4, R-74M2 *2",
+			["name"] = "AI pilots only: KAB-500S*4, R-74M2*2",
 			["pylons"] = {
 				[1] = { ["CLSID"] = "{SU57_R74M2}", ["num"] = 4 },
 				[2] = { ["CLSID"] = "{KAB_500S_LOADOUT}", ["num"] = 5 },
@@ -267,7 +267,7 @@ local unitPayloads = {
 			["tasks"] = { [1] = 33, [2] = 32 },
 		},
 		[20] = {
-			["name"] = "AI only: KAB-500Kr *4, R-74M2 *2",
+			["name"] = "AI pilots only: KAB-500Kr*4, R-74M2*2",
 			["pylons"] = {
 				[1] = { ["CLSID"] = "{SU57_R74M2}", ["num"] = 4 },
 				[2] = { ["CLSID"] = "{E2C426E3-8B10-4E09-B733-9CDC26520F48}", ["num"] = 5 },
@@ -279,7 +279,7 @@ local unitPayloads = {
 			["tasks"] = { [1] = 33, [2] = 31, [3] = 32 },
 		},
 		[21] = {
-			["name"] = "AI only: Kh-29T *4, R-77M *4, R-74M2 *2",
+			["name"] = "AI pilots only: Kh-29T*4, R-77M*4, R-74M2*2",
 			["pylons"] = {
 				[1] = { ["CLSID"] = "{B4FC81C9-B861-4E87-BBDC-A1158E648EBF}", ["num"] = 2 },
 				[2] = { ["CLSID"] = "{B4FC81C9-B861-4E87-BBDC-A1158E648EBF}", ["num"] = 3 },
@@ -295,16 +295,16 @@ local unitPayloads = {
 			["tasks"] = { [1] = 31, [2] = 32 },
 		},
 		[22] = {
-			["name"] = "AI only: Kh-59M *2, R-77M *4, R-74M2 *2",
+			["name"] = "AI pilots only: Kh-59M*2, R-77M*4, R-74M2*2",
 			["pylons"] = {
-				[1] = { ["CLSID"] = "{40AB87E8-BEFB-4D85-90D9-B2753ACF9514}", ["num"] = 3 },
+				[1] = { ["CLSID"] = "{40AB87E8-BEFB-4D85-90D9-B2753ACF9514}", ["num"] = 2 },
 				[2] = { ["CLSID"] = "{SU57_R74M2}", ["num"] = 4 },
 				[3] = { ["CLSID"] = "{SU57_R77M}", ["num"] = 5 },
 				[4] = { ["CLSID"] = "{SU57_R77M}", ["num"] = 6 },
 				[5] = { ["CLSID"] = "{SU57_R77M}", ["num"] = 7 },
 				[6] = { ["CLSID"] = "{SU57_R77M}", ["num"] = 8 },
 				[7] = { ["CLSID"] = "{SU57_R74M2}", ["num"] = 9 },
-				[8] = { ["CLSID"] = "{40AB87E8-BEFB-4D85-90D9-B2753ACF9514}", ["num"] = 10 },
+				[8] = { ["CLSID"] = "{40AB87E8-BEFB-4D85-90D9-B2753ACF9514}", ["num"] = 11 },
 			},
 			["tasks"] = { [1] = 33 },
 		},

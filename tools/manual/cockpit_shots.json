@@ -1,0 +1,77 @@
+{
+ "overview": {
+  "look": [
+   [
+    0.02,
+    0.2,
+    0
+   ],
+   [
+    0.74,
+    -0.24,
+    0
+   ],
+   66
+  ],
+  "size": [
+   1800,
+   1100
+  ],
+  "samples": 48,
+  "screens": {
+   "MFI": "D:/projects/DCS-EFM-Project/tools/manual/img/mfi_all.png",
+   "UFCP": "D:/projects/DCS-EFM-Project/tools/manual/img/ufcp_all.png",
+   "RCD": "D:/projects/DCS-EFM-Project/tools/manual/img/rcd_all.png"
+  }
+ },
+ "left": {
+  "look": [
+   [
+    0.1,
+    0.22,
+    0.1
+   ],
+   [
+    0.3,
+    -0.42,
+    -0.36
+   ],
+   62
+  ],
+  "size": [
+   1400,
+   1100
+  ],
+  "samples": 48,
+  "screens": {
+   "MFI": "D:/projects/DCS-EFM-Project/tools/manual/img/mfi_all.png",
+   "UFCP": "D:/projects/DCS-EFM-Project/tools/manual/img/ufcp_all.png",
+   "RCD": "D:/projects/DCS-EFM-Project/tools/manual/img/rcd_all.png"
+  }
+ },
+ "right": {
+  "look": [
+   [
+    0.1,
+    0.22,
+    -0.1
+   ],
+   [
+    0.3,
+    -0.42,
+    0.36
+   ],
+   62
+  ],
+  "size": [
+   1400,
+   1100
+  ],
+  "samples": 48,
+  "screens": {
+   "MFI": "D:/projects/DCS-EFM-Project/tools/manual/img/mfi_all.png",
+   "UFCP": "D:/projects/DCS-EFM-Project/tools/manual/img/ufcp_all.png",
+   "RCD": "D:/projects/DCS-EFM-Project/tools/manual/img/rcd_all.png"
+  }
+ }
+}

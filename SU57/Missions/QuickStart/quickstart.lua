@@ -9,8 +9,8 @@ planes = {
         file = "Su-57 Caucasus Ready on the Ramp.miz",
     },
     {
-        name = _("Runway Takeoff"),
-        file = "Su-57 Caucasus Runway Takeoff.miz",
+        name = _("Takeoff"),
+        file = "Su-57 Caucasus Takeoff.miz",
     },
     {
         name = _("Free Flight"),
@@ -21,55 +21,43 @@ planes = {
         file = "Su-57 Caucasus Landing.miz",
     },
     {
-        name = _("BFM vs F-15C"),
-        file = "Su-57 Caucasus BFM vs F-15C.miz",
+        name = _("Dogfight vs F-15C"),
+        file = "Su-57 Caucasus Dogfight vs F-15C.miz",
     },
     {
         name = _("BVR vs 2x F-15C"),
         file = "Su-57 Caucasus BVR vs 2x F-15C.miz",
     },
     {
+        name = _("Navigation Flight"),
+        file = "Su-57 Caucasus Navigation Flight.miz",
+    },
+    {
+        name = _("Night ILS Landing"),
+        file = "Su-57 Caucasus Night ILS Landing.miz",
+    },
+    {
+        name = _("Emergency Return"),
+        file = "Su-57 Caucasus Emergency Return.miz",
+    },
+    {
+        name = _("Short Landing"),
+        file = "Su-57 Caucasus Short Landing.miz",
+    },
+    {
+        name = _("Bombing Range"),
+        file = "Su-57 Caucasus Bombing Range.miz",
+    },
+    {
+        name = _("Air Refuelling"),
+        file = "Su-57 Caucasus Air Refuelling.miz",
+    },
+    {
+        name = _("SEAD vs SA-6"),
+        file = "Su-57 Caucasus SEAD vs SA-6.miz",
+    },
+    {
         name = _("S-70 Wingman"),
-        file = "Su-57 S-70 Wingman.miz",
-    },
-    {
-        name = _("Training - Autopilot and Navigation"),
-        file = "Su-57 Training Autopilot.miz",
-    },
-    {
-        name = _("Training - ILS Approach"),
-        file = "Su-57 Training ILS Approach.miz",
-    },
-    {
-        name = _("Training - Emergencies"),
-        file = "Su-57 Training Emergencies.miz",
-    },
-    {
-        name = _("Training - Drag Chute Landing"),
-        file = "Su-57 Training Drag Chute.miz",
-    },
-    {
-        name = _("Training - Bombing"),
-        file = "Su-57 Training Bombing.miz",
-    },
-    {
-        name = _("Test - Options Preset"),
-        file = "Su-57 Test Options Preset.miz",
-    },
-    {
-        name = _("Test - Tanker"),
-        file = "Su-57 Test Tanker.miz",
-    },
-    {
-        name = _("Test - SAM Lane"),
-        file = "Su-57 Test SAM Lane.miz",
-    },
-    {
-        name = _("Test - Bay Release"),
-        file = "Su-57 Test Bay Release.miz",
-    },
-    {
-        name = _("Test - AI vs AI"),
-        file = "Su-57 Test AI vs AI.miz",
+        file = "Su-57 Caucasus S-70 Wingman.miz",
     },
 }

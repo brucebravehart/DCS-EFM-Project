@@ -16,6 +16,7 @@ end
 local MECH = {
 	{ get = function() return getp("FM_GEAR") end,     loop = "su57_mech_gear",   stop = "su57_mech_thump" },
 	{ get = function() return getp("FM_BAY_MAIN") end, loop = "su57_mech_bay",    stop = "su57_mech_clunk" },
+	{ get = function() return getp("FM_BAY_REAR") end, loop = "su57_mech_bay",    stop = "su57_mech_clunk" },
 	{ get = function() return getp("FM_BAY_SIDE") end, loop = "su57_mech_bay",    stop = "su57_mech_clunk" },
 	{ get = function() return ext_arg(38) end,         loop = "su57_mech_canopy", stop = "su57_mech_clunk" },
 	{ get = function() return ext_arg(21) end,         loop = "su57_mech_hyd" },

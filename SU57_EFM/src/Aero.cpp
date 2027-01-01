@@ -50,16 +50,16 @@ AeroOutput Aero::compute(const AeroInput& in, double dt, bool advance) {
         alpha_prev_ = in.alpha;
     }
     double tc = cbar / V;
-    double astar = a_star(M) + in.flap * dastar_flap + in.levcon * dastar_levcon;
+    double astar = a_star(M) + in.flap * dastar_flap + in.levcon * dastar_levcon, ddl = in.dlev * dastar_levcon;
     double xL = xL_, xR = xR_;
     if (advance && dt > 0) {
         double tau = std::max(tau1_c * tc, 0.02);
         double lag = tau2_c * tc * adot;
-        xL += (x0(deg(aL - lag), astar - wing_bias_deg) - xL) * std::min(1.0, dt / tau);
-        xR += (x0(deg(aR - lag), astar) - xR) * std::min(1.0, dt / tau);
+        xL += (x0(deg(aL - lag), astar + ddl - wing_bias_deg) - xL) * std::min(1.0, dt / tau);
+        xR += (x0(deg(aR - lag), astar - ddl) - xR) * std::min(1.0, dt / tau);
         xL_ = xL; xR_ = xR;
     }
-    HalfWing L = halfWing(aL, xL, M, in.flap, in.levcon), R = halfWing(aR, xR, M, in.flap, in.levcon);
+    HalfWing L = halfWing(aL, xL, M, in.flap, in.levcon + in.dlev), R = halfWing(aR, xR, M, in.flap, in.levcon - in.dlev);
     L.CL *= in.wingL; R.CL *= in.wingR; L.CD *= 0.5 + 0.5 * in.wingL; R.CD *= 0.5 + 0.5 * in.wingR;
     double kx = 0.5 * (L.kx + R.kx);
     double A = std::fabs(in.alpha);
@@ -76,7 +76,7 @@ AeroOutput Aero::compute(const AeroInput& in, double dt, bool advance) {
 
     double pb = in.p * b / (2 * V), rb = in.r * b / (2 * V), qc = in.q * cbar / (2 * V);
     double fin = 1.0 - 0.6 * smoothstep(rad(25), rad(50), A);   // fins blanketed at high alpha
-    double Cm = Cm0 + Cm_dh * in.dh * ctrl + Cmq * qc - 1.5 * adot * cbar / (2 * V)
+    double Cm = Cm0 + dCm_levcon * in.levcon + Cm_dh * in.dh * ctrl + Cmq * qc - 1.5 * adot * cbar / (2 * V)
               + Cm_sep * (1 - kx) / 0.75 * std::sin(2 * A) * sgn(in.alpha);
     double CY = CYb * in.beta + CY_dr * in.dr * ctrl * fin;
     double Cl = Clb(deg(A)) * ctrl * in.beta + Clp_body * pb + Clr * rb

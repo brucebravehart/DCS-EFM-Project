@@ -118,6 +118,14 @@ def fan_static(r):
     return m
 
 
+def radar_blocker(r):
+    """Grid of rings and plates ahead of the engine that hides the fan from radar."""
+    m = M()
+    for q in (.24, .46, .70, .985): m.lathe([(.13, r * q), (0, r * q), (0, r * q - .010), (.13, r * q - .010), (.13, r * q)], "SU57_FanCase", ax=(1, 0, 0), seg=40)
+    for ra, rb, n in ((.24, .46, 8), (.46, .70, 12), (.70, .985, 20)): blade_row(m, .065, r * ra, r * rb, n, .12, 0, 0, "SU57_FanCase", .05, 2)
+    return m
+
+
 def fan_rotor(r):
     m = blade_row(M(), .075, r * .30, r * .985, 31, .105, 28, 58, "SU57_Fan"); m.lathe([(.01, r * .30), (.13, r * .31)], "SU57_Fan", ax=(1, 0, 0), seg=32); return m
 
@@ -164,9 +172,6 @@ def nose_leg(dy, skin=None):
         m.lathe([(0, 0), (.0, .05), (.07, .082), (.10, .085), (.10, .076)], "SU57_Hub", (.09, -1.13, s * .145), (1, -.06, 0), 18)
         m.lathe([(0, .076), (.012, 0)], "SU57_Lens", (.185, -1.1355, s * .145), (1, -.06, 0), 18)
         m.tube((0, -1.11, 0), (.10, -1.11, s * .13), .016, "SU57_Strut", seg=8)
-    if skin:                                                                    # closes the aft end of the well when up, flush with the skin
-        g = [[(skin(3.60 - ly, abs(z)) - .007 - .12, ly, z) for z in np.linspace(-.30, .30, 9)] for ly in np.linspace(-.24, .41, 5)]
-        m.grid(g, "SU57_PaintBelly"); m.grid(g[::-1], "SU57_PaintBelly")
     m.hose([(-.05, .02, .07), (-.09, -.25, .09), (-.085, -.5, .085), (-.06, yb + .02, .08)], .010, "SU57_Tire")
     m.hose([(-.05, .02, -.05), (-.10, -.28, -.07), (-.08, -.52, -.07), (-.05, yb, -.06)], .008, "SU57_Steel")
     return m
@@ -255,6 +260,17 @@ def rear_deck():
     return m
 
 
+def glare_deck():
+    """Matt black deck between the glare shield and the windscreen frame (aircraft frame). It closes the view into the nose bay:
+    rows from the arch forward; edge = opening in the skin (half width, height), middle under the glare shield, then down to the skin."""
+    m = M(); rows = []
+    for x, w, ye, yc in ((6.20, .50, .57, .80), (6.32, .495, .56, .80), (6.42, .485, .555, .80), (6.48, .475, .56, .795), (6.56, .455, .575, .775), (6.64, .43, .59, .755), (6.72, .43, .58, .735), (6.80, .425, .575, .71), (6.86, .40, .58, .695), (6.91, .35, .60, .68), (6.95, .28, .63, .665), (6.99, .12, .64, .65)):
+        rows.append([(x, ye - .02 + (yc - ye + .02) * (1 - abs(q) ** 4) ** .8, w * q) for q in np.linspace(-1, 1, 25)])
+    m.grid(rows, "SU57_CptBlack")
+    for s in (1, -1): m.box((6.60, .762, s * .13), (.022, .006, .20), "SU57_CptPanel", (0, s * 8, -12), .3)            # demister slots
+    return m
+
+
 def wing_pylon(L, top, w=.058):
     """Pylon of length L from the wing (y = top) down to the store (y = 0), with ejector shoe, sway braces and lugs."""
     m = M(); rows = []
@@ -275,18 +291,52 @@ def wing_pylon(L, top, w=.058):
 def sensors(G):
     m = M(); sk = lambda x, z, up=True: float(G.section_surfaces(x, np.array([abs(z)]))[0 if up else 1][0])
     # infrared jammer turret on the spine behind the canopy
-    x, y = 3.86, sk(3.86, 0)
-    m.lathe([(-.06, .175), (.006, .172), (.014, .16), (.014, .135)], "SU57_PaintDark", (x, y, 0), (0, 1, 0), 28); m.ellipsoid((x, y + .012, 0), (.140, .040, .140), "SU57_White", 9, 24, 0, 90)
+    x, y = 3.66, sk(3.66, 0)
+    m.lathe([(-.06, .175), (.006, .172), (.014, .16), (.010, .02)], "SU57_PaintDark", (x, y, 0), (0, 1, 0), 28); m.ellipsoid((x, y + .008, 0), (.088, .055, .088), "SU57_Sensor", 9, 24, 0, 90)
     for s in (1, -1):                                                   # raised cooling scoop ahead of each engine cover
         x, z = -4.25, 1.02; y = sk(x, z); m.ellipsoid((x - .03, y, s * z), (.13, .045, .075), "SU57_White", 8, 14); m.box((x + .085, y + .012, s * z), (.03, .045, .085), "SU57_Dark")
+    x, y = 6.35, sk(6.35, 0, False)                                     # the second jammer turret, under the nose
+    m.lathe([(-.03, .150), (.008, .147), (.016, .136), (.012, .02)], "SU57_PaintDark", (x, y, 0), (0, -1, 0), 28); m.ellipsoid((x, y - .010, 0), (.075, .050, .075), "SU57_White", 9, 24, -90, 0)
     ic = G.IRST["c"]                                                    # housing under the search-and-track ball
     m.lathe([(-.18, .165), (.0, .150), (.045, .128), (.05, .11)], "SU57_PaintDark", (ic[0] - .01, ic[1] - .06, ic[2]), (0.12, 1, 0), 28)
     for s in (1, -1):                                                   # air data probes, angle-of-attack vanes
         x, z = 6.12, .78; y = sk(x, z, False) - .05
         m.tube((x, y - .02, s * z), (x - .02, y + .045, s * (z + .075)), .012, "SU57_Steel", seg=8); m.tube((x - .06, y + .045, s * (z + .075)), (x + .17, y + .045, s * (z + .075)), .010, "SU57_Steel", .006, 8)
         x, z = 6.02, .74; y = sk(x, z, False); m.lathe([(0, .035), (.012, .03), (.014, 0)], "SU57_Steel", (x, y - .004, s * z), (0, .8, s * .6), 14); m.box((x - .03, y - .03, s * (z + .01)), (.06, .05, .008), "SU57_Steel", (s * 30, 0, 0))
-        x, z = 3.50, .21; y = sk(x, z); m.lathe([(0, .05), (.02, .046), (.03, .03), (.032, 0)], "SU57_White", (x, y - .004, s * z), (0, 1, s * .3), 14)
+        x, z = 3.34, .21; y = sk(x, z); m.lathe([(0, .05), (.02, .046), (.03, .03), (.032, 0)], "SU57_White", (x, y - .004, s * z), (0, 1, s * .3), 14)
+    def plate(cx, cz, pts, t, mat, top=True):                           # thin antenna cover following the skin
+        G_ = [[(cx + a * k, sk(cx + a * k, cz + b * k, top) + (t if top else -t) * h, cz + b * k) for a, b in pts + pts[:1]] for k, h in ((1.04, -1), (1, .6), (.86, 1), (.45, 1), (.02, 1))]
+        m.grid(G_, mat)
+    hexa = lambda r: [(r * math.cos(a), r * math.sin(a)) for a in np.arange(6) * math.pi / 3]
+    for x, z in ((8.02, 0), (7.74, -.31), (7.74, .42)): plate(x, z, hexa(.105), .006, "SU57_PaintLight")      # AIST-50 antennas ahead of the windscreen
+    y = sk(4.02, 0); m.lathe([(-.02, .135), (.008, .132), (.014, .11), (.015, 0)], "SU57_PaintLight", (4.02, y, 0), (0, 1, 0), 28)      # satellite antenna
+    sq = lambda r: [(r, r), (r, -r), (-r, -r), (-r, r)]                 # ultraviolet warning sensor on the back: low pyramid with a dark window
+    plate(-5.05, 0, sq(.17), .030, "SU57_PaintLight"); y = sk(-5.05, 0) + .031; m.box((-5.05, y, 0), (.13, .010, .13), "SU57_Sensor")
+    y = G.belly_y(1.58, 2.60); m.box((1.60, y + .015, -2.60), (.09, .035, .055), "SU57_Sensor", (0, 0, 18))      # landing sensor window, tip of the left side bay
     return m
+
+
+def irst_shield(r):
+    """Coated back of the search-and-track ball: a half shell just outside it, behind the glass while the sensor works."""
+    m = M(); q = r * 1.03; T = np.linspace(-.15, math.pi / 2, 10); P = np.linspace(math.pi * .5, math.pi * 1.5, 17)
+    m.grid([[(q * math.cos(t) * math.cos(f), q * math.sin(t), q * math.cos(t) * math.sin(f)) for f in P] for t in T], "SU57_PaintDark")
+    return m
+
+
+GUN_C = (3.80, .045, .905)          # GSh-30-1: axis of the fairing at the right LEVCON root, at the joint of the turning nose
+
+
+def gun_fairing():
+    """(fixed part, turning nose), relative to GUN_C. Closed, the nose hides the muzzle; it turns about its long axis into the hull."""
+    m = M(); cap = M(); R = .098
+    m.lathe([(-1.15, .004), (-1.0, .030), (-.80, .062), (-.55, .088), (-.30, R), (0, R), (0, .088), (-.10, .088)], "SU57_PaintLight", ax=(1, 0, 0), seg=36)
+    m.lathe([(-.10, .088), (-.10, 0)], "SU57_Dark", ax=(1, 0, 0), seg=28)
+    m.lathe([(-.10, .024), (.13, .024), (.13, .016), (.02, .015), (.02, 0)], "SU57_Steel", ax=(1, 0, 0), seg=18)
+    for k in range(5):                                                  # louvres that let the gas out
+        x = -.12 - .055 * k
+        for a0 in (28, 122): m.grid([[(x - d - .4 * abs(t - .5) * .02, (R + .0015) * math.sin(math.radians(a0 + 30 * t)), (R + .0015) * math.cos(math.radians(a0 + 30 * t))) for t in np.linspace(0, 1, 6)] for d in (0, .022)], "SU57_Dark")
+    rows = [[(x, r * math.sin(a), r * math.cos(a)) for a in np.linspace(0, math.pi, 21)] for x, r in ((.003, R), (.08, .095), (.16, .083), (.23, .063), (.29, .037), (.325, .015), (.335, .001))]
+    cap.grid(rows, "SU57_PaintLight"); return m, cap
 
 
 def wicks(points, length=.08):

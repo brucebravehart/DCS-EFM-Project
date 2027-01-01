@@ -4,6 +4,8 @@
 livery = {
 	{ "SU57_Airframe", DIFFUSE, "su57_airframe_diff", false },
 	{ "SU57_Wings", DIFFUSE, "su57_wings_diff", false },
+	{ "SU57_Airframe", ROUGHNESS_METALLIC, "su57_airframe_RoughMet", false },      -- painted engine cowls
+	{ "SU57_Airframe", NORMAL_MAP, "su57_airframe_nrm", false },
 }
 name = "VKS pixel grey, red 52"
 countries = { "RUS" }

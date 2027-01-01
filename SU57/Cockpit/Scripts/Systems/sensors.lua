@@ -9,7 +9,7 @@
 --   SENS_MWS / SENS_DL / SENS_IRST  0 not fitted (SU57/features.lua), 1 off, 2 on, 3 not available, 4 receive only
 --   MWS_S<i>_VIS / _X / _Y / _DEG (ring = 1, urgent near the centre), MWS_WARN (blinking), MWS_CLOCK, MWS_CLOSE (starts the
 --   dispenser program in CM AUTO, weapon_system.lua), DL_S<i>_VIS / _X / _Y / _IFF / _DIR (map, ring 0.72),
---   DL_COUNT, IRST_S<i>_VIS / _DEG (map strobe) / _HX / _HY (HUD units), IRST_COUNT
+--   DL_COUNT, IRST_S<i>_VIS / _DEG (map strobe) / _IFF / _HX / _HY (HUD units), IRST_COUNT
 dofile(LockOn_Options.script_path .. "Systems/common.lua")
 dofile(LockOn_Options.script_path .. "Systems/nav_math.lua")
 
@@ -107,6 +107,33 @@ local function datalink()
 	setp("DL_COUNT", count)
 end
 
+-- Who is that heat source? The name comes from a data-link or radar track on the same bearing (within 1.5 deg), so it also
+-- works with our own radar silent, as long as the link has the aircraft. 0 unknown, 1 friend, 2 hostile.
+local function identify(az)
+	local best, who = math.rad(1.5), 0
+	local function try_track(a, iff)
+		local d = math.abs((a - az + math.pi) % (2 * math.pi) - math.pi)
+		if iff > 0.5 and d < best then best, who = d, iff end
+	end
+	if sensor and getp("DL_COUNT") > 0 then
+		local n, _, e = sensor.getSelfCoordinates()
+		local hdg = math.rad(getp("FM_HEADING"))
+		for i = 1, N_DL do
+			local d = "DL_T" .. i .. "_"
+			if getp(d .. "VIS") > 0.5 then
+				local dn, de = getp(d .. "N") - n, getp(d .. "E") - e
+				local c, s = math.cos(hdg), math.sin(hdg)
+				try_track((math.atan2 or math.atan)(-dn * s + de * c, dn * c + de * s), getp(d .. "IFF"))
+			end
+		end
+	end
+	for i = 1, 20 do
+		local c = "RDR_C" .. i .. "_"
+		if getp(c .. "VIS") > 0.5 then try_track(getp(c .. "AZ"), getp(c .. "IFF")) end
+	end
+	return who
+end
+
 local function irst()
 	local ok = switch("IRST", ir_on and 1 or 0)
 	local count = 0
@@ -116,6 +143,7 @@ local function irst()
 		if vis then
 			count = count + 1
 			local az, el = getp(c .. "AZ"), getp(c .. "EL")
+			setp(s .. "IFF", identify(az))
 			setp(s .. "DEG", math.deg(az)); setp(s .. "HX", az / HUD_UNIT); setp(s .. "HY", el / HUD_UNIT)
 		end
 		setp(s .. "VIS", vis and 1 or 0)
@@ -129,10 +157,10 @@ function update()
 	missile_warning(); datalink(); irst()
 	if not told and t > 8 then
 		told = true
-		for name, what in pairs({ MWS = "MISSILE WARNING", DL = "DATA LINK", IRST = "IRST" }) do
+		for name, what in pairs({ MWS = tr("Missile warning"), DL = tr("Data link"), IRST = tr("Infrared search") }) do
 			local st = getp("NAT_" .. name .. "_STATE")
-			if st == 2 then user_message("Su-57: missile warning, data link and IRST are off: this DCS version is not the one they were made for.", 12); break
-			elseif st == 3 then user_message("Su-57: " .. what .. " failed and stays off until DCS is restarted.", 12) end
+			if st == 2 then user_message(tr("Missile warning, data link and infrared search are off: they need an update for this DCS version. Everything else works."), 12); break
+			elseif st == 3 then user_message(what .. ": " .. tr("switched off after an error. It works again after a restart of DCS."), 12) end
 		end
 	end
 end

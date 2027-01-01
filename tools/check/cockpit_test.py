@@ -28,8 +28,10 @@ function get_aircraft_draw_argument_value(n) return ARGS[n] or 0 end
 function get_cockpit_draw_argument_value() return 0 end
 function print_message_to_user(t) msgs[#msgs + 1] = t end
 function dispatch_action(_, c) dispatched[#dispatched + 1] = c end
-function get_plugin_option_value() return nil end
-function get_aircraft_property() return nil end
+OPT = nil
+function get_plugin_option_value() return OPT end
+PROP = nil
+function get_aircraft_property() return PROP end
 function get_absolute_model_time() return 9 * 3600 + 15 * 60 + 7 end
 function create_sound_host() return { create_sound = function(_, n) return {
 	play_once = function() played[#played + 1] = n end, play_continue = function() looping[n] = true end,
@@ -70,11 +72,42 @@ class Dev:
     def list(self, name): return list(self.lua.globals()[name].values())
 
 
+def test_hints():
+    """A control that does nothing says why: once, and only while the player wants hints."""
+    last = lambda d: (d.list("msgs") or [None])[-1]
+    d = Dev("weapon_system.lua", "PV.ELEC_DC = 1; PV.FM_WOW = 1; LockOn_Options.init_conditions = { birth_place = 'GROUND_COLD' }")
+    d("press('WeaponRelease')"); check("hint: on the ground", last(d), "Weapons are locked while the jet is on the ground")
+    d("PV.FM_WOW = 0; press('WeaponRelease')"); check("hint: safe", last(d), "Master arm is SAFE")
+    n = len(d.list("msgs")); d("press('WeaponRelease')"); check("hint: not repeated at once", len(d.list("msgs")), n)
+    d("press('MasterArm'); press('WeaponRelease')"); check("hint: nothing loaded", last(d), "No missiles or bombs left")
+    d("press('CMDispense')"); check("hint: dispenser off", last(d), "Countermeasures switch is OFF")
+    d = Dev("weapon_system.lua", "OPT = 0"); d("press('WeaponRelease')"); check("hints switched off", len(d.list("msgs")), 0)
+    d = Dev("engine_apu.lua", "LockOn_Options.init_conditions = { birth_place = 'GROUND_COLD' }"); d("press('EngStartL')"); check("hint: no battery", last(d), "No electrical power: battery is OFF")
+    d("PV.ELEC_DC = 1; press('EngStartL')"); check("hint: master off", last(d), "Left engine master is OFF")
+    d("press('EngMasterL'); press('EngStartL')"); check("hint: pump off", last(d), "Left fuel pump is OFF")
+    d("press('FuelPumpL'); press('EngStartL')"); check("hint: no air", last(d), "No air for the start: wait until the APU is running")
+    n = len(d.list("msgs")); d("PV.FM_APU_RPM = 1; press('EngStartL'); update()"); check("start works: no hint", (len(d.list("msgs")), d.p("ENG_START_L")), (n, 1))
+    d("PV.FM_AUTO_SEQ = 1; update()"); check("autostart announced", last(d), "Autostart in progress. Keep the throttles at idle.")
+    d("PV.FM_AUTO_SEQ = 0; update()"); check("autostart done", last(d), "Autostart complete. Both engines are running.")
+    d = Dev("flight_aids.lua", "PV.FM_WOW = 1"); d("press('APAlt'); steps(6)"); check("hint: autopilot on the ground", last(d), "The autopilot works only in flight")
+    d = Dev("flight_aids.lua", "PV.ELEC_DC = 1"); d("press('APAlt'); PV.FM_AP_MODE = 2; steps(6)"); check("autopilot engaged: no hint", len(d.list("msgs")), 0)
+    d = Dev("radar.lua", "PV.ELEC_DC = 1; PV.ELEC_AC = 1; LockOn_Options.init_conditions = { birth_place = 'GROUND_COLD' }")
+    d("press('RadarLock')"); check("hint: radar off", last(d), "The radar is not transmitting: switch it ON")
+    d("press('RadarPower'); press('RadarPower'); press('RadarLock')"); check("hint: empty scope", last(d), "No target under the radar cursor")
+
+
+def test_language():
+    """Options page: 1 Russian, 2 English, 3 as DCS's avionics language."""
+    for opt, dcs, en in ((1, "english", 0), (2, "native", 1), (3, "english", 1), (3, "native", 0)):
+        d = Dev("mfi_left.lua", f"OPT = {opt}; LockOn_Options.avionics_language = '{dcs}'"); d("update()"); check(f"language option {opt}, DCS {dcs}", d.p("COCKPIT_LANG_EN"), en)
+
+
 def test_warning():
     d = Dev("warning_system.lua", "PV.ELEC_DC = 1; PV.ELEC_AC = 1; PV.FM_FAIL_ENG_L = 1; PV.FM_FUEL = 5000; PV.FM_RPM_L = 80;"
             "PV.FM_RPM_R = 80; PV.ELEC_GEN_L = 1; PV.ELEC_GEN_R = 1")
     d("steps(20)")
     check("left engine failure: one pilot message", len(d.list("msgs")), 1)
+    check("message on the display pages", (d.p("MFI_ALERT"), d.p("MFI_ALERT_W")), (3, 2)); d("press('MasterCaution'); steps(2)"); check("acknowledged: message gone", d.p("MFI_ALERT"), 0)
 
 
 def test_eject():
@@ -88,6 +121,10 @@ def test_hmd():
     d = Dev("hmd.lua", "PV.ELEC_AC = 1")
     d("SetCommand(2142, 0); SetCommand(2143, 0); steps(2)"); check("HMD hidden over the HUD", d.p("HMD_VIS"), 0)
     d("SetCommand(2142, 0.5); steps(2)"); check("HMD shown to the side", d.p("HMD_VIS"), 1)
+    d("SetCommand(2142, 0); SetCommand(2143, -0.25); steps(2)"); check("HMD hidden over the front panel", d.p("HMD_VIS"), 0)
+    d = Dev("hmd.lua", "PV.ELEC_AC = 1"); d("steps(2)"); check("HMD without head tracking: off", d.p("HMD_VIS"), 0)
+    d("SetCommand(device_commands.HMDToggle, 1); steps(2)"); check("HMD without head tracking: key shows it", d.p("HMD_VIS"), 1)
+    d("SetCommand(device_commands.HMDToggle, 1); steps(2)"); check("HMD without head tracking: key hides it", d.p("HMD_VIS"), 0)
 
 
 def test_radar():
@@ -107,6 +144,35 @@ def test_radar():
     check("HUD box at the target azimuth", d.p("HUD_TD_X"), 0.75, 0.03)
 
 
+def test_radar_lband():
+    d = Dev("radar.lua", """PV.ELEC_AC = 1; PV.ELEC_DC = 1; PV.FM_ALT = 6000; PV.MAP_RANGE_KM = 80
+        PV.RADAR_CONTACT_01_RANGE = 41000; PV.RADAR_CONTACT_01_AZIMUTH = math.rad(-88)
+        function tick() PV.RADAR_CONTACT_01_RANGE = PV.RADAR_CONTACT_01_RANGE - 5; update() end""")
+    d("tick(); tick()"); check("outside the nose sector: no track, a coarse L-band mark", (d.p("RDR_COUNT"), d.p("RDR_LB1_VIS")), (0, 1))
+    check("mark position", d.p("RDR_LB1_X"), -0.36, 0.001)
+    d("press('RadarLband'); tick()"); check("L-band off: no mark, IFF still on", (d.p("RDR_LB1_VIS"), d.p("RDR_IFF_ACTIVE")), (0, 1))
+    d("press('RadarLband'); press('RadarArrays'); press('RadarIFF'); tick()"); check("side arrays on: a real track, IFF off: unknown", (d.p("RDR_LB1_VIS"), d.p("RDR_COUNT"), d.p("RDR_C1_IFF")), (0, 1, 0))
+    d("press('RadarPower'); tick()"); check("radar off: nothing", d.p("RDR_LB1_VIS"), 0)
+
+
+def test_assistant():
+    d = Dev("assistant.lua", "PV.ELEC_AC = 1; PV.ELEC_DC = 1; PV.GUN_ROUNDS = 150; PV.FM_IAS = 800"); a = lambda: d.p("MFI_ADVICE")
+    d("steps(3)"); check("nothing to say", a(), 0)
+    d("PV.RDR_LOCK = 1; PV.RDR_L_IFF = 2; PV.HUD_WPN_TYPE = 7; PV.RDR_L_RANGE = 90; PV.RDR_RMAX = 60; PV.LAMP_MASTER_ARM = 1; steps(3)"); check("locked, too far: close in", a(), 13)
+    d("PV.RDR_IN_ZONE = 1; steps(3)"); check("in range: launch", a(), 12)
+    d("PV.LAMP_MASTER_ARM = 0; steps(3)"); check("master arm off: say so", a(), 11)
+    d("PV.RDR_L_IFF = 1; steps(20)"); check("a friend: no advice", a(), 0)
+    d("PV.RWR_LOCK = 1; steps(3)"); check("radar lock, dispensers off", a(), 4); d("PV.CM_MODE = 1; steps(20)"); check("then the jammer", a(), 5)
+    for deg, want, what in ((40, 1, "from ahead right: left"), (-40, 2, "from ahead left: right"), (140, 2, "from behind right: right"), (-140, 1, "from behind left: left"), (95, 3, "abeam: hold")):
+        d(f"PV.MWS_CLOSE = 1; PV.MWS_S1_DEG = {deg}; steps(20)"); check("missile " + what, a(), want)
+    d("PV.MFI_ALERT_W = 2; steps(1)"); check("red warning hides it", a(), 0); d("PV.MFI_ALERT_W = 0; PV.MWS_CLOSE = 0; PV.RWR_LOCK = 0; steps(20)"); check("all clear", a(), 0)
+    d("PV.RALT_VALID = 1; PV.RALT_M = 250; PV.FM_IAS = 350; PV.FM_VVI = -4; steps(3)"); check("low, slow, sinking: gear down", a(), 6)
+    d("PV.GEAR_STATE = 2; PV.FM_WOW = 1; PV.FM_IAS = 230; PV.FM_THROTTLE = 0; steps(20)"); check("landing roll: chute", a(), 8)
+    d = Dev("assistant.lua", "SU57_FEATURES = {}; PV.ELEC_AC = 1; PV.MWS_CLOSE = 1"); d("steps(3)"); check("switched off in features.lua", d.p("MFI_ADVICE"), 0)
+    d = Dev("engine_apu.lua", "PROP = 2; PV.ELEC_DC = 1"); d("steps(1)"); check("mission option AL-51F1", d.p("ENG_AL51"), 1)
+    d = Dev("engine_apu.lua", "PV.ELEC_DC = 1"); d("steps(1)"); check("default AL-41F1", d.p("ENG_AL51"), 0)
+
+
 def test_mission_route():
     d = Dev("map.lua", "PV.ELEC_AC = 1; PV.NAV_WP = 2"); d("steps(2)"); check("map shows waypoint 2 as steerpoint", d.p("MAP_WP2_SP"), 1)
     d = Dev("nav.lua", "PV.ELEC_DC = 1; LockOn_Options.init_conditions.birth_place = 'GROUND_COLD'")
@@ -119,6 +185,8 @@ def test_mission_route():
             " { type = BEACON_TYPE_TACAN, callsign = 'FAR', channel = 5, position = { 390000, 10, 0 } } }]]); f:close(); "
             "function get_terrain_related_data(k) if k == 'beacons' then return BCN end return old(k) end")
     d("steps(2)"); check("nearest beacon picked", (d.p("BCN_NAME"), d.p("BCN_RANGE_KM")), ("BBB", 20))
+    d("press('GlonassToggle'); steps(36000)"); check("no satellites: 1.85 km/h drift", round(d.p("INS_ERR_KM"), 2), 1.85)
+    d("press('GlonassToggle'); steps(200)"); check("satellites back: error gone", (d.p("NAV_SAT"), d.p("INS_ERR_KM")), (1, 0))
     d("press('TacanNext'); steps(1)"); check("next beacon: TACAN 31, east", (d.p("BCN_NAME"), d.p("BCN_CH"), d.p("BCN_BRG")), ("AAA", 31, 90))
     d("press('TacanNext'); steps(1)"); check("beyond line of sight left out, wraps", d.p("BCN_NAME"), "BBB")
     d("press('TacanPrev'); steps(1)"); check("previous wraps back", d.p("BCN_NAME"), "AAA")
@@ -127,6 +195,30 @@ def test_mission_route():
     d("press('Stopwatch'); steps(650)"); check("stopwatch 65 s", (d.p("SW_VIS"), d.p("SW_M"), d.p("SW_S")), (1, 1, 5))
     d("press('Stopwatch'); steps(50)"); check("stopwatch stopped", (d.p("SW_M"), d.p("SW_S")), (1, 5))
     d("press('Stopwatch'); steps(1)"); check("stopwatch reset and hidden", (d.p("SW_VIS"), d.p("SW_M"), d.p("SW_S")), (0, 0, 0))
+
+
+def test_options():
+    """DCS hands an unticked checkbox over as the number 0, which is true in Lua (thrust vectoring was off until 0.16.0)."""
+    for v, want in (("0", False), ("false", False), ("nil", False), ("1", True), ("true", True)):
+        d = Dev("flight_aids.lua", f"PROP = {v}"); d("PV.R = aircraft_flag('X') and 1 or 0"); check(f"mission option {v}", d.p("R"), int(want))
+    for v, want in (("0", False), ("false", False), ("nil", True), ("1", True), ("true", True)):
+        d = Dev("flight_aids.lua", f"OPT = {v}"); d("PV.R = plugin_flag('X', true) and 1 or 0"); check(f"player option {v} (default on)", d.p("R"), int(want))
+    d = Dev("fcs_panel.lua", "PROP = 0; PV.ELEC_DC = 1"); d("steps(3)"); check("box not ticked: thrust vectoring on", d.p("FCS_TVC_OFF") or 0, 0)
+
+
+def test_mfi():
+    d = Dev("mfi_common.lua", "SIDE = 'R'; PV.ELEC_AC = 1; PV.FM_WOW = 1"); page = lambda: d.p("MFI_R_PAGE")
+    d("steps(2)"); check("right display, engines off: engine page", page(), 0)
+    d("PV.FM_ENG_STATE_L = 3; PV.FM_ENG_STATE_R = 3; steps(12)"); check("both engines running: flight page", (page(), d.p("MFI_AUTO")), (1, 1))
+    d("PV.FM_WOW = 0; PV.LAMP_MASTER_ARM = 1; steps(12)"); check("master arm in the air: stores page", page(), 2)
+    d("SetCommand(device_commands.MFIRSelect, 0.8); steps(30)"); check("the pilot's own page stays", (page(), d.p("MFI_AUTO")), (7, 0))
+    d("PV.MFI_THREAT = 2; steps(3)"); check("missile launch: EW page", page(), 3)
+    d("PV.MFI_THREAT = 0; steps(20)"); check("stays a moment", page(), 3); d("steps(30)"); check("then back to the pilot's page", page(), 7)
+    d("PV.MFI_ALERT_W = 2; steps(2)"); check("red warning: caution page", page(), 5)
+    d("SetCommand(device_commands.MFIRSelect, 0.2); steps(60)"); check("page key leaves it", page(), 1)
+    d = Dev("mfi_common.lua", "SIDE = 'L'; PV.ELEC_AC = 1; PV.RDR_C1_R = 71300; PV.FM_OXY_S = 600; ARGS[91] = 0.5; ARGS[90] = 0.38"); d("PV.RWR_LAUNCH_RAW = 1; steps(3)")
+    check("left display never changes by itself", d.p("MFI_L_PAGE"), 6)
+    check("page values", (d.p("MFI_C1_KM"), d.p("MFI_OXY"), d.p("MFI_TVC_LY"), d.p("MFI_NZA_R"), d.p("MFI_THREAT")), (71.3, 10, 0.5, 38, 2))
 
 
 LOAD = "\n".join([f"for _, n in ipairs({{5, 6, 7, 8}}) do STATIONS[n] = {{ count = 1, CLSID = '{FAB500}' }} end",
@@ -154,9 +246,30 @@ def test_weapons():
     d("steps(45)"); check("doors close after 2 s", d.p("WPN_BAY_MAIN_CMD"), 0)
     d("OWN = { 0, 3000, 0, 200, 0, 0 }; PV.FM_PITCH = 0; PV.FM_AGL = 3000; PV.FM_BAY_MAIN = 0; steps(3)")
     check("level flight: pipper held at the HUD edge", (d.p("HUD_CCIP_OFF"), round(d.p("HUD_CCIP_Y"), 2)), (1, -0.78))
-    d("PV.FM_WOW = 1; press('JettisonSel'); PV.FM_BAY_MAIN = 1; steps(3)"); check("no jettison on the ground", len(launched(d)), 1)
+    d("PV.FM_WOW = 1; press('JettisonSel'); PV.FM_BAY_MAIN = 1; PV.FM_BAY_REAR = 1; steps(3)"); check("no jettison on the ground", len(launched(d)), 1)
     d("PV.FM_WOW = 0; release_key('MasterArm'); press('JettisonSel'); steps(2)")
     check("selective jettison, arm safe: only station 6", launched(d)[1:], ["emergency_jettison(5)"])
+
+
+def test_manual_bays():
+    d = Dev("weapon_system.lua", LOAD); bays = lambda: tuple(d.p(f"WPN_BAY_{b}_CMD") for b in ("MAIN", "REAR", "SIDE"))
+    d("steps(3)"); check("bays closed at the start", bays(), (0, 0, 0))
+    d("press('BayToggle'); steps(100)"); check("all bays opened by hand stay open", (bays(), d.p("WPN_BAY_MAN")), ((1, 1, 1), 1))
+    d("press('BaySideToggle'); steps(2)"); check("side bays closed by hand", bays(), (1, 1, 0))
+    d("SetCommand(device_commands.WeaponMode, 0.5); press('MasterArm'); steps(3); PV.FM_BAY_MAIN = 1; press('WeaponRelease'); steps(2)"); check("release from a bay that is already open", launched(d), ["launch_station(4)"])
+    d("steps(60)"); check("and it stays open afterwards", bays(), (1, 1, 0))
+    d("press('BayToggle'); steps(45)"); check("closed by hand", (bays(), d.p("WPN_BAY_MAN")), ((0, 0, 0), 0))
+    d("SetCommand(device_commands.BayDoors, 0.5); steps(2)"); check("switch in the middle: main bays", bays(), (1, 1, 0))
+    d("SetCommand(device_commands.BayDoors, 1); steps(2)"); check("switch up: all", bays(), (1, 1, 1)); d("SetCommand(device_commands.BayDoors, 0); steps(2)"); check("switch down: closed", bays(), (0, 0, 0))
+
+
+def test_rear_bay():
+    d = Dev("weapon_system.lua", LOAD + "; STATIONS[5] = nil; STATIONS[8] = nil; STATIONS[7] = nil")
+    d("SetCommand(device_commands.WeaponMode, 0.5); press('MasterArm'); steps(3); press('WeaponRelease'); steps(5)")
+    check("bomb of station 6: only the rear bay opens", (d.p("WPN_SELECTED"), d.p("WPN_BAY_MAIN_CMD"), d.p("WPN_BAY_REAR_CMD"), launched(d)), (6, 0, 1, []))
+    d("PV.FM_BAY_REAR = 1; steps(1)"); check("then it drops", launched(d), ["launch_station(5)"]); d("steps(45)"); check("rear doors close", d.p("WPN_BAY_REAR_CMD"), 0)
+    d = Dev("weapon_system.lua", "PV.ELEC_DC = 1"); d("press('ChaffOnce'); press('ChaffOnce'); press('ChaffOnce'); press('ChaffOnce')")
+    check("three dispensers in turn", [c for c in d.list("calls") if "chaff" in c and "drop" in c], ["drop_chaff(1,1)", "drop_chaff(1,2)", "drop_chaff(1,0)", "drop_chaff(1,1)"])
 
 
 def test_auto_release():
@@ -206,9 +319,15 @@ def test_systems():
     d = Dev("mfi_common.lua", "SIDE = 'L'; PV.ELEC_AC = 1"); d("SetCommand(device_commands.MFILSelect, 0.8); SetCommand(device_commands.MFILSelect, 0); update()")
     check("direct page key: radar", d.p("MFI_L_PAGE"), 7)
     d = Dev("hud.lua", "PV.ELEC_AC = 1; PV.FM_IAS = 1000; PV.FM_ALT = 1000; function get_plugin_option_value(_, n) return n == 'units' and 2 or nil end")
+    q = Dev("mfi_common.lua", "SIDE = 'L'; PV.ELEC_AC = 1"); q("update()"); check("displays start bright by day", q.p("MFI_DIM"), 0)
+    q("SetCommand(device_commands.MFIBrightDown, 1); update()"); check("display brightness one step down", round(q.p("MFI_DIM"), 2), 0.2)
+    q("SetCommand(device_commands.MFIBright, 0); update()"); check("display knob at zero is still readable", round(q.p("MFI_DIM"), 2), 0.96)
+    q("SetCommand(device_commands.MFIBrightCycle, 1); update()"); check("day / night key", q.p("MFI_DIM"), 0)
+    q = Dev("mfi_common.lua", "SIDE = 'L'; PV.ELEC_AC = 1; function get_absolute_model_time() return 23 * 3600 end"); q("update()"); check("displays start dim at night", q.p("MFI_DIM"), 0.75)
     d("update()"); check("imperial units", (round(d.p("DISP_IAS")), round(d.p("DISP_ALT"))), (540, 3281))
     d = Dev("weapon_system.lua", "PV.ELEC_DC = 1"); d("SetCommand(84, 1); steps(40); SetCommand(85, 1); steps(5)")
-    check("2 s of gun fire", d.p("GUN_ROUNDS"), 100)
+    check("2 s of gun fire", d.p("GUN_ROUNDS"), 100); check("gun port open", d.p("WPN_GUN_DOOR"), 1)
+    d("steps(20)"); check("gun port shut 1 s later", d.p("WPN_GUN_DOOR"), 0)
     d("CockpitEvent('WeaponRearmComplete'); steps(1)"); check("rearmed", d.p("GUN_ROUNDS"), 150)
 
 
@@ -315,6 +434,7 @@ def test_sensors():
     d("press('DatalinkMode'); steps(1)"); check("data link receive only", (d.p("NAT_DL"), d.p("SENS_DL")), (1, 4))
     d("PV.IRST_T1_VIS = 1; PV.IRST_T1_AZ = 0.065; PV.IRST_T1_EL = -0.013; steps(1)")
     check("IRST contact on the HUD", d.p("IRST_S1_HX"), 0.5, 1e-6); check("IRST strobe", d.p("IRST_S1_DEG"), 3.724, 0.01)
+    d("PV.RDR_C1_VIS = 0; PV.DL_T1_E = 1300; steps(1)"); check("link track on the same bearing names it", d.p("IRST_S1_IFF"), 1); d("PV.DL_T1_E = 9000; steps(1)"); check("other bearing: unknown", d.p("IRST_S1_IFF"), 0)
     d("PV.NAT_IRST_STATE = 2; steps(100)"); check("other DCS version: N/A, one message", (d.p("SENS_IRST"), len(d.list("msgs"))), (3, 1))
     d("PV.ELEC_AC = 0; steps(1)"); check("no power: all off", [d.p("NAT_MWS"), d.p("NAT_DL"), d.p("NAT_IRST")], [0, 0, 0])
     d = Dev("sensors.lua", "SU57_FEATURES = {};" + on); d("steps(3)")
@@ -322,7 +442,7 @@ def test_sensors():
     d = Dev("weapon_system.lua", "PV.ELEC_DC = 1; PV.ELEC_AC = 1"); d("steps(5)")
 
 
-for t in (test_sensors, test_warning, test_eject, test_hmd, test_radar, test_mission_route, test_weapons, test_auto_release, test_systems, test_inputs, test_inputs_with_dcs, test_switch_keys, test_mech_sounds):
+for t in (test_options, test_mfi, test_sensors, test_hints, test_language, test_warning, test_eject, test_hmd, test_radar, test_radar_lband, test_assistant, test_mission_route, test_weapons, test_manual_bays, test_rear_bay, test_auto_release, test_systems, test_inputs, test_inputs_with_dcs, test_switch_keys, test_mech_sounds):
     print(f"-- {t.__name__[5:]}"); t()
 print("cockpit test:", "PASS" if not fails else f"{fails} FAILED")
 sys.exit(bool(fails))

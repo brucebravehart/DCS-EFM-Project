@@ -63,6 +63,7 @@ function update()
 	setp("MAP_RANGE_KM", RANGES[range_i])
 	if not (sensor and ac_power()) then hide("MAP_WP", N_WP); hide("MAP_AF", N_AF); return end
 	local n, _, e = sensor.getSelfCoordinates()
+	n, e = n + getp("INS_DN"), e + getp("INS_DE")              -- where the navigation system thinks the jet is
 	local hdg = getp("FM_HEADING")
 	local nx, ny = NAV.map_xy(0, 0, 1, 0, hdg, 1, R)            -- a point due north at full scale
 	setp("MAP_N_X", nx); setp("MAP_N_Y", ny)

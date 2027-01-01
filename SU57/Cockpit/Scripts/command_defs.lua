@@ -40,7 +40,7 @@ device_commands = {
 	-- 0.7.0: fire handles, crossfeed, fuel dump, refuelling probe, flood light, EW panel, direct MFI page keys
 	FireHandleL = counter(), FireHandleR = counter(), Crossfeed = counter(), FuelDump = counter(), Probe = counter(),
 	FloodLight = counter(), RWRPower = counter(), RWRVolume = counter(), CMProgram = counter(),
-	MFILSelect = counter(), MFIRSelect = counter(), TacanNext = counter(), TacanPrev = counter(),
+	MFILSelect = counter(), MFIRSelect = counter(), TacanNext = counter(), TacanPrev = counter(), GlonassToggle = counter(),
 	BingoKnob = counter(), ProbeToggle = counter(), CrossfeedToggle = counter(), FuelDumpToggle = counter(),
 	-- 0.10.0: data link and IRST (Systems/sensors.lua)
 	DatalinkMode = counter(), IRSTToggle = counter(),
@@ -54,6 +54,10 @@ device_commands = {
 	APRoute = counter(), APApproach = counter(), ATToggle = counter(), ATUp = counter(), ATDown = counter(),
 	-- marked target for the automatic bomb release, automatic jammer (Systems/weapon_system.lua)
 	MarkSight = counter(), MarkPoint = counter(), MarkClear = counter(), ECMAuto = counter(),
+	-- 0.18.0: brightness of the displays (Systems/mfi_common.lua)
+	MFIBright = counter(), MFIBrightUp = counter(), MFIBrightDown = counter(), MFIBrightCycle = counter(), MFIBrightAxis = counter(),
+	-- 0.19.0: weapon bays opened by hand (Systems/weapon_system.lua)
+	BayDoors = counter(), BayToggle = counter(), BayMainToggle = counter(), BaySideToggle = counter(),
 }
 
 -- Axes without a stock DCS command. They carry no cockpit device, so DCS passes them straight to the flight model

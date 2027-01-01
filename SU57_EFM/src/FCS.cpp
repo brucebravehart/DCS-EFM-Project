@@ -11,8 +11,8 @@ FCS::FCS()
       finL_(rad(-25), rad(25), rad(90)), finR_(rad(-25), rad(25), rad(90)),
       tpL_(-tvc_max, tvc_max, tvc_rate, 0.05), tpR_(-tvc_max, tvc_max, tvc_rate, 0.05),
       tyL_(-tvc_max, tvc_max, tvc_rate, 0.05), tyR_(-tvc_max, tvc_max, tvc_rate, 0.05),
-      levcon_(0, 1, 0.6, 0.1),
-      acts_{&stabL_, &stabR_, &flpL_, &flpR_, &finL_, &finR_, &tpL_, &tpR_, &tyL_, &tyR_, &levcon_} {}
+      levL_(levcon_up, 1, 0.6, 0.1), levR_(levcon_up, 1, 0.6, 0.1),
+      acts_{&stabL_, &stabR_, &flpL_, &flpR_, &finL_, &finR_, &tpL_, &tpR_, &tyL_, &tyR_, &levL_, &levR_} {}
 
 FcsOutput FCS::update(const FcsInput& in, double dt) {
     FcsOutput o;
@@ -23,6 +23,7 @@ FcsOutput FCS::update(const FcsInput& in, double dt) {
 
     // ---- Configuration scheduling ----
     o.levcon = (1 - smoothstep(0.9, 1.3, in.mach)) * smoothstep(rad(4), rad(24), A);
+    if (in.wow && in.V > 25 && in.stick_pitch > 0.1) o.levcon = levcon_up;      // raised to help the nose up on take-off
     double land_flap = (in.flap_switch || in.gear_down) && in.V < 120.0 ? 1.0 : 0.0;
     double man_flap = (1 - smoothstep(0.8, 1.0, in.mach)) * 0.35 * smoothstep(rad(4), rad(14), A);
     o.flap = std::max(land_flap, ground ? 0.0 : man_flap);
@@ -60,6 +61,8 @@ FcsOutput FCS::update(const FcsInput& in, double dt) {
     if (in.gear_down) pmax = std::min(pmax, rad(140));
     double p_cmd = (in.stick_roll + 0.2 * in.roll_trim) * pmax;
     if (in.ap && !direct) p_cmd = clamp(in.ap_p, -rad(30), rad(30));
+    // At high angle of attack the LEVCONs work against each other: more droop holds the vortex, and the lift, on that side.
+    double lev_d = direct || ground ? 0 : levcon_diff * smoothstep(rad(15), rad(30), A) * clamp((p_cmd - 0.5 * in.p) / rad(60), -1, 1);
     double beta_cmd = -(in.pedals + 0.3 * in.yaw_trim) * rad(direct ? 12 : 6) * (1 - smoothstep(0.9, 1.4, in.mach) * 0.6);
     // Coordinated, stability-axis roll: solve beta-dot equation for the yaw rate that holds beta_cmd.
     double r_cmd = (in.p * sa + G0 / V * cth * std::sin(in.phi) + G0 * in.ny / V + 2.0 * (in.beta - beta_cmd)) / ca;
@@ -86,6 +89,7 @@ FcsOutput FCS::update(const FcsInput& in, double dt) {
         // Nozzles follow the stick / pedals on the ground too (pre-flight control check), whenever TVC is on.
         bool tvc_gnd = in.tvc_enabled && !direct;
         tvc_p = tvc_gnd ? -sp * rad(10) : 0;
+        tvc_d = tvc_gnd ? (in.cp.L_da < 0 ? -1.0 : 1.0) * in.stick_roll * rad(6) : 0;
         tvc_y = tvc_gnd ? (in.cp.N_dr < 0 ? -1.0 : 1.0) * in.pedals * rad(8) : 0;
     } else {
         // Pitch: stabilators first, residual to TVC.
@@ -98,7 +102,9 @@ FcsOutput FCS::update(const FcsInput& in, double dt) {
         // Roll: flaperons + differential stabs, residual to differential TVC.
         double Leff = in.cp.L_da + 0.5 * in.cp.L_dhd;
         Mreq.x -= in.roll_per_dh * dh + in.roll_per_flap * o.flap * rad(20);   // one-sided surface damage
-        da = clamp(Mreq.x / safe(Leff), rad(-20), rad(20)); dhd = 0.5 * da;
+        // and a small fixed share (tvc_share_roll): the nozzles work against each other in every roll.
+        double td0 = tvc_ok ? clamp(tvc_share_roll * Mreq.x / (Tsum * 1.55), -rad(8), rad(8)) : 0;
+        da = clamp((Mreq.x - Tsum * 1.55 * td0) / safe(Leff), rad(-20), rad(20)); dhd = 0.5 * da;
         if (tvc_ok) tvc_d = clamp((Mreq.x - Leff * da) / (Tsum * 1.55), -rad(8), rad(8));
         // Yaw: fins, residual to TVC yaw.
         double fin_room = rad(25) - (o.airbrake ? rad(20) : 0);
@@ -120,7 +126,10 @@ FcsOutput FCS::update(const FcsInput& in, double dt) {
     o.tvc_pR = tpR_.update(tvc_p - tvc_d, dt, rs);
     o.tvc_yL = tyL_.update(tvc_y, dt, rs);
     o.tvc_yR = tyR_.update(tvc_y, dt, rs);
-    o.levcon = levcon_.update(o.levcon, dt, rs);
+    double lev = std::min(o.levcon, 1 - std::fabs(lev_d));      // room for both to move
+    o.levcon_L = levL_.update(lev + lev_d, dt, rs);
+    o.levcon_R = levR_.update(lev - lev_d, dt, rs);
+    o.levcon = 0.5 * (o.levcon_L + o.levcon_R);
     // Effective (aero) deflections from actual surface positions.
     o.dh = 0.5 * (o.stab_L + o.stab_R);
     o.dhd = 0.5 * (o.stab_R - o.stab_L);

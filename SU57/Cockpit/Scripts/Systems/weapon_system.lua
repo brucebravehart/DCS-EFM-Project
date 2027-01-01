@@ -1,6 +1,6 @@
 -- Weapons and countermeasures (avSimpleWeaponSystem).
--- Release logic: a store in a bay opens its doors (WPN_BAY_MAIN_CMD / WPN_BAY_SIDE_CMD -> FM animates
--- them, 0.9 s main / 0.6 s side, and adds their drag); the store is launched once FM_BAY_* reports
+-- Release logic: a store in a bay opens the doors of that bay only (WPN_BAY_MAIN_CMD front main bay, WPN_BAY_REAR_CMD rear
+-- main bay, WPN_BAY_SIDE_CMD side bays -> FM animates them, 0.9 s main / 0.6 s side, and adds their drag); the store is launched once FM_BAY_* reports
 -- fully open, and the doors close 2 s later. Wing stores launch at once and add drag via WPN_STORES_CD.
 -- Station numbers match SU57.lua: 1-3 left wing, 4 left side bay, 5-8 main bays, 9 right side bay, 10-12 right wing.
 dofile(LockOn_Options.script_path .. "Systems/common.lua")
@@ -11,7 +11,7 @@ local DT = 0.05
 make_default_activity(DT)
 
 local N_ST = 12
-local BAY  = { [4] = "SIDE", [9] = "SIDE", [5] = "MAIN", [6] = "MAIN", [7] = "MAIN", [8] = "MAIN" }
+local BAY  = { [4] = "SIDE", [9] = "SIDE", [5] = "MAIN", [6] = "REAR", [7] = "REAR", [8] = "MAIN" }
 local WING = { 1, 2, 3, 10, 11, 12 }
 local MODE_AA, MODE_AG, MODE_GUN = 0, 1, 2
 
@@ -58,17 +58,30 @@ local PROGS = { PROG_MAN, { { 0.0, 2, 0 }, { 0.3, 2, 0 }, { 0.6, 2, 0 } }, { { 0
 local prog_n = 1
 local PROG_AUTO = { { 0.0, 2, 1 }, { 0.25, 2, 1 }, { 0.5, 2, 1 }, { 0.75, 2, 1 } }   -- radar threat: chaff-heavy
 local PROG_MWS = { { 0.0, 1, 2 }, { 0.3, 1, 2 }, { 0.6, 1, 2 }, { 0.9, 1, 2 } }       -- missile warning: seeker type unknown
-local AUTO_REPEAT = 2.0          -- s between AUTO programs while the launch warning lasts
+-- Three UV-50 dispensers of 14 cartridges (42 in all, SU57.lua): short programs, or it is empty after the second missile.
+-- features.lua real_dispensers = false: 96 + 96 as before 0.17.0, and the longer programs above.
+local REAL_CM = feature("real_dispensers")
+if REAL_CM then
+	PROG_AUTO = { { 0.0, 1, 0 }, { 0.3, 1, 1 }, { 0.6, 1, 0 } }
+	PROG_MWS = { { 0.0, 1, 1 }, { 0.3, 0, 1 }, { 0.6, 1, 1 } }
+end
+local CM_FULL = REAL_CM and 21 or 96
+local AUTO_REPEAT = REAL_CM and 5.0 or 2.0          -- s between AUTO programs while the launch warning lasts
 
 local master_arm, mode, selected = false, MODE_AA, 0
 local cm_mode = 0
 local program, prog_t, auto_wait = {}, 0, 0
-local pending = nil            -- { station = n, bay = "MAIN"/"SIDE" } waiting for doors
-local close_timer = { MAIN = 0, SIDE = 0 }
+local pending = nil            -- { station = n, bay = "MAIN"/"REAR"/"SIDE" } waiting for doors
+local close_timer = { MAIN = 0, REAR = 0, SIDE = 0 }
+-- Bays opened by hand (switch 187: AUTO / MAIN / ALL, and three keys): these stay open until closed by hand, the release
+-- logic only shuts the doors it opened itself. Works on the ground and in the air; open doors cost speed (EFM.cpp).
+local manual = { MAIN = false, REAR = false, SIDE = false }
+local function door(bay, v) setp("WPN_BAY_" .. bay .. "_CMD", (v == 1 or manual[bay]) and 1 or 0) end
 local cm_side = 0
+local gun_door = 0             -- s the gun port still stays open
 
 for _, c in ipairs({ "CMProgram", "JettisonSel", "ECM", "ECMAuto", "MarkSight", "MarkPoint", "MarkClear", "MasterArm", "WeaponMode", "StationStep", "Jettison", "CMMode", "CMDispense",
-                     "WeaponRelease", "ChaffOnce", "FlareOnce" }) do
+                     "WeaponRelease", "ChaffOnce", "FlareOnce", "BayDoors", "BayToggle", "BayMainToggle", "BaySideToggle" }) do
 	dev:listen_command(device_commands[c])
 end
 
@@ -163,7 +176,7 @@ end
 -- CCIP (roadmap HUD-8): where a bomb lands if the release button is pressed now. For a bay station the doors need
 -- BAY_TIME to open first, so the release point is moved on by the time still needed. No wind, no ejector push.
 --   HUD_CCIP_VIS, _X, _Y (HUD units), _OFF (1 = outside the HUD, held at the edge), _KM (ground distance), _S (fall time)
-local BAY_TIME = { MAIN = 0.9, SIDE = 0.6 }       -- EFM.cpp bay door rates
+local BAY_TIME = { MAIN = 0.9, REAR = 0.9, SIDE = 0.6 }       -- EFM.cpp bay door rates
 local sensor = get_base_data and get_base_data() or nil
 local Terrain
 pcall(function() Terrain = require("terrain") end)
@@ -243,7 +256,7 @@ local function ccip()
 		setp("HUD_CCRP_X", math.max(-0.75, math.min(0.75, right / dist * HUD_RAD)))
 		setp("HUD_CCRP_T", math.max(0, math.min(99, togo)))
 		if auto and bay and togo < 4 and togo > -1 and math.abs(right) < MAX_SIDE then
-			setp("WPN_BAY_" .. bay .. "_CMD", 1); close_timer[bay] = 0; auto_door = true
+			door(bay, 1); close_timer[bay] = 0; auto_door = true
 		end
 		if auto and togo <= DT / 2 and togo > -1 and math.abs(right) < MAX_SIDE and (not bay or getp("FM_BAY_" .. bay) >= 0.99) then
 			auto, auto_door = false, false
@@ -290,17 +303,36 @@ local function set_ecm(v)
 	try(dev, "set_ECM_status", ecm)
 end
 
+-- Nothing to fire in this mode: say which case it is.
+local function nothing_to_fire()
+	local other, ai_only
+	for n = 1, N_ST do
+		if count(n) > 0 and clsid(n) ~= TANK then
+			if KIND[clsid(n)] then other = true else ai_only = true end
+		end
+	end
+	if other then hint(tr("No weapon for this mode: change the weapon mode"))
+	elseif ai_only then hint(tr("These weapons can only be used by AI pilots"))
+	else hint(tr("No missiles or bombs left")) end
+end
+
 local function release()
-	if not armed() then return end
-	if mode == MODE_GUN then gun_trigger(true) return end
+	if getp("FM_WOW") > 0.5 then hint(tr("Weapons are locked while the jet is on the ground")) return end
+	if not master_arm then hint(tr("Master arm is SAFE")) return end
+	if mode == MODE_GUN then
+		if gun_rounds <= 0 then hint(tr("The gun is empty")) end
+		gun_trigger(true) return
+	end
 	if selected == 0 or count(selected) == 0 then step_station() end
-	if selected == 0 then return end
+	if selected == 0 then nothing_to_fire() return end
 	if mark and BOMB[clsid(selected)] then auto = true return end          -- the computer drops at the mark
-	if NEEDS_LOCK[clsid(selected)] and not (getp("RDR_LOCK") > 0.5 and getp("RDR_MODE") == 3) then return end
+	if NEEDS_LOCK[clsid(selected)] and not (getp("RDR_LOCK") > 0.5 and getp("RDR_MODE") == 3) then
+		hint(tr("This missile needs a ship locked with the radar in ground mode")) return
+	end
 	local bay = BAY[selected]
 	if bay then
 		pending = { station = selected, bay = bay }
-		setp("WPN_BAY_" .. bay .. "_CMD", 1)
+		door(bay, 1)
 	else
 		launch(selected)
 	end
@@ -314,15 +346,26 @@ local function jettison_now(n)
 	if count(n) <= 0 then step_station() end
 end
 local function jettison_selected()
+	if getp("FM_WOW") > 0.5 then hint(tr("Stores cannot be jettisoned on the ground")) return end
 	if getp("FM_WOW") > 0.5 or selected == 0 or count(selected) == 0 or mode == MODE_GUN then return end
 	local bay = BAY[selected]
 	if not bay then jettison_now(selected) return end
 	pending = { station = selected, bay = bay, jettison = true }
-	setp("WPN_BAY_" .. bay .. "_CMD", 1)
+	door(bay, 1)
+end
+
+local function manual_bays(main, side)
+	manual.MAIN, manual.REAR, manual.SIDE = main, main, side
+	for bay in pairs(manual) do
+		if manual[bay] then door(bay, 1)
+		elseif close_timer[bay] <= 0 and not (pending and pending.bay == bay) and not (auto_door and BAY[selected] == bay) then door(bay, 0) end
+	end
+	set_arg(187, (main and side) and 1 or (main or side) and 0.5 or 0)
+	setp("WPN_BAY_MAN", (main or side) and 1 or 0)
 end
 
 local function dispense(n_chaff, n_flare)
-	cm_side = 1 - cm_side          -- alternate the two dispensers (chaff_flare_dispenser in SU57.lua)
+	cm_side = (cm_side + 1) % (REAL_CM and 3 or 2)          -- one dispenser after the other (chaff_flare_dispenser in SU57.lua)
 	if n_chaff > 0 then try(dev, "drop_chaff", n_chaff, cm_side) end
 	if n_flare > 0 then try(dev, "drop_flare", n_flare, cm_side) end
 end
@@ -342,10 +385,10 @@ local function run_program()
 end
 
 function post_initialize()
-	setp("WPN_BAY_MAIN_CMD", 0); setp("WPN_BAY_SIDE_CMD", 0)
+	setp("WPN_BAY_MAIN_CMD", 0); setp("WPN_BAY_REAR_CMD", 0); setp("WPN_BAY_SIDE_CMD", 0)
 	local birth = LockOn_Options.init_conditions.birth_place
 	if birth == "GROUND_HOT" or birth == "AIR_HOT" then cm_mode = 1 end   -- hot start: countermeasures MAN
-	if aircraft_property("CM_AUTO") then cm_mode = 2 end                -- mission-editor option: program AUTO
+	if aircraft_flag("CM_AUTO") then cm_mode = 2 end                -- mission-editor option: program AUTO
 	dev_log("ME CM_AUTO=" .. tostring(aircraft_property("CM_AUTO")) .. " cm_mode=" .. cm_mode)
 	set_arg(139, cm_mode / 2)
 	step_station()
@@ -374,11 +417,23 @@ function SetCommand(command, value)
 	elseif command == C.ECMAuto then if on(value) then ecm_auto = not ecm_auto; ecm_hold = 0; set_ecm(false) end
 	elseif command == C.Jettison then
 		set_arg(138, on(value) and 1 or 0)
-		if on(value) and getp("FM_WOW") < 0.5 then for _, n in ipairs(WING) do try(dev, "emergency_jettison", n - 1) end end
+		if on(value) then
+			if getp("FM_WOW") > 0.5 then hint(tr("Stores cannot be jettisoned on the ground"))
+			else for _, n in ipairs(WING) do try(dev, "emergency_jettison", n - 1) end end
+		end
 	elseif command == C.JettisonSel then if on(value) then jettison_selected() end
 	elseif command == C.ECM then set_arg(141, on(value) and 1 or 0); if on(value) then ecm_auto = false; set_ecm(not ecm) end
 	elseif command == C.CMMode then cm_mode = math.floor(value * 2 + 0.5); set_arg(139, cm_mode / 2)
-	elseif command == C.CMDispense then set_arg(140, on(value) and 1 or 0); if on(value) and cm_mode > 0 then start_program(PROGS[prog_n]) end
+	elseif command == C.CMDispense then set_arg(140, on(value) and 1 or 0); 
+		if on(value) then
+			if cm_mode == 0 then hint(tr("Countermeasures switch is OFF"))
+			elseif getp("CM_CHAFF") + getp("CM_FLARE") <= 0 then hint(tr("No chaff or flares left"))
+			else start_program(PROGS[prog_n]) end
+		end
+	elseif command == C.BayDoors then manual_bays(value > 0.25, value > 0.75)
+	elseif command == C.BayToggle then if on(value) then local v = not (manual.MAIN or manual.SIDE); manual_bays(v, v) end
+	elseif command == C.BayMainToggle then if on(value) then manual_bays(not manual.MAIN, manual.SIDE) end
+	elseif command == C.BaySideToggle then if on(value) then manual_bays(manual.MAIN, not manual.SIDE) end
 	elseif command == C.ChaffOnce then dispense(1, 0)      -- single-shot keys work in any mode
 	elseif command == C.FlareOnce then dispense(0, 1)
 	end
@@ -386,7 +441,8 @@ end
 
 function update()
 	if gun_firing and not armed() then gun_trigger(false) end
-	if gun_firing or gun_on then gun_rounds = math.max(0, gun_rounds - GUN_RATE * DT) end
+	if gun_firing or gun_on then gun_rounds = math.max(0, gun_rounds - GUN_RATE * DT); gun_door = 1.0 end
+	gun_door = math.max(0, gun_door - DT); setp("WPN_GUN_DOOR", gun_door > 0 and 1 or 0)      -- the muzzle cover turns away while firing
 	if ecm_auto and dc_power() then
 		if getp("RWR_LOCK") > 0.5 or getp("RWR_LAUNCH_RAW") > 0.5 or getp("MWS_CLOSE") > 0.5 then ecm_hold = ECM_HOLD
 		else ecm_hold = math.max(0, ecm_hold - DT) end
@@ -408,6 +464,7 @@ function update()
 	setp("CM_MODE", cm_mode); setp("CM_PROG", prog_n)
 	setp("CM_CHAFF", try(dev, "get_chaff_count") or 0)
 	setp("CM_FLARE", try(dev, "get_flare_count") or 0)
+	for _, k in ipairs({ "CHAFF", "FLARE" }) do setp("CM_" .. k .. "_PCT", math.min(100, 100 * getp("CM_" .. k) / CM_FULL)) end
 	-- bay sequencing
 	if pending then
 		if getp("FM_BAY_" .. pending.bay) >= 0.99 then
@@ -416,10 +473,10 @@ function update()
 			pending = nil
 		end
 	end
-	for _, bay in ipairs({ "MAIN", "SIDE" }) do
+	for _, bay in ipairs({ "MAIN", "REAR", "SIDE" }) do
 		if close_timer[bay] > 0 then
 			close_timer[bay] = close_timer[bay] - DT
-			if close_timer[bay] <= 0 and not (pending and pending.bay == bay) then setp("WPN_BAY_" .. bay .. "_CMD", 0) end
+			if close_timer[bay] <= 0 and not (pending and pending.bay == bay) then door(bay, 0) end
 		end
 	end
 	-- external store drag

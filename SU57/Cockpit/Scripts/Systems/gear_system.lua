@@ -24,7 +24,7 @@ function SetCommand(command, value)
 	local C = device_commands
 	if command == C.GearLever then
 		local down = on(value)
-		if not down and getp("FM_WOW") > 0.5 then set_arg(120, 1); return end   -- weight-on-wheels lock
+		if not down and getp("FM_WOW") > 0.5 then set_arg(120, 1); hint(tr("The gear lever is locked on the ground")); return end   -- weight-on-wheels lock
 		dispatch_action(nil, down and CMD.GearDown or CMD.GearUp)
 		set_arg(120, down and 1 or 0)
 	elseif command == C.ParkingBrake then

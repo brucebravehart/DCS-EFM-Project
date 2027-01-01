@@ -22,10 +22,10 @@ def main():
     cmds = re.findall(r"^\s*(\w+)\s*=\s*counter\(\)|(\w+)\s*=\s*counter\(\)", (S / "command_defs.lua").read_text(encoding="utf-8"), re.M)
     cmds = sorted({a or b for a, b in cmds})
 
-    pnts = dict(re.findall(r'elements\["PNT_(\d+)"\]\s*=\s*\w+\([^,]+,\s*D\.\w+,\s*C\.(\w+)', click))
+    pnts = dict(re.findall(r'elements\["PNT_(\d+)"\]\s*=\s*\w+\(_\("[^"]+"\),\s*D\.\w+,\s*C\.(\w+)', click))
     from cockpit import layout
     lay = {a0 + i for side, a0 in layout.MFD_PAGE_ARG0.items() for i in range(len(layout.MFD_PAGE_KEYS[side]))}
-    lay |= set(layout.SWITCHES) | set(layout.MFD_PAGE_BTN.values()) | {layout.MASTER_CAUTION_BTN}
+    lay |= set(layout.SWITCHES) | set(layout.MFD_PAGE_BTN.values()) | {layout.MASTER_CAUTION_BTN, layout.MFD_BRIGHT_KNOB}
     for a in sorted(set(map(int, pnts)) - lay):
         errs.append(f"clickable PNT_{a} has no switch in layout.py")
     for a in sorted(lay - set(map(int, pnts))):

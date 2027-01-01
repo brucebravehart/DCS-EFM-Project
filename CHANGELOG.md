@@ -7,6 +7,125 @@ Version policy (roadmap PK-2): `SU57/entry.lua` `version` is the mod version.
 Release zips come from `tools/release/make_release.py` (`dist/SU57-<version>.zip`).
 "Built-untested" means the code is in and the offline checks pass, but it has not been flown in DCS yet.
 
+## 0.21.0 (2026-12-27, built-untested)
+
+The way the mod presents itself, compared with the stock modules.
+- Pilot manual as a PDF with pictures (`Docs/Su-57 Pilot Manual.pdf`): first flight, options, every system, troubleshooting, keys.
+- Options page in two columns with 13 options. New: automatic display pages, cockpit hints, pilot assistant.
+- **Cockpit language now follows Avionics Language in DCS's Gameplay options** unless Russian or English is chosen on our page.
+- Cockpit hints: a control that cannot work now says why (master arm, weapons on the ground, missing engine start step, no target...).
+- Mouse labels for all 71 controls give the positions and are translated.
+- Instant Action holds 15 missions with plain names; three developer tests moved to `docs/test_missions/`. Lessons are numbered 01 to 14.
+- Loadouts are named after what they carry ("CAP stealth: R-77*4, R-73*2"); those a player cannot aim start with "AI pilots only".
+- Kneeboard rewritten: 11 pages, with keys taken from the input profile, weapons, defence and emergencies.
+- Compass letters follow the cockpit language. Menu, loading and encyclopedia pictures show the current model.
+- Russian translation extended to tooltips, hints, options and missions.
+
+## 0.20.0 (2026-12-27, built-untested)
+
+Exterior corrected with two belly photos and a plan drawing.
+- Moving panels follow the drawing: wing flaps, ailerons, leading-edge flaps, LEVCONs, tailplanes, fins, main, side and gear bay doors.
+  The rear airframe was up to 0.4 m too far aft and is shorter now, nozzles included. The tail sting keeps its length.
+- Main bay doors have saw-tooth ends. The rear bay sits 0.4 m further aft.
+- Side bays: slim fairing with pointed ends, the door hinges on the inner edge, and the rail swings the missile out before launch.
+- Main gear doors have the drawn outline; the nose gear has a second, small pair of doors.
+- Intakes redone from photos: sharp-edged opening without the black rim, a ridge on the inner wall, two movable ramps with
+  perforated patches, a radar blocker ahead of the engine, outlets with holes behind the warning stripe.
+- Engine nacelles: a mix-up in nine shape tables had made their sides dead straight; fixed. The underside is flat from the intake
+  back and only gets round towards the nozzle.
+- Nozzles: the joint sits 0.6 m further forward with a fixed dark collar, the petals curve inwards to a thick lip.
+- Details from the su57.mariwoj.pl drawings: antennas ahead of the windscreen, satellite antenna, warning sensors on the back and
+  sides, sensor window in the left side bay fairing, cooling outlets, fuel filler marks, third dispenser, L-band strips in the wing.
+  Position lights moved to the wing's leading edge, the white tail light to the left fin.
+- Hardpoints as on the real jet: four under the wings, two under the engines (stations 3 and 10, before under the wing root).
+  Drop tanks, Kh-59M and KAB-1500L hang on stations 2 and 11 now. **Loadouts saved earlier with these on 3 or 10 must be redone.**
+- Intake ramps come down between Mach 1.2 and 2. If the hydraulics fail they stay put, which costs thrust.
+- Satellite navigation can be switched off (RAlt+`). The navigation then drifts 1.85 km per hour until it is back on.
+- Pixel grey livery: painted engine cowls up to the nozzles, softer camouflage, sensor windows under the nose. The other liveries
+  keep bare metal cowls, as on the prototypes.
+- Textures: a faulty condition in the paint tool put blue camouflage over the ribbed bare-metal cowls; fixed. Painted cowls are smooth.
+
+## 0.19.0 (2026-12-27, built-untested)
+
+Fixes after a look at the loadout screen and the outside views.
+- Wing pylons moved back 0.70 to 0.75 m: they start behind the leading edge now.
+- Weapons were compared with ED's models: our own are the right size. ED's R-73 and R-77 have their reference point far behind the
+  middle, so they hung too far forward. They are shifted back per station. The side bay fairing and its doors are longer
+  at the front, so an R-73 fits inside with the doors shut.
+- Loadout screen: all weapon bays are open, so the weapons inside can be seen.
+- Weapon bays by hand: LCtrl+LAlt+B all, RAlt+B main, LCtrl+LShift+B side, or the new three-position switch ОТСЕКИ on the left forward
+  panel. Bays opened by hand stay open, also after a release; the HUD shows BAY OPEN. Weapons still open them on their own.
+- Afterburner: the flame is part of the model now and swings with the nozzles. DCS's own effect is fixed to the airframe and is off.
+- HUD: the glass coating is almost clear instead of pink and green, symbols are pure green with thicker lines.
+- Cockpit from outside: the hole ahead of the panel is closed by a black deck, dark surfaces are matt (they mirrored the sun
+  as brown), calmer seat colours, darker flight suit.
+- New checks: hanging points equal in the model and SU57.lua, pylons behind the leading edge, missiles between the bay door ends.
+
+## 0.18.1 (2026-12-27, built-untested)
+
+Repairs 0.18.0 after a screenshot from the first flight.
+- HUD: the new dimming code stopped the page while loading, so all symbols showed at once in the middle and nothing moved.
+- Displays: labels, the tactical map and its symbols were hidden behind the new opaque panels. DCS draws a group where it was
+  created, with everything in it. The page test and the preview tool now follow that rule and fail on covered elements.
+- The panel under the HUD and the right-console display have a black background too. HUD starts at full brightness by day.
+- Helmet display: no longer lies over the front panel. Without head tracking it stays off until LAlt+H.
+- Mirrors: with mirrors switched off in the DCS graphics options the glass shows black instead of coloured noise.
+
+## 0.18.0 (2026-12-27, built-untested)
+
+Display fixes after a flight test: horizon, heading, night lighting.
+- Horizon line, pitch ladder and attitude ball turned the wrong way in a bank. DCS turns a display symbol counter-clockwise for
+  a positive value, we had assumed clockwise. The same mistake ran every dial needle, course needle, bank pointer and
+  track arrow backwards. All fixed in one place, with an offline test.
+- Heading was mirrored (087 read 273): DCS's yaw angle grows to the left. This also corrects everything that uses the heading:
+  steerpoint and beacon bearings, route and ILS steering, tactical map, radar and data-link positions, the bomb sight.
+- Displays: true black background, dials and panels instead of a lit dark green that glowed at night.
+- New display brightness: right small knob at the lower centre of the display frame, keys RShift+= / RShift+-, RCtrl+RShift+M for
+  day / night, and an axis. It also dims the up-front panel and the right-console display. Between 19:00 and 06:00 mission time
+  the displays and the HUD start dimmed.
+- HUD brightness now dims the symbols; it only switched them off before.
+- HUD warnings no longer overlap: ALTITUDE moved below the centre, FIRE L / R above ANGLE / LIMIT / DIRECT.
+- Airspeed dial in knots has its own scale and red line. Needles stop at the ends of their scales. Needles and the flight-path
+  marker now move every frame.
+
+## 0.17.0 (2026-12-27, built-untested)
+
+From the rest of the Millennium 7 Su-57 playlist.
+- LEVCONs: left and right move on their own. They work against each other in rolls at high angle of attack, and lift their
+  edge a little when you pull back on the take-off run.
+- Engine choice in the mission editor (Additional Properties, "Engines"): AL-41F1 or AL-51F1. The AL-51F1 has 16 % more dry and
+  14 % more afterburner thrust and burns 15 % less; the jet then cruises at about Mach 1.5 without afterburner instead of 1.3.
+- Weapon bays: only the main bay that is needed opens, front or rear. The displays show both.
+- Outside: the infrared search ball turns its back forward while the sensor is off, a cover turns away from the gun muzzle
+  while firing, and there is a second laser turret under the nose (looks only).
+- Countermeasures as on the real jet: three dispensers with 42 cartridges in all (21 chaff, 21 flares) instead of 96 + 96, and
+  shorter automatic programs. real_dispensers = false in features.lua brings the old numbers back.
+- Pilot assistant: the right display suggests the next step (break left or right, gear down, launch, return to base ...).
+  Switch: assistant in features.lua.
+- IFF is a switch of its own (O). The L-band arrays (LShift+O) now give rough marks on the tactical page for contacts beside the
+  nose radar's sector. Infrared contacts get a green or red ring when a data-link or radar track names them.
+
+## 0.16.0 (2026-12-27, built-untested)
+
+- Thrust vectoring works now. It was off in every flight: DCS hands the unticked mission-editor box "TVC off" over as the number 0,
+  which Lua counts as "yes". The same mistake switched on HUD declutter, panel lights and automatic flares; all four now follow
+  their boxes. Unticked boxes on the Su-57 options page are read the same safe way.
+- The nozzles take a larger share of pitch and yaw, and work against each other in rolls, so you can see them move. On the ground
+  they follow stick and pedals. The afterburner flame itself still points straight back: DCS draws it.
+- New look for all eight display pages: own typeface, panels, shaded pictures of the jet, thin lines, colours with one meaning each,
+  words instead of bare numbers (RUN, CLOSED, OK), bars for fuel, chaff, flares and afterburner.
+- New on the pages: live position of both nozzles, radar search sector on the tactical page, track list on the radar page, emitter
+  list on the EW page, tiles that light up on the caution page.
+- Warnings appear at the top of every page. The right display picks its page by phase of flight; a page key always wins.
+  Switches: mfi_auto_pages and mfi_font in features.lua.
+- The console display showed oxygen seconds as "O2 %"; it now shows minutes.
+
+## 0.15.1 (2026-12-27, built-untested)
+
+- New afterburner flame after photos of the real jet: white at the nozzle, then a slightly see-through lavender plume with soft
+  bands and a long fading tail. The bright stacked discs that made it look solid are almost gone.
+- The inside of the burning nozzle glows white and violet instead of orange.
+
 ## 0.15.0 (2026-12-25, built-untested)
 
 - S-70 Okhotnik: an unarmed AI wingman that scouts for you, with its own 3D model and textures. AI only; place it in the mission

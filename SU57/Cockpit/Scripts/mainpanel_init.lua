@@ -93,6 +93,10 @@ mirrors_draw.arg_number = 16
 mirrors_draw.input      = { 0, 1 }
 mirrors_draw.output     = { 1, 0 }
 mirrors_draw.controller = controllers.mirrors_draw
+-- Mirrors switched off in the graphics options: DCS renders no picture for them and the glass would show noise. Argument 16
+-- = 1 draws the glass back into the frame (tools/cockpit/parts.py), as the stock TF-51D folds its mirror away.
+args_initial_state = args_initial_state or {}
+if not LockOn_Options.cockpit.mirrors then args_initial_state[16] = 1.0 end
 
 -- Depth range of the cockpit render (m from the eye), as in the Community A-4E-C: the near plane at 5 cm keeps
 -- the HUD glass and panel close to the eye from being clipped.

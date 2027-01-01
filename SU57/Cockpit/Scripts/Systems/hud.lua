@@ -5,7 +5,7 @@ local dev = GetSelf()
 local DT = 0.05
 make_default_activity(DT)
 
-local bright, declutter, show_controls = 0.8, false, false
+local bright, declutter, show_controls = night_start() and 0.4 or 1.0, false, false
 dev:listen_command(device_commands.HUDBright)
 dev:listen_command(device_commands.HUDMode)
 dev:listen_command(device_commands.ShowControls)
@@ -16,7 +16,8 @@ local imperial = (tonumber(plugin_option("units", 1)) or 1) == 2
 local K_SPD, K_ALT, K_DIST = imperial and 0.539957 or 1, imperial and 3.28084 or 1, imperial and 0.539957 or 1
 
 function post_initialize()
-	if aircraft_property("HUD_DECLUTTER") then declutter = true end   -- mission-editor option (roadmap ME-5)
+	set_arg(147, bright)
+	if aircraft_flag("HUD_DECLUTTER") then declutter = true end   -- mission-editor option (roadmap ME-5)
 	dev_log("ME HUD_DECLUTTER=" .. tostring(aircraft_property("HUD_DECLUTTER")) .. " declutter=" .. tostring(declutter))
 end
 
@@ -44,13 +45,8 @@ function update()
 	elseif getp("FM_LIMITER") > 0.5 then w = 2
 	elseif getp("FCS_MODE") > 1.5 then w = 3 end
 	setp("HUD_WARN", power and w or 0)
-	-- Flight-path marker (roadmap HUD-2): below the waterline by AoA, sideways by sideslip, in HUD units
-	-- (1 = 130 mrad). Kept inside the combiner; HUD_FPM_GHOST = 1 when it is held at the edge.
-	local k = math.rad(1) * 1000 / 130
-	local x, y = getp("FM_BETA") * k, -getp("FM_AOA") * k
-	local cx, cy = math.max(-0.75, math.min(0.75, x)), math.max(-0.8, math.min(0.6, y))
-	setp("HUD_FPM_X", cx); setp("HUD_FPM_Y", cy)
-	setp("HUD_FPM_GHOST", (cx ~= x or cy ~= y) and 1 or 0)
+	-- Flight-path marker (roadmap HUD-2): EFM.cpp writes HUD_FPM_X / _Y / _GHOST every frame
+	local cx, cy = getp("HUD_FPM_X"), getp("HUD_FPM_Y")
 	setp("HUD_FPM_VIS", (power and getp("FM_IAS") > 60) and 1 or 0)
 	-- Heading tape (roadmap HUD-5): 0.02 HUD units per degree (the scale of the steering tick), numbers every 10 deg.
 	local hdg = getp("FM_HEADING") % 360

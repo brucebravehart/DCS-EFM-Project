@@ -17,7 +17,7 @@ local function ext(arg, v) set_aircraft_draw_argument_value(arg, v) end
 
 function post_initialize()
 	-- Mission-editor option "Cockpit panel lighting on at start" (SU57.lua AddPropAircraft PANEL_LIGHTS)
-	if aircraft_property("PANEL_LIGHTS") then panel = 0.8; set_arg(129, panel) end
+	if aircraft_flag("PANEL_LIGHTS") then panel = 0.8; set_arg(129, panel) end
 	dev_log("ME PANEL_LIGHTS=" .. tostring(aircraft_property("PANEL_LIGHTS")) .. " panel=" .. panel)
 end
 

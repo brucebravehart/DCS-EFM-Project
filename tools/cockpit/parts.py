@@ -225,7 +225,11 @@ def display():
     for sx in (-1, 1):
         for sy in (-1, 1): r.lathe([(0, .0075), (.0035, .0075), (.0045, .006), (.0046, .0032), (.0025, .0032)], ["plastic", "plastic", "plastic", "steel"], (sx * (bw / 2 - .012), sy * (bh / 2 - .012), off + .004), (0, 0, 1), 16)
         for a in (.10, .24): r.box((sx * a, -bh / 2 - .004, off - .006), (.016, .010, .006), "steel", ch=.002)
-        r.lathe([(0, .0095), (.003, .0095), (.0035, .0075), (.012, .0070), (.013, .005)], ["plastic"] * 4, (sx * .0135, -sh / 2 - L.MFD_KEY_OUT, off + .004), (0, 0, 1), 24, 12, .10)      # two small knobs at the lower centre (photo)
+        if sx < 0: r.lathe([(0, .0095), (.003, .0095), (.0035, .0075), (.012, .0070), (.013, .005)], ["plastic"] * 4, (sx * .0135, -sh / 2 - L.MFD_KEY_OUT, off + .004), (0, 0, 1), 24, 12, .10)      # two small knobs at the lower centre (photo)
+    g = (np.array(L.ppos(.0135, m["L"]["v"] - sh / 2 - L.MFD_KEY_OUT, off + .004)), L.P_U, L.P_V, L.P_N); a = L.MFD_BRIGHT_KNOB      # the right one sets the display brightness
+    q = Rec(f"SW_{a}_Knob", g, 3.0, g[0], [(a, "rot", (0, 0, 1), [(100, rad(135)), (200, rad(-135))])])
+    q.lathe([(0, .0095), (.003, .0095), (.0035, .0075), (.012, .0070), (.013, .005)], ["plastic"] * 4, (0, 0, 0), (0, 0, 1), 24, 12, .10); q.box((0, .0035, .0131), (.0014, .0060, .0004), "white", ch=.0001)
+    button_point(a, g[0] + np.array(L.P_N) * .008, .011)
     page = {(sd, nm) for sd in "LR" for nm in L.MFD_PAGE_KEYS[sd] + (L.MFD_PAGE_STEP[sd],)}
     for sd in "LR":
         for nm, s, t in display_keys(sd):
@@ -305,7 +309,7 @@ def dummies():
     for i, (s, t) in enumerate(((.094, .2385), (.129, .2385), (.094, .2045), (.129, .2045))):
         f = surf_frame("lfwd", s, t); r.prism(rrect(.0315, .0305, .003, 3), .0085, "keycap", f, .0012); r.decal(f"k{i}", np.array(f[0]) + np.array(f[3]) * .0087, f[1], f[2])
     for t in (.030, .064): f = surf_frame("lfwd", .168, t); r.prism(rrect(.0205, .0205, .003, 3), .0060, "plastic", f, .001); r.prism(rrect(.0152, .0152, .002, 3), .0078, "keycap", f, .0014)
-    for key, s, t, tip in (("knee", .054, .052, "amber"), ("knee", .083, .052, "amber"), ("lfwd", .083, .082, "steel"), ("lfwd", .122, .082, "steel")):
+    for key, s, t, tip in (("knee", .054, .052, "amber"), ("knee", .083, .052, "amber"), ("lfwd", .122, .082, "steel")):
         f = surf_frame(key, s, t); O, X, Y, N = (np.array(v) for v in f)
         r.lathe([(0, .0082), (.0016, .0082), (.0017, .0064), (.0042, .0064), (.0046, .0058), (.0046, .0052), (.0085, .0050), (.0088, .0036)], ["steel", "steel", "alu", "alu", "steel", "steel", "steel"], O, N, 24)
         r.lathe([(.003, .0024), (.012, .0025), (.0155, .0036), (.0165, .0042), (.026, .0046), (.028, .0040), (.0288, .0022)], ["steel"] * 3 + [tip] * 3, O + N * .006, unit(N - Y * .44), 14)
@@ -535,7 +539,7 @@ def bows():
     for k, t in enumerate((math.pi * .5, math.pi * .27, math.pi * .73)):         # rear-view mirrors
         p = np.array(bow_point(t, -.004, .072 if k else .066)); N = unit(np.array(L.EYE) - p); U = unit(np.array([0, 1, 0]) - N * N[1]); R = np.cross(U, N); w = .120 if k == 0 else .080
         r = Rec(f"Mirror_{k}_Body", (p, R, U, N), 1.2); r.prism(rrect(w + .012, .052, .010, 4), .014, "plastic", ((0, 0, -.014), (1, 0, 0), (0, 1, 0), (0, 0, 1)), .002); r.cyl((0, .02, -.010), (0, .034, -.022), .006, "steel")
-        g = Rec(f"Mirror_{k}", (p, R, U, N), glass="mirror"); q = rrect(w, .040, .006, 4); g.v = [np.array((a, b, .0004)) for a, b in q]; g.f = [tuple(range(len(q)))]; g.m = ["mirror"]
+        g = Rec(f"Mirror_{k}", (p, R, U, N), glass="mirror"); q = rrect(w, .040, .006, 4); g.v = [np.array((a, b, .0004)) for a, b in q]; g.f = [tuple(range(len(q)))]; g.m = ["mirror"]; g.anim = [(16, "move", None, [(100, (0, 0, 0)), (200, (0, 0, -.009))])]      # mirrors off: glass sinks into the black frame
     c = Rec("Compass_Shade", dens=1.0)                                           # black visor on the bow over the HUD (photo)
     c.slab([[(.672 + .075 * k, .338 - .020 * k - .9 * z * z, z) for z in np.linspace(-.105, .105, 9)] for k in (0, .5, 1)], (0, .005, 0), "black", "rubber")
 

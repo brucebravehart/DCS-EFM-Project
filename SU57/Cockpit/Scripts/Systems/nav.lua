@@ -41,6 +41,22 @@ local function ins_update(speed)
 	return align >= ALIGN_S
 end
 
+-- Satellite correction (GLONASS). With it the position is good to a few metres. Switched off, the inertial platform runs on
+-- its own and drifts 1.85 km per hour in one direction; switched on again, the error is taken out within seconds.
+-- NAV_SAT, INS_ERR_KM, INS_DN / INS_DE (m, added to the true position by everything that steers or draws the map).
+local DRIFT = 1850 / 3600
+local sat_on, err, err_dir = true, 0, nil
+local function drift_update()
+	if sat_on then err = math.max(0, err - math.max(50, err) * DT)
+	elseif getp("FM_WOW") < 0.5 then
+		err_dir = err_dir or math.random() * 2 * math.pi
+		err = err + DRIFT * DT
+	end
+	if err == 0 then err_dir = nil end
+	setp("NAV_SAT", sat_on and 1 or 0); setp("INS_ERR_KM", err / 1000)
+	setp("INS_DN", err * math.cos(err_dir or 0)); setp("INS_DE", err * math.sin(err_dir or 0))
+end
+
 -- Radio beacons (roadmap AV-7): TACAN, VORTAC, VOR(/DME) and RSBN stations of the map. The nearest one is picked until
 -- the pilot steps through the list (nearest first) with the beacon keys. Line of sight limits the range.
 --   BCN_VALID, BCN_NAME (callsign), BCN_CH (TACAN channel or 0), BCN_BRG, BCN_REL, BCN_RANGE_KM
@@ -118,7 +134,7 @@ local function ils_update(n, alt, e, hdg, gs)
 	setp("ILS_RANGE_KM", rng / 1000); setp("ILS_COURSE", course)
 	if g then setp("HUD_ILS_GS_VIS", 1); setp("HUD_ILS_GS", math.max(-0.36, math.min(0.36, -g / 0.7 * 0.3))) end
 end
-for _, c in ipairs({ "NavNext", "NavPrev", "NavKnob", "Stopwatch", "TacanNext", "TacanPrev" }) do dev:listen_command(device_commands[c]) end
+for _, c in ipairs({ "NavNext", "NavPrev", "NavKnob", "Stopwatch", "TacanNext", "TacanPrev", "GlonassToggle" }) do dev:listen_command(device_commands[c]) end
 
 local function show_knob() set_arg(150, (wp - 1) * 0.05) end
 
@@ -136,6 +152,10 @@ function SetCommand(command, value)
 	local C = device_commands
 	if command == C.TacanNext or command == C.TacanPrev then
 		if on(value) then beacon_step(command == C.TacanNext and 1 or -1) end
+		return
+	end
+	if command == C.GlonassToggle then
+		if on(value) then sat_on = not sat_on end
 		return
 	end
 	if command == C.Stopwatch then
@@ -178,14 +198,14 @@ local function guide(n, e, gs)
 end
 
 function update()
-	clock_update()
+	clock_update(); drift_update()
 	local gs = 0
 	if sensor then local a, _, b = sensor.getSelfVelocity(); gs = math.sqrt(a * a + b * b) end
 	if sensor and dc_power() then
 		local n, alt, e = sensor.getSelfCoordinates()
 		ils_update(n, alt, e, getp("FM_HEADING"), gs)
 		beacon_update(n, alt, e)
-		guide(n, e, gs)
+		guide(n + getp("INS_DN"), e + getp("INS_DE"), gs)
 	else setp("AP_NAV_OK", 0); setp("HUD_ILS_VIS", 0); setp("HUD_ILS_GS_VIS", 0); setp("BCN_VALID", 0) end
 	local aligned = ins_update(gs)
 	setp("NAV_NOROUTE", #route == 0 and 1 or 0)
@@ -193,7 +213,7 @@ function update()
 	if not (p and sensor and dc_power() and aligned) then setp("NAV_VALID", 0); setp("HUD_STEER_X", 0); return end
 	local n, _, e = sensor.getSelfCoordinates()
 	local vn, _, ve = sensor.getSelfVelocity()
-	local brg, rng = NAV.bearing_range(n, e, p.x, p.y)
+	local brg, rng = NAV.bearing_range(n + getp("INS_DN"), e + getp("INS_DE"), p.x, p.y)
 	local rel = NAV.relative(brg, getp("FM_HEADING"))
 	setp("NAV_VALID", 1); setp("NAV_WP", wp); setp("NAV_COUNT", #route)
 	setp("NAV_BRG", brg); setp("NAV_RANGE_KM", rng / 1000); setp("NAV_REL", rel)

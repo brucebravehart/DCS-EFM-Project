@@ -24,13 +24,13 @@ OUT, PREV = paths.LIVERY, paths.LIVERY_PREVIEW
 
 # ---------------------------------------------------------------- DDS with mipmaps
 def save_dds(path, img, fmt):
-    """PIL writes one level; chain the levels ourselves so that DCS does not shimmer at distance."""
+    """fmt DXT1, DXT5 or RAW (uncompressed, for dark gradients). PIL writes one level; chain the levels ourselves so that DCS does not shimmer at distance."""
     import io
     levels, im = [], img
     while True:
         b = io.BytesIO(); w, h = im.size; p = im
         if w % 4 or h % 4: p = im.resize((max(4, w), max(4, h)))
-        p.convert("RGBA" if fmt == "DXT5" else "RGB").save(b, "DDS", pixel_format=fmt); raw = b.getvalue(); levels.append(raw[128:])
+        p.convert("RGB" if fmt == "DXT1" else "RGBA").save(b, "DDS", **({} if fmt == "RAW" else {"pixel_format": fmt})); raw = b.getvalue(); levels.append(raw[128:])
         if len(levels) == 1: head = bytearray(raw[:128])
         if w <= 4 and h <= 4: break
         im = im.resize((max(1, w // 2), max(1, h // 2)), Image.BOX)
@@ -146,11 +146,11 @@ def views():
     for V, top in ((T, True), (B, False)):
         for s in (1, -1):
             m = lambda *P: [(x, s * z) for x, z in P]
-            tip = 6.50; V.line(m((wle(tip) + .02, tip), (wte(tip) - .02, tip)), .007, 170); V.rivets(m((wle(tip), tip), (wte(tip), tip)), off=.03); V.rivets(m((wle(tip), tip), (wte(tip), tip)), off=-.03)
-            V.dd.polygon([V.p(*q) for q in m((wle(tip) + .1, tip), (wte(tip) - .1, tip), (-6.2, 7.3), (-4.2, 7.3))], fill=255)
-            V.line(m((-5.02, 6.62), (-5.42, 6.62), (-5.36, 6.95), (-5.02, 6.95), (-5.02, 6.62)), .005, 90)
+            tip = 6.40; V.line(m((wle(tip) + .02, tip), (wte(tip) - .02, tip)), .007, 170); V.rivets(m((wle(tip), tip), (wte(tip), tip)), off=.03); V.rivets(m((wle(tip), tip), (wte(tip), tip)), off=-.03)
+            V.dd.polygon([V.p(*q) for q in m((wle(tip) + .1, tip), (wte(tip) - .1, tip), (-6.1, 7.3), (-4.0, 7.3))], fill=255)
+            V.line(m((-4.85, 6.60), (-5.25, 6.60), (-5.18, 6.85), (-4.85, 6.85), (-4.85, 6.60)), .005, 90)
             spar = lambda f: (lambda z: wle(z) + (np.interp(z, G.FLAP_HINGE[:, 0], G.FLAP_HINGE[:, 1]) - wle(z)) * f)
-            for f_, lo, hi in ((.36, 3.05, 6.4), (.66, 3.05, 6.4)): V.seam(m(*[(spar(f_)(z), z) for z in np.linspace(lo, hi, 8)]))
+            for f_, lo, hi in ((.36, 3.05, 6.25), (.66, 3.05, 6.25)): V.seam(m(*[(spar(f_)(z), z) for z in np.linspace(lo, hi, 8)]))
             for z in (3.55, 4.25, 4.95, 5.70): V.seam(m((wle(z) - .85 * (1 - (z - 3) / 6), z), (spar(1.0)(z) + .03, z)), .005, 120)
             V.line(m(*[(x + .02, z) for z, x in G.FLAP_HINGE]), .006, 200)
             for x, z, a, b in ((-3.0, 3.75, .36, .22), (-3.9, 4.6, .30, .18), (-4.4, 5.3, .24, .15), (-4.55, 3.8, .34, .24), (-2.2, 3.45, .24, .16)):
@@ -164,6 +164,7 @@ def views():
             V.mark(*(lambda q: (q[0], s * q[1]))(P.point(.55, .5)), .04, (170, 60, 55, 170)); q = P.point(.2, .45); V.hexa(q[0], s * q[1], .10)
             P = G.LEVCON; V.seam([(q[0], s * q[1]) for q in (P.point(e, .42) for e in np.linspace(.03, .97, 6))]); V.rivets([(q[0], s * q[1]) for q in (P.point(e, .9) for e in np.linspace(.03, .97, 6))])
             q = P.point(.55, .68); V.mark(q[0], s * q[1], .035); V.stencil(q[0] - .3, s * q[1], mirror=s > 0)
+        for s in (1, -1): V.dd.polygon([V.p(x, s * z) for x, z in ((wle(3.16) + .1, 3.16), (wle(4.90) + .1, 4.90), (wle(4.90) - .16, 4.90), (wle(3.16) - .16, 3.16))], fill=150)      # L-band array in the wing's leading edge
         # leading-edge strips of LEVCON and stabiliser tips in radome paint (bottom photo)
         for s in (1, -1):
             P = G.LEVCON; q0 = [P.point(e, .0) for e in (0, 1)]; q1 = [P.point(e, .13) for e in (1, 0)]
@@ -182,26 +183,37 @@ def views():
         T.poly(hx(-4.42, 1.44, .115), (38, 44, 48, 255)); T.poly(hx(-4.42, 1.44, .10), (152, 156, 148, 255)); T.poly([(-4.16, s * 1.40), (-4.20, s * 1.50), (-4.33, s * 1.52), (-4.33, s * 1.45), (-4.25, s * 1.40)], (22, 25, 27, 255))
         for k in range(4): T.poly([(4.92 - .10 * k, s * .30), (4.87 - .10 * k, s * .30), (4.84 - .10 * k, s * .46), (4.89 - .10 * k, s * .46)], (22, 26, 30, 255))
         T.poly([(-5.08, s * 2.10), (-5.18, s * 2.28), (-6.02, s * 2.28), (-6.02, s * 2.08)], (206, 204, 192, 255)); T.poly([(-5.18, s * 2.13), (-5.24, s * 2.24), (-5.62, s * 2.24), (-5.62, s * 2.12)], (14, 15, 16, 255))
+    for x, z in ((3.05, 0), (-2.0, 0), (-3.55, 1.40), (-3.55, -1.40)):                  # fuel fillers: dashed red circles
+        for a in np.arange(10) * np.pi / 5: T.cline([(x + .10 * np.cos(q), z + .10 * np.sin(q)) for q in (a, a + .2, a + .4)], (168, 52, 48, 230), .012)
+    for s in (1, -1):                                                                   # equipment bay covers on the shoulders; outlet mesh in the left one only
+        c = .06; T.panel([(1.62, s * (1.38 + c)), (1.62 - c, s * 1.38), (.98 + c, s * 1.38), (.98, s * (1.38 + c)), (.98, s * (1.80 - c)), (.98 + c, s * 1.80), (1.62 - c, s * 1.80), (1.62, s * (1.80 - c))])
+        T.poly([(4.12, s * .24), (3.92, s * .24), (3.90, s * .36), (4.10, s * .36)], (24, 27, 30, 255))      # avionics cooling outlets beside the satellite antenna
+    T.poly([(1.46, -1.46), (1.10, -1.46), (1.16, -1.72), (1.52, -1.72)], (30, 33, 35, 255))
+    for i in range(6):
+        for j in range(4): x, z = 1.455 - i * .058 + j * .012, -1.485 - j * .062; T.poly([(x, z), (x - .02, z - .016), (x, z - .032), (x + .02, z - .016)], (108, 112, 112, 255))
     T.rect(.75, .38, -.98, -.76); T.poly([(.73, -.96), (.40, -.96), (.40, -.78), (.73, -.78)], (120, 112, 100, 255))
     for x0, x1, a in ((-6.0, -7.4, .32),): T.panel([(x0, -a), (x1, -a), (x1, a), (x0, a)])
-    PL = [(-7.74, -.27), (-8.64, -.27), (-8.68, -.12), (-8.68, .10), (-8.65, .18), (-7.74, .18)]; T.poly(PL, (124, 130, 132, 255)); T.line(PL + PL[:1]); T.poly([(-8.2, -.58), (-8.6, -.58), (-8.6, -.42), (-8.2, -.42)], (104, 110, 112, 255)); T.poly([(-8.72, .21), (-9.09, .21), (-9.09, .29), (-8.72, .29)], (58, 64, 66, 255))
+    PL = [(-7.74, -.27), (-8.64, -.27), (-8.68, -.12), (-8.68, .10), (-8.65, .18), (-7.74, .18)]; T.poly(PL, (124, 130, 132, 255)); T.line(PL + PL[:1]); T.poly([(-8.2, -.58), (-8.6, -.58), (-8.6, -.42), (-8.2, -.42)], (104, 110, 112, 255)); T.poly([(-8.2, .30), (-8.6, .30), (-8.6, .46), (-8.2, .46)], (104, 110, 112, 255)); B.poly([(-8.2, -.10), (-8.6, -.10), (-8.6, .10), (-8.2, .10)], (104, 110, 112, 255)); T.poly([(-9.42 + .10 * np.cos(a), .10 * np.sin(a)) for a in np.arange(6) * np.pi / 3], (190, 192, 186, 255)); T.poly([(-8.72, .21), (-9.09, .21), (-9.09, .29), (-8.72, .29)], (58, 64, 66, 255))
     # ---- belly
-    for x in (7.65, 6.35, 5.65, 3.0, 2.1): hw = min(G.fuselage_halfwidth(x) - .05, .9); B.seam([(x, -hw), (x, hw)])
-    B.line([(2.05, 0), (-7.2, 0)], .005, 130)
+    for x in (7.65, 6.35, 5.65, 3.0): hw = min(G.fuselage_halfwidth(x) - .05, .9); B.seam([(x, -hw), (x, hw)])
+    B.line([(2.55, 0), (-7.45, 0)], .005, 130)
     for s in (1, -1):
-        for x in (.55, -.35, -1.35, -2.4, -3.4): B.seam([(x, s * .70), (x, s * 2.0)], .006, 140)
-        for x0, x1, a, b in ((-.5, -1.2, 1.0, 1.75), (-1.55, -2.25, 1.0, 1.75), (-2.6, -3.25, .95, 1.8), (-3.6, -4.4, .95, 1.8)):
+        for x in (-.55, -1.75, -3.2): B.seam([(x, s * .70), (x, s * 1.72)], .006, 140)
+        for x0, x1, a, b in ((-1.0, -1.6, .95, 1.6), (-1.95, -2.6, .95, 1.65), (-3.35, -4.0, .95, 1.75)):
             c = .09; B.panel([(x0, s * (a + c)), (x0 - c, s * a), (x1 + c, s * a), (x1, s * (a + c)), (x1, s * (b - c)), (x1 + c, s * b), (x0 - c, s * b), (x0, s * (b - c))])
-        for x0, x1 in ((2.14, -2.18), (-2.30, -6.62)):                           # serrated outline around the main bays
-            n = 6; B.line([(x0 + (.10 if k % 2 else 0), s * .60 * k / n) for k in range(n + 1)] + [(x1 - (.10 if k % 2 else 0), s * .60 * (n - k) / n) for k in range(n + 1)], .005, 100)
+        for x0, x1 in ((2.55, -2.12), (-2.78, -7.44)):                           # serrated outline around the main bays (the doors are real panels)
+            n = 4; B.line([(x0 + (.11 if k % 2 else 0), s * .58 * k / n) for k in range(n + 1)] + [(x1 - (.11 if k % 2 else 0), s * .58 * (n - k) / n) for k in range(n + 1)], .007, 170)
+        for P in (G.GEAR_OUT, G.GEAR_IN): B.line([(x, s * z) for x, z in P], .006, 170)
+        for k in (0, -1): B.line([(G.GEAR_OUT[k, 0], s * G.GEAR_IN[k, 1]), (G.GEAR_OUT[k, 0], s * G.GEAR_OUT[k, 1])], .006, 170)
+        for P in (G.LENS_IN, G.LENS_OUT): B.line([(x, s * z) for x, z in P], .005, 110)
+        for x in (1.505, -1.475): B.line([(x, s * 2.49), (x, s * (G.f(G.LENS_OUT, x) - .02))], .006, 170)
+        B.line([(4.125, 0), (4.125, s * .31), (3.555, s * .31), (3.555, 0)], .006, 170)
         for i in range(4):                                                          # bleed grid under the intake trunk
             for j in range(0): x, z = .06 - i * .10, 1.30 + j * .125; B.poly([(x, s * z), (x - .06, s * z), (x - .06, s * (z + .085)), (x, s * (z + .085))], (96, 97, 98, 235))
         B.poly([(-1.50, s * .24 - .05), (-1.88, s * .24 - .05), (-1.88, s * .24 + .05), (-1.50, s * .24 + .05)], (10, 10, 11, 255)); B.line([(-1.49, s * .24 - .06), (-1.89, s * .24 - .06), (-1.89, s * .24 + .06), (-1.49, s * .24 + .06), (-1.49, s * .24 - .06)], .008, 200)
         for x, z in ((6.9, .28), (5.0, .32), (2.6, .30), (-3.9, .33), (-6.6, .25)): B.hexa(x, s * z, .07)
         for x, z in ((4.6, .45), (2.4, .4), (-2.9, 1.2), (-.9, .33), (-5.0, .3)): B.stencil(x, s * z, mirror=s < 0, rgba=(150, 154, 160, 170))
         for x, z in ((7.95, .22), (-9.1, .13), (-9.3, .02)): B.hazard(x, s * z, .035)
-        H6 = lambda e: [(-5.12 + e * np.cos(a), s * 1.44 + e * np.sin(a)) for a in np.arange(6) * np.pi / 3 + np.pi / 6]; B.poly(H6(.185), (60, 58, 56, 255)); B.poly(H6(.17), (124, 122, 116, 255))
-        for a in (0, 2.1, 4.2): q = B.p(-5.12 + .08 * np.cos(a), s * 1.44 + .08 * np.sin(a)); B.dc.ellipse([q[0] - 5, q[1] - 5, q[0] + 5, q[1] + 5], fill=(26, 25, 24, 255))
         B.dd.polygon([B.p(x, s * z) for x, z in ((8.0, .40), (7.75, .62), (7.05, .70), (6.80, .55), (6.95, .40), (7.75, .30))], fill=255)
         B.star(-4.66, s * 5.86, .34, s)
     B.cline([(-3.3, 0.02), (-5.3, .02)], (176, 178, 170, 255), .018); B.dc.ellipse([B.p(5.35, 0)[0] - 12, B.p(5.35, 0)[1] - 12, B.p(5.35, 0)[0] + 12, B.p(5.35, 0)[1] + 12], fill=(12, 12, 13, 255))
@@ -213,6 +225,7 @@ def views():
         for x, y in ((6.7, .10), (5.35, .45), (4.4, -.28)): V.hexa(x, y, .06)
         for x, y in ((7.2, -.27), (5.3, -.27), (4.35, -.05), (6.25, -.30), (3.6, .12)): V.stencil(x, y, up=1, mirror=mir)
         for x, y in ((5.85, -.05), (4.75, .08)): V.mark(x, y, .028)
+        V.panel([(4.62, .30), (4.40, .30), (4.38, .44), (4.60, .44)]); V.poly([(4.57, .325), (4.44, .325), (4.43, .415), (4.56, .415)], (52, 48, 40, 255))      # ultraviolet warning sensor, side
         V.hazard(8.05, -.02, .03)
         for k in range(0): V.poly([(3.42, .33 + .032 * k), (2.98, .33 + .032 * k), (2.95, .347 + .032 * k), (3.39, .347 + .032 * k)], (48, 52, 56, 255))
         V.poly([(5.95, .335), (5.80, .335), (5.80, .395), (5.95, .395)], (70, 76, 82, 255))
@@ -220,7 +233,7 @@ def views():
     # ---- fins
     F = G.FIN; fle = lambda h: F["root_x_le"] + h / F["height"] * (F["tip_x_le"] - F["root_x_le"]); fte = lambda h: F["root_x_te"] + h / F["height"] * (F["tip_x_te"] - F["root_x_te"])
     for V in (FO, FI):
-        V.dd.polygon([V.p(*q) for q in ((fle(1.63) + .1, 1.63), (fte(1.63) - .1, 1.63), (-7.4, 2.2), (-6.2, 2.2))], fill=255)
+        V.dd.polygon([V.p(*q) for q in ((fle(1.63) + .1, 1.63), (fte(1.63) - .1, 1.63), (-7.1, 2.2), (-5.8, 2.2))], fill=255)
         V.line([(fle(1.63), 1.63), (fte(1.63), 1.63)], .008, 190); V.rivets([(fle(1.63), 1.63), (fte(1.63), 1.63)], off=.03); V.rivets([(fle(1.63), 1.63), (fte(1.63), 1.63)], off=-.03)
         V.seam([(fle(h) - .28, h) for h in (.03, 1.6)]); V.seam([(fte(h) + .42, h) for h in (.03, 1.6)])
         for h in (.42, .82, 1.22): V.seam([(fle(h) - .3, h), (fte(h) + .45, h)], .005, 110)
@@ -231,13 +244,15 @@ def views():
 def L(top_l, top_d, bot_l, bot_d, radome, **k): return dict(tl=top_l, td=top_d, bl=bot_l, bd=bot_d, rad=radome, **k)
 LIVERIES = {
     "default": L((210, 208, 198), (45, 76, 92), (186, 184, 175), (78, 81, 95), (206, 213, 205), title="VKS pixel camouflage, 054", order=1, countries=("RUS",), bort="054", num="outline", camo="pixel"),
-    "digital_grey": L((168, 175, 181), (92, 105, 116), (172, 177, 180), (92, 100, 110), (178, 186, 186), title="VKS pixel grey, red 52", order=2, countries=("RUS",), bort="52", num="red", camo="pixel"),
+    "digital_grey": L((164, 171, 176), (94, 106, 116), (158, 161, 157), (98, 106, 113), (150, 158, 159), title="VKS pixel grey, red 52", cowl=True, order=2, countries=("RUS",), bort="52", num="red", camo="pixel"),
     "dark_grey_lowvis": L((92, 98, 106), (70, 76, 84), (124, 130, 136), (112, 118, 124), (112, 118, 122), title="Dark grey (low visibility)", order=3, countries=("RUS",), camo="splinter", seed=2, low=True),
     "arctic": L((224, 228, 230), (166, 174, 180), (214, 218, 220), (196, 202, 206), (206, 212, 212), title="Arctic white-grey splinter", order=4, countries=("RUS",), camo="splinter", seed=3),
     "t50_prototype": L((220, 224, 226), (84, 104, 134), (212, 218, 222), (200, 208, 214), (206, 200, 150), title="T-50 prototype, blue 51", order=5, countries=("RUS",), bort="51", num="blue", camo="core"),
     "aggressor_desert": L((186, 160, 122), (122, 96, 68), (170, 188, 200), (158, 176, 190), (178, 166, 138), title="Aggressor, desert, red 64", order=6, countries=None, bort="64", num="red", camo="pixel", low=True),
 }
 
+# x, z, half length, half width, colour
+SENSORS = ((7.62, 0, .13, .12, (150, 148, 128, 255)), (7.12, 0, .15, .15, (34, 36, 38, 255)), (6.86, .12, .10, .09, (40, 42, 44, 255)), (6.90, -.17, .08, .08, (122, 126, 118, 255)), (5.92, 0, .15, .14, (44, 43, 40, 255)), (5.92, 0, .10, .09, (70, 66, 56, 255)), (5.66, .10, .06, .06, (122, 126, 118, 255)))
 def markings(V, liv):
     """Livery-specific marks on copies of the marking layers."""
     import copy
@@ -245,10 +260,25 @@ def markings(V, liv):
     for k in V:
         v = copy.copy(V[k]); v.C = V[k].C.copy(); v.dc = ImageDraw.Draw(v.C); W[k] = v
     low = liv.get("low", False)
-    for s in (1, -1): W["T"].star(-4.62, s * 5.66, .33, s, low)
+    for s in (1, -1):                                                              # bleed grilles behind the intakes, belly
+        D = W["B"]; dk = (26, 28, 30, 255)
+        if not liv.get("cowl"):                                                    # round cap in the bare-metal cowl
+            H6 = lambda e: [(-5.12 + e * np.cos(a), s * 1.44 + e * np.sin(a)) for a in np.arange(6) * np.pi / 3 + np.pi / 6]; D.poly(H6(.185), (60, 58, 56, 255)); D.poly(H6(.17), (124, 122, 116, 255))
+            for a in (0, 2.1, 4.2): q = D.p(-5.12 + .08 * np.cos(a), s * 1.44 + .08 * np.sin(a)); D.dc.ellipse([q[0] - 5, q[1] - 5, q[0] + 5, q[1] + 5], fill=(26, 25, 24, 255))
+        if liv.get("cowl"):                                                        # production jet: a square of holes, small vents beside the bay
+            D.poly([(.30, s * 1.08), (-.25, s * 1.08), (-.25, s * 1.62), (.30, s * 1.62)], (34, 36, 37, 255))
+            for i in range(6):
+                for j in range(6): x, z = .255 - i * .092, 1.12 + j * .092; D.poly([(x, s * z), (x - .024, s * z), (x - .024, s * (z + .024)), (x, s * (z + .024))], (128, 132, 128, 255))
+            for i in range(4): x = .52 - i * .155; D.poly([(x, s * .74), (x - .13, s * .74), (x - .13, s * .84), (x, s * .84)], dk)
+        elif liv.get("camo") in ("pixel", "core"):                                 # prototypes: slats
+            for i in range(7): x = .62 - i * .105; D.poly([(x, s * 1.06), (x - .050, s * 1.06), (x - .050, s * 1.52), (x, s * 1.52)], dk)
+    if liv.get("cowl"):                                                            # antennas and sensor windows under the nose (belly photo)
+        D = W["B"]
+        for x, z, a, b, c in SENSORS: D.poly([(x + a, z - b), (x - a, z - b), (x - a, z + b), (x + a, z + b)], c)
+    for s in (1, -1): W["T"].star(-4.45, s * 5.60, .33, s, low)
     if low:
-        for s in (1, -1): W["B"].star(-4.66, s * 5.86, .34, s, low)
-    W["FO"].star(-6.56, .95, .21, 1, low)
+        for s in (1, -1): W["B"].star(-4.45, s * 5.70, .34, s, low)
+    W["FO"].star(-6.20, .95, .21, 1, low)
     b, n = liv.get("bort"), liv.get("num")
     if b:
         fill, edge = dict(red=((178, 38, 40, 255), (232, 232, 228, 255)), blue=((44, 74, 142, 255), (236, 236, 232, 255)), outline=((50, 75, 86, 255), (186, 192, 192, 255)))[n]
@@ -306,7 +336,7 @@ def paint_sheet(args):
     gap = np.maximum(gap, np.where((np.abs(x + .10 * y - 8.28) < .004) & ~wing & ~fin, .45, 0))
     gap = np.maximum(gap, np.where((np.abs(x + 9.04) < .006) & (az < .8) & ~wing & ~fin, .8, 0))
     # bare metal around the engines, with its ribs
-    metal = is_("Barrel") | ~wing & ~fin & ~duct & (x < G.BARREL_X) & (az > .88) & (az < 2.00) & ~is_("Boom", "Door", "Well"); rib_x = (G.BARREL_X - x)
+    metal = is_("Barrel") | ~wing & ~fin & ~duct & ((x < G.BARREL_X) | (x < G.METAL_X) & (Nn[:, 1] < .1)) & (az > .88) & (az < 2.00) & ~is_("Boom", "Door", "Well"); rib_x = (G.BARREL_X - x)
     gap[metal] = 0; riv[metal] = 0; zone = metal & (rib_x < 1.75); ribs = np.where(zone, .5 + .5 * np.cos(2 * np.pi * rib_x / .066), 0).astype(np.float32); ang = np.arctan2(y, az - 1.44)
     AO = np.asarray(Image.open(os.path.join(paths.SHAPES_SRC, "bake", f"ao_{base[5:]}.png")).convert("L"), np.float32) / 255; AO = ndimage.zoom(ndimage.maximum_filter(AO, 3), N / AO.shape[0], order=1)[M]; AO = np.clip(.30 + .74 * AO, 0, 1)      # tools/exterior/bake_ao.py
     H = -gap * .0034 - riv * .0005 + ribs * .0022
@@ -319,7 +349,7 @@ def paint_sheet(args):
     tone = np.random.default_rng(9).normal(0, 1, 4096).astype(np.float32)[(pid * 7 + sel * 131) % 4096] * (pid > 0)
     def spread(v, sg): f = np.zeros((N, N), np.float32); f[M] = v; w = ndimage.gaussian_filter(M.astype(np.float32), sg * ppm); return (ndimage.gaussian_filter(f, sg * ppm) / np.maximum(w, 1e-3))[M]
     dirt = np.clip(spread(gap, .018) * 2.2, 0, 1) * (.55 + .25 * n2).clip(.15, 1)
-    soot = np.where(~wing & ~fin, smooth(-3.9, -4.7, x) * smooth(.60, .85, az) * (1 - smooth(2.0, 2.3, az)), 0) * .35
+    soot = np.where(~wing & ~fin, smooth(-3.7, -4.4, x) * smooth(.60, .85, az) * (1 - smooth(2.0, 2.3, az)), 0) * .35
     wear = 1 + .042 * tone + .014 * n1 + .014 * n2 + .014 * streak + .008 * fine
     # satin paint over metal: skin panels differ a little in gloss, tilt and flatness, so reflections break up from panel to panel
     pick = lambda seed: np.random.default_rng(seed).normal(0, 1, 4096).astype(np.float32)[(pid * 7 + sel * 131) % 4096] * (pid > 0)
@@ -344,13 +374,14 @@ def paint_sheet(args):
         for i, k in enumerate(("fin_out", "fin_in", "side_l", "side_r", "top", "bottom")):
             m = sel == i
             if not m.any(): continue
-            if i < 2: a, b = (-4.6 - x[m]) * 80, (2.1 - h[m]) * 80
-            elif i < 4: a, b = (10.1 - x[m]) * 50, (1.7 - y[m]) * 50
-            else: a, b = (10.1 - x[m]) * 50, (z[m] + 7.3) * 50
+            xo = np.where((az[m] > .84) & (x[m] < -1.5), G.unaw(x[m]), x[m])                       # the camouflage was traced on the old stations
+            if i < 2: a, b = (-4.6 - xo) * 80, (2.1 - h[m]) * 80
+            elif i < 4: a, b = (10.1 - xo) * 50, (1.7 - y[m]) * 50
+            else: a, b = (10.1 - xo) * 50, (z[m] + 7.3) * 50
             if i > 1: a, b = a * MA[k].shape[1] / 1020, b * MA[k].shape[1] / 1020
             ma = MA[k]; r_ = (80 if i < 2 else 50 * ma.shape[1] / 1020) / ppm; ma = ndimage.gaussian_filter(ma, .55 * r_)          # soft edge, one texel wide
             o[m] = sample(ma, a - .5, b - .5)
-        boom = is_('Boom'); o[boom] = x[boom] > np.where((Nn[boom, 2] * s[boom] > .3), -7.15, -6.35); shelf = is_('Fuselage') & up & (x < -5.15) & (az > 2.02); o[shelf] = 0; o[is_('LEVCON')] = 0; hull = is_('Fuselage'); o[hull & up & (x > 2.2) & (x < 4.4) & (y < .12) & (az > .6)] = 0; o[hull & (np.abs(Nn[:, 1]) < .75) & ~up & (x > -.95) & (x < 1.8) & (az > 1.5)] = 0; o[(sel == 5) & (hull | is_('Fairing_Side', 'Side_Fairing')) & (x > -.35) & (x < 2.2) & (az > 1.93)] = 0; o[is_('Door_MainGear') & (x > -1.95)] = 0
+        boom = is_('Boom'); o[boom] = x[boom] > np.where((Nn[boom, 2] * s[boom] > .3), -6.77, -6.0); shelf = is_('Fuselage') & up & (x < -4.8) & (az > 2.02); o[shelf] = 0; o[is_('LEVCON')] = 0; hull = is_('Fuselage'); o[hull & up & (x > 2.2) & (x < 4.4) & (y < .12) & (az > .6)] = 0; o[hull & (np.abs(Nn[:, 1]) < .75) & ~up & (x > -.95) & (x < 1.8) & (az > 1.5)] = 0; o[(sel == 5) & (hull | is_('Fairing_Side', 'Side_Fairing')) & (x > -.35) & (x < 2.2) & (az > 1.93)] = 0; o[is_('Door_MainGear') & (x > -1.95)] = 0
         o[(sel == 5) & ((Nn[:, 1] > -.88) & (x > 2.6) & ~wing)] = 0
         le = np.interp(az, zs, [G.WING.edge('le', G.wing_eta(q))[0] for q in zs]); o[wing & (az > 3.0) & (x > le - .62 + .08 * (az - 3)) & (x > -4.3)] = 0      # leading-edge flap is plain
         return o
@@ -369,39 +400,50 @@ def paint_sheet(args):
         md = is_("Door_MainGear", "Cover_MainGear"); c[md & (dark > .5) & (Nn[:, 1] > -.5)] = (np.array(liv["bd"], np.float32) + np.array(liv["td"], np.float32)) / 2
         c[frame] = np.array(liv["td"]) * .45 + np.array([36, 40, 43.]); k = diel[:, None]; c = c * (1 - k) + np.where((wing | fin)[:, None], np.array(liv["rad"], np.float32) * np.where(fin[:, None], (1.0, .99, .975), (.80, .84, .86)), np.array(liv["rad"], np.float32) * np.where((x < -8)[:, None], np.where((Nn[:, 1] < 0)[:, None], (.84, .82, .80), (.80, .84, .84)), 1.0)) * k
         light = 1 - .55 * np.clip((c.mean(1) - 70) / 110, 0, 1)                   # dark paint shows wear more
-        c *= (1 + (wear - 1) * (.75 + .5 * light))[:, None]; c *= (1 - np.where(wing, .10, .20) * dirt - np.where(wing, .22, .40) * gap - .13 * riv)[:, None]; c *= (1 - soot)[:, None]
+        c *= (1 + (wear - 1) * (.75 + .5 * light))[:, None]; c *= (1 - np.where(wing, .10, .20) * dirt - np.where(wing, .22, .40) * gap - .13 * riv)[:, None]; c *= (1 - soot * (.15 if liv.get("cowl") else 1))[:, None]
         c *= (.80 + .20 * np.where(duct, 1, AO))[:, None]
         inside = is_("Fuselage") & up & (x < 7.40) & (x > 4.95) & (az < np.interp(x, xc, hc) - .012) & (y > np.interp(x, xc, sc) - .06); c[inside] = (26, 29, 31)
         bu = np.where(is_("Boom"), (az - np.interp(x, G.BOOM_INNER[:, 0], G.BOOM_INNER[:, 1])) / (np.interp(x, G.BOOM_OUTER[:, 0], G.BOOM_OUTER[:, 1]) - np.interp(x, G.BOOM_INNER[:, 0], G.BOOM_INNER[:, 1]) + 1e-6), 9)
         c[(bu > .10 + .6 * np.clip(-4.1 - x, 0, 1)) & (bu < .72) & up & (x < -3.92) & (x > -4.70)] = (15, 17, 18)
-        c[duct] = (np.array([232, 232, 227], np.float32) * (1 - .70 * np.clip(depth[duct], 0, 1) ** 1.5)[:, None])
+        c[duct] = (np.array(liv["bl"], np.float32) * (.70, .74, .74) * (1 - .70 * np.clip(depth[duct], 0, 1) ** 1.5)[:, None])
         if duct.any():                                                            # blocker slots on the duct walls
             q = duct & (x < .95) & (x > -.75); a = ((x[q] / .095) % 1 > .34) & (((np.where(np.abs(Nn[q, 1]) > .6, az[q], y[q])) / .30) % 1 > .28); t = c[q]; t[a] *= .83; c[q] = t
             c[duct & (x < G.DUCT["x_end"] + .02)] = 9
         # intake lip, stripes
         c[face] = liv["bl"]; c[gasket] = (26, 27, 29)
         w = ((y[stripe] * 13) % 1) > .28; hue = smooth(-.72, -.40, y[stripe])[:, None]; c[stripe] = np.where(w[:, None], np.array([176, 34, 30]) * (1 - hue) + np.array([232, 158, 40]) * hue, (120, 92, 60))
-        c[metal] = mc[metal]; dec = layer(W, "C", 1, 4); a = dec[:, 3:] / 255 * (~duct & ~frame)[:, None]
-        a[metal & (rib_x > .9)] = 0; c = c * (1 - a) + dec[:, :3] * a * (1 - .15 * dirt)[:, None]
+        cowl = liv.get("cowl", False); bare = metal & (not cowl); c[bare] = mc[bare]; dec = layer(W, "C", 1, 4); a = dec[:, 3:] / 255 * (~duct & ~frame)[:, None]
+        a[metal & (rib_x > .9)] = 0 if not cowl else a[metal & (rib_x > .9)]; c = c * (1 - a) + dec[:, :3] * a * (1 - .15 * dirt)[:, None]
         if "bort" in W["FO"].__dict__ and fin.any():                              # small number on the outer fin faces, read from outside
             b, fc, ec, kind = W["FO"].bort
             for sd, i in ((-1, False), (1, True)):
-                F = View(20.6, -.2, 2.2); F.number(-6.55, .30, b, .15, fc, ec, i) if kind == 'outline' else F.text(-6.95, .36, b, .17, fc, 1, i, ec, slant=.18); m = fin & outer & (s == sd); q = sample(F.C, (10.2 - x[m]) * Q, (h[m] + .2) * Q); ak = q[:, 3:] / 255 * (.40 if kind == "outline" else 1); c[m] = c[m] * (1 - ak) + q[:, :3] * ak
+                F = View(20.6, -.2, 2.2); F.number(-6.18, .30, b, .15, fc, ec, i) if kind == 'outline' else F.text(-6.58, .36, b, .17, fc, 1, i, ec, slant=.18); m = fin & outer & (s == sd); q = sample(F.C, (10.2 - x[m]) * Q, (h[m] + .2) * Q); ak = q[:, 3:] / 255 * (.40 if kind == "outline" else 1); c[m] = c[m] * (1 - ak) + q[:, :3] * ak
         return np.clip(c, 0, 255)
 
+    rough_c, met_c = np.where(metal, .46 + .03 * n1, rough), np.where(metal, .16, met)          # with painted cowls
     rough = np.where(metal, .38 + .05 * n6 + .12 * (1 - heat[:, 0]), rough); met = np.where(metal, .88, met); rough = np.where(frame, .34, rough); rough = np.where(gasket, .8, rough); rough = np.where(duct, .5, rough)
     idx = ndimage.distance_transform_edt(~M, return_distances=False, return_indices=True)     # bleed the islands outwards
     flat = np.zeros((N, N), np.int64); flat[M] = np.arange(len(x)); fill = flat[idx[0], idx[1]]; del idx
     hm = H[fill].astype(np.float32); hm = ndimage.gaussian_filter(hm, .6); gy, gx = np.gradient(hm); k = ppm * 2.4
-    nm = np.stack([-gx * k + tilt[:, 0][fill], gy * k + tilt[:, 1][fill], np.ones_like(hm)], -1); nm /= np.linalg.norm(nm, axis=-1, keepdims=True)
-    edge = ndimage.binary_erosion(M, iterations=2); nm[~edge] = (0, 0, 1)
+    edge = ndimage.binary_erosion(M, iterations=2)
+    def normals(gx, gy):
+        nm = np.stack([-gx * k + tilt[:, 0][fill], gy * k + tilt[:, 1][fill], np.ones_like(hm)], -1); nm /= np.linalg.norm(nm, axis=-1, keepdims=True); nm[~edge] = (0, 0, 1); return nm
+    nm = normals(gx, gy)
+    if base == "su57_airframe":                                                   # painted cowls: smooth, with a few riveted joints
+        joint = sum(np.exp(-((x - q) / .008) ** 2) for q in (-3.95, -4.75, -6.25)) * (metal & (np.sin(ang * 60) > 0)); Hc = np.where(metal, H * 0 - joint * .0012, H)
+        gy, gx = np.gradient(ndimage.gaussian_filter(Hc[fill].astype(np.float32), .6)); nm_c = normals(gx, gy)
     u8 = lambda a: np.clip(a + .5, 0, 255).astype(np.uint8)
     jobs = [(f"{OUT}/{base}_nrm.dds", Image.fromarray(u8((nm * .5 + .5) * 255)), "DXT5"),
             (f"{OUT}/{base}_RoughMet.dds", Image.fromarray(u8(np.stack([ao, np.clip(rough, .12, .95), met], -1) * 255)[fill]), "DXT1")]
+    rm = lambda r, m: Image.fromarray(u8(np.stack([ao, np.clip(r, .12, .95), m], -1) * 255)[fill])
     for name, liv in LIVERIES.items():
         if only_default and name != "default": continue
         im = Image.fromarray(u8(compose(liv))[fill]); out = os.path.join(os.path.dirname(OUT), name); os.makedirs(out, exist_ok=True)
-        im.resize((1024, 1024), Image.BOX).save(f"{PREV}/{base}_{name}.png")
+        for k in range(20):                                   # preview picture; same lock as in save_dds
+            try: im.resize((1024, 1024), Image.BOX).save(f"{PREV}/{base}_{name}.png"); break
+            except OSError: time.sleep(.5)
+        if liv.get("cowl") and base == "su57_airframe":
+            f_ = lambda a: np.where(frame, .34, np.where(gasket, .8, np.where(duct, .5, a))); jobs.append((f"{out}/{base}_RoughMet.dds", rm(f_(rough_c), met_c).resize((N // 2, N // 2), Image.BOX), "DXT1")); jobs.append((f"{out}/{base}_nrm.dds", Image.fromarray(u8((nm_c * .5 + .5) * 255)).resize((N // 2, N // 2), Image.BOX), "DXT5"))
         jobs.append((f"{out}/{base}_diff.dds", im if name == "default" else im.resize((N // 2, N // 2), Image.BOX), "DXT1"))
     with ThreadPoolExecutor(4) as ex: list(ex.map(lambda j: save_dds(*j), jobs))
     return f"{sheet}: {ppm:.0f} px/m, {time.time() - t0:.0f} s"
@@ -427,6 +469,8 @@ def descriptions():
         out = os.path.join(os.path.dirname(OUT), name); os.makedirs(out, exist_ok=True); dflt = name == "default"
         rows = [f'\t{{ "{sh}", DIFFUSE, "{b}_diff", {"true" if dflt else "false"} }},' for sh, b in SHEETS.items()]
         if dflt: rows += [f'\t{{ "{sh}", {k}, "{b}_{f}", true }},' for sh, b in (*SHEETS.items(), ("SU57_Nozzle", "su57_nozzle")) for k, f in (("ROUGHNESS_METALLIC", "RoughMet"), ("NORMAL_MAP", "nrm"))] + ['\t{ "SU57_Nozzle", DIFFUSE, "su57_nozzle_diff", true },']
+        if liv.get("cowl"): rows.append('\t{ "SU57_Airframe", ROUGHNESS_METALLIC, "su57_airframe_RoughMet", false },      -- painted engine cowls')
+        if liv.get("cowl"): rows.append('\t{ "SU57_Airframe", NORMAL_MAP, "su57_airframe_nrm", false },')
         with open(f"{out}/description.lua", "w", encoding="utf-8") as fh:
             fh.write("-- Generated by tools/exterior/make_textures.py. Only the base colour is livery-specific; the other maps come from\n"
                      "-- the default livery (mounted as a texture path in entry.lua). In the other liveries the 4th field must be false:\n"

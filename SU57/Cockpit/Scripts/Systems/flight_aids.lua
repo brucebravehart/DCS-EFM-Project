@@ -32,12 +32,28 @@ for _, c in ipairs({ "APAtt", "APAlt", "APLevel", "APOff", "DragChute", "BingoUp
 	dev:listen_command(device_commands[c])
 end
 
+-- Why the autopilot did not engage: looked at 0.4 s after the request, when the FM has answered (rules: EFM.cpp autopilot).
+local ap_asked, ap_t = 0, 0
+local function ap_answer()
+	if ap_t <= 0 then return end
+	ap_t = ap_t - DT
+	if ap_t > 0 or ap_asked == 0 then return end
+	local mode = getp("FM_AP_MODE")
+	if mode == ap_asked or (ap_asked == 3 and mode == 2) then return end
+	if getp("FM_WOW") > 0.5 then hint(tr("The autopilot works only in flight"))
+	elseif getp("FCS_MODE") == 2 then hint(tr("No autopilot in flight control mode DIRECT"))
+	elseif ap_asked == 4 and getp("AP_NAV_OK") ~= 1 then hint(tr("No route to follow, or navigation is not aligned"))
+	elseif ap_asked < 3 and (math.abs(getp("FM_ROLL")) >= 60 or math.abs(getp("FM_PITCH")) >= 45) then hint(tr("Too steep for the autopilot: use return to level first"))
+	elseif mode == 0 then hint(tr("The autopilot did not engage: centre the stick")) end
+end
+
 local function at_request(want)
 	at_n = at_n + 1
 	setp("AT_SPD", at_spd); setp("AT_REQ", want); setp("AT_REQ_N", at_n)
 end
 
 local function ap_request(mode)
+	ap_asked, ap_t = mode, 0.4
 	appr_t = 0; setp("AP_WANT", mode)
 	req_n = req_n + 1
 	setp("AP_REQ_MODE", mode)
@@ -79,6 +95,7 @@ function SetCommand(command, value)
 	elseif command == C.DragChute then
 		-- first press releases the chute, the second jettisons it (on the runway, before taxiing off)
 		local st = getp("FM_CHUTE")
+		if st == 2 then hint(tr("The drag chute is used up: a repair packs a new one")) end
 		if st == 0 then chute_cmd = 1 elseif st == 1 then chute_cmd = 2 end
 		setp("CHUTE_CMD", chute_cmd)
 	elseif command == C.BingoUp then bingo = math.min(9000, bingo + 500)
@@ -97,8 +114,11 @@ function update()
 	-- approach key: wait up to a second for Systems/nav.lua to offer the ILS, then ask the FM
 	if appr_t > 0 then
 		appr_t = appr_t - DT
-		if getp("AP_NAV_OK") == 2 then ap_request(5) elseif appr_t <= 0 then setp("AP_WANT", 0) end
+		if getp("AP_NAV_OK") == 2 then ap_request(5) elseif appr_t <= 0 then
+			setp("AP_WANT", 0); hint(tr("No ILS in reach: lower the gear and fly towards the runway"))
+		end
 	end
+	ap_answer()
 	setp("AT_ON", getp("FM_AT"))
 	-- radar altimeter: needs DC power, works up to 1500 m and within 60 deg of level
 	local agl = getp("FM_AGL")

@@ -8,6 +8,7 @@ import os, sys
 from PIL import Image, ImageDraw, ImageFont
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from common import paths
+from manual.make_manual import bindings
 
 W, H = 1024, 1536
 RES = os.path.join(paths.MOD, "Cockpit", "KneeboardResources")
@@ -36,116 +37,120 @@ def page(title, blocks):
         for row in rows:
             if isinstance(row, tuple):
                 d.text((76, y), row[0], font=font(27, True), fill=INK)
-                d.text((470, y), row[1], font=font(27), fill=INK)
+                d.text((430, y), row[1], font=font(27), fill=INK)
+                wide = max(76 + d.textlength(row[0], font=font(27, True)) + 12 - 430, 430 + d.textlength(row[1], font=font(27)) - (W - 50))
             else:
-                d.text((76, y), row, font=font(27), fill=INK)
+                d.text((76, y), row, font=font(27), fill=INK); wide = 76 + d.textlength(row, font=font(27)) - (W - 50)
+            assert wide <= 0, f"{title}: too long: {row}"
             y += 38
         y += 22
-    d.text((56, H - 70), "Su-57 EFM mod. Figures are estimates from public data, not an official manual.",
+    assert y < H - 80, f"{title}: too many lines ({y})"
+    d.text((56, H - 70), "Su-57 community mod. Figures are estimates from public data, not an official manual.",
            font=font(20), fill=RULE)
     return img
 
 
+KEYS = {n: k for rows in bindings().values() for k, n in rows}
+SHOW = {"Back": "Backspace"}
+def K(*names): return " / ".join(SHOW.get(KEYS[n], KEYS[n]) for n in names)      # KeyError: no such command, or it has no default key
+
+
 CONTENT = [
     ("Cold start and shutdown", [
-        ("COLD START", [
-            "1  Battery (АКК) ON, generators (ГЕН Л / ГЕН П) ON",
-            "2  APU (ВСУ) ON, wait about 12 s until APU RPM > 95 %",
-            "3  Fuel pumps L / R ON, engine masters L / R ON",
-            "4  Engine start button: core lights at 22 % N2",
-            "5  Idle settles at 66 % N2; repeat for the other engine",
-            "6  APU OFF, displays and HUD ON, check FCS NORM",
-        ]),
-        ("AUTOSTART / STOP", [("RShift+Home", "both engines, full sequence"), ("RShift+End", "both engines stop")]),
-        ("BY KEY", [("RShift+L / RShift+G", "battery / generators"), ("RShift+F / RCtrl+F", "fuel pumps / engine masters"),
-                    ("RShift+A", "APU"), ("RCtrl+Home / RAlt+Home", "start right / left engine")]),
-        ("BEFORE TAXI", ["Canopy closed (LCtrl+C), flaps as required (F)", "Trim reset (LCtrl+T)",
-                         "Nose-wheel steering: rudder, 45 deg slow / 8 deg above 25 m/s",
-                         "Differential braking: brakes (W) + rudder"]),
-        ("SHUTDOWN", ["Throttles idle, engines stop (RShift+End)", "Lights OFF, generators OFF, battery OFF"]),
+        ("QUICK WAY", [(K("Autostart (both engines)"), "both engines, everything set"), (K("Engines Stop"), "both engines off")]),
+        ("COLD START BY HAND", [
+            "1  Battery (АКК) ON. Generators (ГЕН Л, ГЕН П) ON",
+            "2  Fuel pumps (НАСОС Л, П) and engine masters (ДВ Л, П) ON",
+            "3  APU (ВСУ) ON, wait about 12 s",
+            "4  Throttles at idle. Start right (ЗАП П), wait for 66 % rpm",
+            "5  Start left (ЗАП Л), wait for 66 % rpm",
+            "6  APU OFF"]),
+        ("THE SAME BY KEY", [(K("Battery On/Off"), "battery"), (K("Fuel Pumps On/Off (both)"), "fuel pumps"), (K("Engine Masters On/Off (both)"), "engine masters"),
+                    (K("APU On/Off"), "APU"), (K("Engine Start Button R"), "start right engine"), (K("Engine Start Button L"), "start left engine")]),
+        ("BEFORE TAXI", ["Stand still for 90 s: navigation page shows INS READY",
+                         f"Canopy closed ({K('Canopy Open/Close')}), parking brake off ({K('Parking Brake On/Off')})",
+                         f"Trim reset ({K('Trim Reset')}), flight control mode NORM", "Steer with the rudder. Brakes (W) + rudder turn tighter"]),
+        ("SHUTDOWN", ["Throttles idle, engines stop, generators OFF, battery OFF"]),
     ]),
-    ("Limits and speeds", [
-        ("FLIGHT CONTROL SYSTEM", [("NORM", "+9 / -3 g, AoA 26 deg clean"), ("", "AoA 20 deg gear down"),
-                                   ("OVERRIDE", "AoA up to 70 deg, TVC active"), ("DIRECT", "damping only, no limits"),
-                                   ("FCS mode", "LAlt+M cycles")]),
-        ("SPEEDS", [("Max, sea level", "M 1.25 (1400 km/h)"), ("Max, 11 km", "M 2.13"), ("Mach limit", "M 2.25"),
-                    ("Landing flaps", "auto below 432 km/h"), ("Rotate", "about 270 km/h"), ("Approach", "about 280 km/h"),
-                    ("Touchdown", "about 260 km/h")]),
+    ("Take-off, landing and limits", [
+        ("TAKE-OFF", ["Hold the brakes, full power. Past 80 % the afterburner lights", "Release the brakes, raise the nose at 270 km/h", "Gear up (G) when climbing. The flaps work by themselves"]),
+        ("LANDING", [("Approach", "280 km/h, 13 deg angle of attack"), ("AoA bracket", "marker centred = right speed"), ("ILS bars", "gear down: fly towards the bars"),
+                     ("Touchdown", "260 km/h"), (K("Drag Chute - Release / Jettison"), "drag chute below 330 km/h; again = drop it")]),
+        ("LIMITS", [("NORM", "+9 / -3 g, angle of attack 26 deg"), ("NORM, gear down", "angle of attack 20 deg"), ("OVERRIDE", "angle of attack 70 deg"),
+                    ("DIRECT", "damping only, nothing protects you"), (K("FCS Mode Cycle"), "changes the mode"), ("Sea level", "Mach 1.25 (1400 km/h)"), ("11 km", "Mach 2.13")]),
         ("MASSES", [("Empty", "18 500 kg"), ("Internal fuel", "10 300 kg"), ("Max take-off", "35 000 kg")]),
-        ("ENGINES (AL-41F1)", [("Idle", "66 % N2"), ("Afterburner", "throttle past 80 %, lights after 0.7 s"),
-                               ("Thrust vectoring", "3-D, +-15 deg")]),
     ]),
-    ("Key bindings (default keyboard)", [
-        ("FLIGHT", [("Arrows", "pitch / roll"), ("Z / X", "rudder"), ("Num+ / Num-", "throttle"),
-                    ("RAlt / RShift+PgUp/PgDn", "left / right throttle"), ("RCtrl+; . , /", "trim"),
-                    ("LCtrl+T", "trim reset")]),
-        ("AIRCRAFT", [("G", "gear"), ("F", "landing flaps"), ("B / LShift+B / LCtrl+B", "airbrake toggle / on / off"),
-                      ("W", "wheel brakes"), ("LCtrl+C", "canopy"), ("LCtrl+R / LAlt+R", "refuelling probe / fuel dump"), ("RCtrl+L / LCtrl+L", "navigation / anti-collision lights"),
-                      ("RAlt+L / L", "taxi, landing light / panel light"), ("LCtrl+E (hold 1 s)", "eject"),
-                      ("RCtrl+H / RShift+H", "radio channel up / down (or KAN knob)")]),
-        ("COMBAT AND DISPLAYS", [("Space / LAlt+Space", "gun (Space in GUN mode)"), ("E", "ECM on / off"),
-                                 ("LShift+W", "jettison the selected store"), ("LAlt+T", "stopwatch start / stop / reset"),
-                                 ("RCtrl+Enter / M", "controls indicator / mirrors"), ("LAlt+H", "helmet display on / off"),
-                                 ("LAlt+1..8 / RAlt+1..8", "left / right display page (or its edge keys)"),
-                                 ("LCtrl+` / LShift+`", "steerpoint next / previous (or TChK knob)"),
-                                 ("Q / LShift+Q", "countermeasures program / mode")]),
+    ("Keys: flying", [
+        ("FLIGHT", [("Arrows, Z / X", "pitch, roll, rudder"), ("Num+ / Num-", "throttle"), (K("Landing Gear Up/Down"), "gear"), (K("Airbrake"), "airbrake"), (K("Wheel Brakes"), "wheel brakes"),
+                    ("RCtrl + ; . , /", "trim"), (K("Trim Reset"), "trim reset"), (K("Canopy Open/Close"), "canopy"), (K("Eject (hold)"), "eject: hold for 1 s")]),
+        ("AUTOPILOT", [(K("Autopilot - Altitude Hold On/Off"), "hold altitude"), (K("Autopilot - Attitude Hold On/Off"), "hold attitude"),
+                       (K("Autopilot - Return to Level Flight"), "return to level"), (K("Autopilot - Follow Route On/Off"), "fly the route"),
+                       (K("Autopilot - ILS Approach On/Off"), "ILS approach to 60 m, gear down"), (K("Auto-Throttle On/Off (present speed)"), "auto-throttle"),
+                       (K("Autopilot - Disengage"), "everything off (or move the stick)")]),
+        ("NAVIGATION", [(K("Steerpoint Next", "Steerpoint Previous"), "steerpoint next / previous"), (K("Radio Beacon Next (farther)"), "next radio beacon"),
+                        (K("Satellite Navigation On/Off"), "satellite navigation on / off"), (K("Stopwatch Start / Stop / Reset"), "stopwatch")]),
+        ("LIGHTS AND FUEL", [(K("Navigation Lights On/Off", "Anti-Collision Lights On/Off"), "navigation / anti-collision"), (K("Gear Light: Off / Taxi / Landing"), "taxi, landing light"),
+                             (K("Panel Lighting: Off / Dim / Bright"), "panel lighting"), (K("Refuelling Probe In/Out"), "refuelling probe"), (K("Fuel Dump On/Off"), "fuel dump")]),
     ]),
-    ("HUD and warnings", [
-        ("HUD", [("Left box", "indicated airspeed, km/h"), ("Right box", "altitude, m"), ("Top", "heading"),
-                 ("Left column", "Mach, G, AoA"), ("Right", "vertical speed, m/s"), ("Centre", "waterline, horizon bars"),
-                 ("GEAR", "gear down"), ("Ladder", "5 deg pitch rungs, dashed = nose down"),
-                 ("Circle with wings", "flight-path marker (X = held at the edge)"),
-                 ("Lower right", "weapon, count, ARM / SAFE"), ("Large circle", "R-73 seeker (small circle = lock)"),
-                 ("Ring with dot", "gun pipper"), ("Tick under heading", "steer to the steerpoint"),
-                 ("Top tape", "heading, numbers in tens of degrees"), ("AP ATT / ALT / LVL", "autopilot mode")]),
-        ("HUD WARNINGS", [("ANGLE", "AoA limit reached"), ("LIMIT", "g / AoA limiter active"),
-                          ("DIRECT", "FCS in direct mode"), ("LOCK", "radar tracking us"),
-                          ("LAUNCH", "radar missile launch (blinks)")]),
-        ("EW PAGE (MFI)", ["Threat ring with radar emitters, lock and launch marks",
-                           "Chaff / flare counts, countermeasure program MAN / AUTO"]),
+    ("Keys: weapons and defence", [
+        ("WEAPONS", [(K("Master Arm ON", "Master Arm SAFE"), "master arm on / safe"), (K("Weapon Mode AA", "Weapon Mode AG", "Weapon Mode GUN"), "air-air / air-ground / gun"),
+                     (K("Weapon Station Step"), "next weapon"), (K("Weapon Release"), "fire"), (K("Gun Trigger"), "gun in any mode"),
+                     (K("Weapon Bays Open/Close (all)"), "open the bays by hand"), (K("Selective Jettison (selected store)"), "drop the selected store")]),
+        ("DEFENCE", [(K("Countermeasures Program Dispense"), "countermeasures program"), (K("Countermeasures Mode: Off / Manual / Auto"), "OFF / MAN / AUTO"), (K("Dispense Chaff", "Dispense Flare"), "chaff / flare"),
+                     (K("ECM On/Off", "ECM Automatic Mode On/Off"), "jammer on / automatic")]),
+        ("BOMB TARGET", [(K("Mark Target under the HUD Cross"), "mark what the small HUD cross points at"), (K("Mark Steerpoint as Target"), "mark the steerpoint"), (K("Clear Target Mark"), "clear the mark")]),
+        ("S-70 WINGMAN (IN ITS MISSION)", [("\\ then F10", "radio menu: join, scout ahead, hold, return"), ("Map label S70", "sends it to that point"), ("Report contacts", "list, and marks on the F10 map")]),
     ]),
-    ("Flight aids and landing", [
-        ("AUTOPILOT", [("A", "attitude hold on / off"), ("H", "altitude hold on / off"),
-                       ("Backspace", "level flight, then altitude hold"), ("LAlt+0", "autopilot off"),
-                       ("Stick input", "disengages (tone, AP OFF caution)")]),
-        ("LANDING", [("AoA bracket", "on speed (13 deg AoA): marker centred"),
-                     ("ILS bars", "gear down: fly towards the bars"),
-                     ("R + number", "radar altitude, m (below 1500 m)"),
-                     ("P", "drag chute; again = jettison"),
-                     ("Chute limit", "torn off above 330 km/h")]),
-        ("CAUTIONS", [("Master caution", "acknowledge, silence the tone"),
-                      ("CAUT page (MFI)", "amber = caution, red = warning"),
-                      ("BINGO", "fuel below bingo (OSTAT knob)"),
-                      ("ENGINE FIRE", "pull the fire handle (left console, aft)"),
-                      ("SAFE GND", "weapons are safe while on the ground")]),
+    ("Keys: sensors and displays", [
+        ("RADAR", [(K("Radar Off / Standby / On"), "off / standby / on"), (K("Radar Mode: Search / TWS / Ground"), "search / track-while-scan / ground"), ("; . , /", "cursor up / down / left / right"),
+                   (K("Radar Range Increase", "Radar Range Decrease"), "range"), (K("Radar Lock / Unlock (target under cursor)"), "lock under cursor / unlock"), (K("Radar Lock Next Target"), "lock next target"),
+                   (K("Radar Arrays: Nose / Nose + Cheek"), "nose / nose and side arrays"), (K("Radar L-band Search On/Off"), "L-band search"), (K("IFF Interrogator On/Off"), "friend or foe query")]),
+        ("OTHER SENSORS", [(K("IRST On/Off"), "infrared search"), (K("Data Link: Send + Receive / Receive / Off"), "data link: both / receive / off"), (K("Helmet Display On/Off"), "helmet display")]),
+        ("DISPLAYS", [("LAlt / RAlt + 1..8", "page on left / right display"), (K("MFI Map Range Step"), "map range"), (K("HUD Declutter"), "HUD declutter")]),
     ]),
-    ("N036 radar", [
-        ("RADAR KEYS", [("I", "off / standby / on"), ("LShift+I", "mode: search / TWS / ground"),
-                        ("LCtrl+I", "arrays: nose 60 / +cheek 120 deg"), ("LShift+O", "L-band IFF on / off"),
-                        ("O", "IFF interrogate (8 s)"), ("; , . /", "cursor up / left / down / right"),
-                        ("= / -", "range 10 ... 320 km"), ("Enter", "lock under cursor / unlock"),
-                        ("J", "lock next target")]),
-        ("SYMBOLS", [("Red triangle", "hostile (no IFF reply)"), ("Green arc", "friendly"),
-                     ("Amber square", "unknown (IFF off)"), ("Circle", "locked target"),
-                     ("HUD square", "locked target (X = off the HUD)"),
-                     ("HUD scale", "range, Rmax / no-escape / Rmin"), ("PR / SHOOT", "in range: fire")]),
-        ("SHOOTING", ["Lock (Enter), wait for PR, fire: the bays open, the R-77 drops, then lights",
-                      "Hold the lock until the missile goes active (about 15 km from the target)"]),
+    ("HUD", [
+        ("ALWAYS", [("Left box", "airspeed, km/h"), ("Right box", "altitude, m"), ("Top scale", "heading; the tick shows the steerpoint"), ("Left column", "Mach, g, angle of attack"),
+                    ("Right column", "climb rate, m/s"), ("Circle with wings", "where the jet is going"), ("Pitch lines", "every 5 deg; dashed = below horizon")]),
+        ("FIGHTING", [("Square", "locked target"), ("Scale on the right", "range, longest and shortest shot"), ("ПР / SHOOT", "in range: fire"), ("Large circle", "heat seeker; small circle = it sees it"),
+                      ("Ring with dot", "gun sight"), ("Cross in a circle", "where a bomb would hit now"), ("Two bars above it", "that point is below the HUD"), ("TR", "seconds to automatic release"),
+                      ("Lower right", "weapon, number left, ARM or SAFE")]),
+        ("WARNINGS", [("ANGLE", "angle of attack limit"), ("LIMIT", "g or angle limiter working"), ("DIRECT", "flight controls without limits"), ("LOCK", "a radar tracks you"),
+                      ("LAUNCH", "radar missile on its way"), ("MISSILE + clock", "missile seen, direction"), ("SAFE GND", "weapons locked on the ground")]),
     ]),
-    ("Bombs", [
-        ("DROPPING FAB-500 / FAB-250", ["1  Weapon mode AG (7), master arm ON (LShift+A)",
-                                        "2  Station step (D) picks the next bomb; the HUD shows type and count",
-                                        "3  Roll in from about 3500 m, dive 45 deg, about 900 km/h",
-                                        "4  Below about 1600 m the pipper rises into the HUD",
-                                        "5  Pipper on the target, wings level: press Space",
-                                        "6  Hold the dive until the bomb is away (1 s), pull out"]),
-        ("HUD SYMBOLS", [("Cross in a circle", "where the bomb lands if released now"),
-                         ("Two bars above it", "impact point below the HUD: dive steeper"),
-                         ("D / T", "ground distance (km) / fall time (s)")]),
-        ("NOTES", ["The pipper allows for the 0.9 s the bay doors need to open",
-                   "It does not allow for wind: aim upwind of the target",
-                   "Release above 1000 m: room to pull out, clear of the fragments",
-                   "LShift+W drops only the selected store, LCtrl+W all wing stores"]),
+    ("Displays", [
+        ("PAGES (LAlt = LEFT, RAlt = RIGHT)", [("1  ENG", "engines and fuel tanks"), ("2  FLT", "horizon, dials, nozzles"), ("3  STRS", "weapons, gun, bays"), ("4  EW", "threats, countermeasures"),
+                                     ("5  NAV", "compass, steerpoint, beacon"), ("6  CAUT", "warnings and cautions"), ("7  TAC", "map with all sensors"), ("8  RDR", "radar")]),
+        ("CONTACT SYMBOLS", [("Red triangle", "hostile"), ("Green arc", "friendly"), ("Amber square", "unknown"), ("Circle", "locked"), ("Outline only", "from the data link"),
+                             ("Dashed line", "infrared: direction, no range"), ("Amber ring, L", "L-band: rough position")]),
+        ("GOOD TO KNOW", ["The right display changes page with the phase of flight",
+                          "Its top right corner suggests the next action", "Both can be switched off: Options > Special > Su-57",
+                          "N/A on a sensor: it was not made for this DCS version"]),
+        ("BRIGHTNESS", [(K("Display Brightness Up", "Display Brightness Down"), "displays"), (K("Display Brightness: Day / Night"), "displays: day / night"), (K("HUD Brightness: Low / Medium / Max"), "HUD")]),
+    ]),
+    ("Air-to-air missiles", [
+        ("RADAR-GUIDED: R-77, R-77M, R-37M", [f"1  Radar ON ({K('Radar Off / Standby / On')}), cursor on the target, lock ({K('Radar Lock / Unlock (target under cursor)')})",
+                                 f"2  Master arm ON ({K('Master Arm ON')}), air-air ({K('Weapon Mode AA')}), missile ({K('Weapon Station Step')})", f"3  ПР on the HUD: fire ({K('Weapon Release')})",
+                                 "4  Hold the lock until the missile is within 15 km of the target"]),
+        ("HEAT-SEEKING: R-73, R-74M2", ["No radar needed. Put the target in the large circle,", "wait for the steady tone, fire"]),
+        ("LONGEST RANGE, HEAD-ON AT 10 km", [("R-73", "about 28 km"), ("R-74M2", "about 40 km"), ("R-77", "about 65 km"), ("R-77M", "about 155 km"), ("R-37M", "about 285 km")]),
+        ("NOTES", ["A target that turns away halves the range, or worse", "Missiles under the wings show on enemy radar", "Longest shots miss often: fire inside two thirds"]),
+    ]),
+    ("Ground attack", [
+        ("BOMBS: FAB-250, FAB-500, RBK-500", [f"1  Air-ground mode ({K('Weapon Mode AG')}), master arm ON ({K('Master Arm ON')})", "2  From 3500 m dive at 45 deg and 900 km/h",
+                                        "3  Pipper on the target, wings level, press Space", "4  Hold the dive until the bomb is gone, pull out above 1000 m"]),
+        ("AUTOMATIC RELEASE", [f"1  Small HUD cross on the target: {K('Mark Target under the HUD Cross')}. Or the steerpoint: {K('Mark Steerpoint as Target')}",
+                               "2  Hold Space, steer the line to the middle", "3  TR counts down, the bomb drops by itself", f"4  {K('Clear Target Mark')} clears the mark"]),
+        ("MISSILES", [("Kh-58UShK, Kh-31P", "against radars: turn towards it, fire"), ("Kh-31A, Kh-35", "against ships: radar in ground mode,"), ("", "lock the ship, fire")]),
+        ("NOTES", ["The pipper does not allow for wind: aim upwind", "Loadouts named AI pilots only cannot be aimed by you"]),
+    ]),
+    ("Defence and emergencies", [
+        ("MISSILE", ["1  Turn so that it comes from the side", f"2  Countermeasures ({K('Countermeasures Program Dispense')}). In AUTO they leave by themselves", f"3  Jammer against radar missiles ({K('ECM On/Off')})",
+                     "4  Dive. Thick air stops a missile sooner"]),
+        ("YOU CARRY", [("Chaff / flares", "21 / 21"), ("Gun", "150 rounds, six seconds")]),
+        ("EMERGENCIES", [("Engine fire", "throttle idle, pull that fire handle"), ("Engine failed", "start button, with the APU running"), ("Hydraulics 1", "gear only by emergency handle"),
+                         (K("Emergency Gear Extension PULL"), "emergency gear extension"), ("Hydraulics 2", "slower controls"), ("Oxygen", "10 minutes: descend"),
+                         ("Computer", "DIRECT: fly gently"), ("Generator", "check the switches, land soon")]),
+        ("CAUTIONS", [(K("Master Caution Reset"), "acknowledge, stop the tone"), ("CAUT page", "red = warning, amber = caution")]),
     ]),
 ]
 

@@ -20,11 +20,11 @@ from common import paths
 from common.blender_edm import d2b
 
 CB.MATS.update({
-    "suit": ((70, 78, 66), .90, 0, dict(grain=("t_weave", .010, .16), mott=.20, cloth=1)),
-    "vest": ((44, 49, 40), .86, 0, dict(grain=("t_weave", .016, .30), edge=((84, 88, 74), .35), mott=.18, cloth=1)),
-    "strap": ((112, 110, 94), .82, 0, dict(grain=("t_weave", .014, .40), mott=.14, cloth=1)),
+    "suit": ((47, 55, 52), .95, 0, dict(grain=("t_weave", .010, .30), mott=.34, cloth=1)),
+    "vest": ((29, 33, 32), .94, 0, dict(grain=("t_weave", .016, .30), edge=((84, 88, 74), .35), mott=.18, cloth=1)),
+    "strap": ((78, 80, 74), .90, 0, dict(grain=("t_weave", .014, .40), mott=.14, cloth=1)),
     "helmet": ((198, 200, 196), .26, 0, dict(grain=("noise", .0040, .012), edge=((120, 122, 120), .5), mott=.05)),
-    "trim": ((34, 35, 36), .55, 0, dict(grain=("noise", .0012, .05), edge=((80, 80, 80), .4), mott=.08)),
+    "trim": ((26, 28, 31), .75, 0, dict(grain=("noise", .0012, .05), edge=((80, 80, 80), .4), mott=.08)),
     "visor": ((16, 15, 17), .05, .45, dict()),
     "mask": ((46, 52, 48), .58, 0, dict(grain=("noise", .0014, .05), edge=((90, 94, 90), .3), mott=.10)),
     "hose": ((38, 40, 39), .68, 0, dict(grain=("noise", .0015, .05), mott=.12)),

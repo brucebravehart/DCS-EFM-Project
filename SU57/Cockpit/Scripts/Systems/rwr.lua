@@ -6,7 +6,7 @@
 --   AZIMUTH (rad, relative to the nose), ELEVATION, POWER (0..1), SIGNAL (1 search, 2 lock, 3 launch),
 --   GENERAL_TYPE (0 EWR, 1 aircraft, 2 surface, 3 ship), TIME (s since last received), SOURCE, UNIT_TYPE.
 -- This script turns them into display data for the MFI "EW" page and the HUD:
---   RWR_T<i>_VIS / _X / _Y / _TYPE / _SIG / _LAUNCH   threat symbol i (x, y in display units, +-1 = ring)
+--   RWR_T<i>_VIS / _X / _Y / _DEG / _TYPE / _SIG / _LAUNCH   threat symbol i (x, y in display units, +-1 = ring)
 --   RWR_COUNT, RWR_LOCK (any lock), RWR_LAUNCH (any launch, blinking), RWR_LAUNCH_RAW (steady, for the
 --   countermeasure AUTO program in weapon_system.lua).
 -- (verify) the azimuth sign: positive = left of the nose is assumed, as in the A-4E-C scope drawing.
@@ -108,6 +108,7 @@ function update()
 			setp(p .. "VIS", 1)
 			setp(p .. "X", -r * math.sin(az))
 			setp(p .. "Y",  r * math.cos(az))
+			setp(p .. "DEG", math.floor(-math.deg(az) + 0.5) % 360)        -- bearing from the nose, clockwise
 			setp(p .. "TYPE", contact(i, "GENERAL_TYPE"))
 			setp(p .. "SIG", sig)
 			setp(p .. "LAUNCH", (sig >= 3 and blink_on) and 1 or 0)

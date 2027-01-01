@@ -7,15 +7,17 @@ declare_plugin(self_ID, {
 	installed     = true,
 	dirName       = current_mod_path,
 	displayName   = _("Su-57"),
+	shortName     = "Su-57",             -- campaign list and file menu
+	fileMenuName  = _("Su-57"),
 	developerName = _("Robert"),
-	version       = "0.15.0",
+	version       = "0.21.0",
 	state         = "installed",
-	info          = _("Su-57 (T-50) with a custom external flight model: Goman-Khrabrov stall model, NDI fly-by-wire, 3D TVC, internal bays."),
+	info          = _("The Su-57 is Russia's fifth-generation multirole fighter: a low radar signature, weapons carried inside the airframe, supersonic flight without afterburner and engines that steer the jet by thrust. This free community mod brings a clickable cockpit, an active phased-array radar with side arrays, infrared search, data link and missile warning, and air-to-air, anti-radar, anti-ship and bombing loadouts. New here? Start with the 14 lessons in Training. The manual is in the mod folder: Docs/Su-57 Pilot Manual.pdf."),
 	binaries      = { 'SU57_EFM.dll' },
 	-- Module tile / main menu art (Skins/1/icon*.png, Skins/1/ME/*.png; built by tools/menu_art/make_menu_art.py)
 	Skins         = { { name = _("Su-57"), dir = "Skins/1" } },
 	-- Instant Action missions (Missions/QuickStart/*.miz; built by tools/missions/make_quickstart.py)
-	Missions      = { { name = _("Su-57"), dir = "Missions" } },
+	Missions      = { { name = _("Su-57"), dir = "Missions", CLSID = "{Su-57 EFM missions}" } },
 	InputProfiles = { ["Su-57"] = current_mod_path .. '/Input/Su-57' },
 	LogBook      = { { name = _("Su-57"), type = "Su-57" } },
 	encyclopedia_path = current_mod_path .. '/Encyclopedia',

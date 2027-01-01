@@ -5,14 +5,17 @@ local i18n = require('i18n')
 local _ = i18n.ptranslate
 
 return {
-	cockpitLang = DbOption.new():setValue(1):combo({ DbOption.Item(_("Russian")):Value(1), DbOption.Item(_("English")):Value(2) }),
+	cockpitLang = DbOption.new():setValue(3):combo({ DbOption.Item(_("As set in DCS (Gameplay tab)")):Value(3), DbOption.Item(_("Russian")):Value(1), DbOption.Item(_("English")):Value(2) }),
 	units = DbOption.new():setValue(1):combo({ DbOption.Item(_("Metric (km/h, m, km)")):Value(1), DbOption.Item(_("Imperial (kt, ft, nm)")):Value(2) }),
+	mapRange = DbOption.new():setValue(2):combo({ DbOption.Item(_("20 km")):Value(1), DbOption.Item(_("40 km")):Value(2), DbOption.Item(_("80 km")):Value(3), DbOption.Item(_("160 km")):Value(4) }),
+	hmdOn = DbOption.new():setValue(true):checkbox(),
+	autoPages = DbOption.new():setValue(true):checkbox(),
+	pilotHints = DbOption.new():setValue(true):checkbox(),
+	assistant = DbOption.new():setValue(true):checkbox(),
 	voiceWarnings = DbOption.new():setValue(true):checkbox(),
 	failureMessages = DbOption.new():setValue(true):checkbox(),
-	hmdOn = DbOption.new():setValue(true):checkbox(),
-	ejectHoldTenths = DbOption.new():setValue(10):slider(Range(5, 30)),
+	ejectHoldTenths = DbOption.new():setValue(10):combo({ DbOption.Item(_("0.5 s")):Value(5), DbOption.Item(_("1 s")):Value(10), DbOption.Item(_("2 s")):Value(20), DbOption.Item(_("3 s")):Value(30) }),
 	cmSalvos = DbOption.new():setValue(2):slider(Range(1, 8)),
-	cmInterval = DbOption.new():setValue(1):combo({ DbOption.Item(_("0.25 s")):Value(1), DbOption.Item(_("0.5 s")):Value(2), DbOption.Item(_("1.0 s")):Value(3) }),
+	cmInterval = DbOption.new():setValue(1):combo({ DbOption.Item(_("0.25 s")):Value(1), DbOption.Item(_("0.5 s")):Value(2), DbOption.Item(_("1 s")):Value(3) }),
 	cmMix = DbOption.new():setValue(3):combo({ DbOption.Item(_("1 chaff + 1 flare")):Value(1), DbOption.Item(_("2 chaff + 1 flare")):Value(2), DbOption.Item(_("1 chaff + 2 flares")):Value(3), DbOption.Item(_("2 flares")):Value(4), DbOption.Item(_("2 chaff")):Value(5) }),
-	mapRange = DbOption.new():setValue(2):combo({ DbOption.Item(_("20 km")):Value(1), DbOption.Item(_("40 km")):Value(2), DbOption.Item(_("80 km")):Value(3), DbOption.Item(_("160 km")):Value(4) }),
 }

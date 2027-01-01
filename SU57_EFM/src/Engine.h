@@ -1,9 +1,10 @@
 #pragma once
 #include "Common.h"
+#include "Data.h"
 
 namespace su57 {
 
-// AL-41F1 (izd. 117) turbofan: start sequence, spool dynamics, afterburner, 3D thrust vectoring.
+// AL-41F1 (izd. 117) or AL-51F1 (izd. 30) turbofan: start sequence, spool dynamics, afterburner, 3D thrust vectoring.
 class Engine {
 public:
     enum State { OFF, CRANKING, LIGHTING, RUNNING, FLAMEOUT };
@@ -12,6 +13,8 @@ public:
     void stopCmd()     { if (state_ != OFF) state_ = OFF; }
     void hotStart(double n2) { state_ = RUNNING; n2_ = n2; ab_ = 0; }
     void coldStart()   { state_ = OFF; n2_ = 0; ab_ = 0; egt_ = -1; }
+    void setAL51(bool on)       { k_mil_ = on ? data::al51_mil : 1; k_max_ = on ? data::al51_max : 1; k_sfc_ = on ? data::al51_sfc : 1; }
+    void setInlet(double k) { inlet_ = clamp(k, 0, 1); }            // intake ramps off their schedule
     void setIntegrity(double k) { integrity_ = clamp(k, 0, 1); }
 
     // Thrust vector in std body frame for a nozzle deflected by pitch (+ up-thrust => nose down) / yaw.
@@ -30,7 +33,8 @@ public:
 private:
     State state_ = OFF;
     double windmill_ = 0;
-    double n2_ = 0, ab_ = 0, ab_delay_ = 0, thrust_ = 0, ff_ = 0, egt_ = 15, nozzle_ = 0.5, integrity_ = 1;
+    double n2_ = 0, ab_ = 0, ab_delay_ = 0, thrust_ = 0, ff_ = 0, egt_ = 15, nozzle_ = 0.5, integrity_ = 1, inlet_ = 1;
+    double k_mil_ = 1, k_max_ = 1, k_sfc_ = 1;      // AL-51F1 against AL-41F1
 };
 
 } // namespace su57

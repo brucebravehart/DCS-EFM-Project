@@ -27,7 +27,7 @@ _ = function(s) return s end
 function declare_weapon(t) DECL[t.name or #DECL + 1] = t end
 function declare_loadout(t) LOAD[t.CLSID or #LOAD + 1] = t end
 function add_aircraft(t) CRAFT[#CRAFT + 1] = t end
-function pylon(n, ty, x, y, z, params, launchers) return { n = n, ty = ty, params = params, launchers = launchers } end
+function pylon(n, ty, x, y, z, params, launchers) return { n = n, ty = ty, x = x, y = y, z = z, params = params, launchers = launchers } end
 function predefined_warhead(n) return { mass = 1, expl_mass = 1, caliber = 1 } end
 function aircraft_task(n) return { n = n } end
 local sym = {}
@@ -149,6 +149,23 @@ def models():
     check("wing pylons show with a store", all(p["params"]["arg"] == 307 + p["n"] and p["params"]["arg_value"] == 0 and all(e["arg_value"] == 1 for e in p["launchers"].values()) for p in wing))
 
 
+def stations():
+    """Model and SU57.lua agree on the hanging points; pylons start behind the leading edge; bay missiles stay inside the doors."""
+    import ast
+    src = (MOD.parent / "tools/exterior/build_exterior.py").read_text(encoding="utf-8"); val = lambda a, b: eval(src[src.index(a) + len(a):src.index(b, src.index(a))], {})
+    conn = val("for n, xyz in enumerate(", ", 1)}"); length = val("WING_PYLONS = ", "\n"); doors = {d[0]: d for d in ast.literal_eval(src[src.index("DOORS = ") + 8:src.index("DOOR_GAP")].strip())}
+    ac = runtime([MOD / "Weapons/SU57_Weapons.lua", MOD / "SU57.lua"], {"custom_missiles": True})["CRAFT"][1]; P = {p["n"]: p for p in ac["Pylons"].values()}
+    check("hanging points equal in the model and SU57.lua", all(abs(a - b) < 1e-6 for n, p in P.items() for a, b in zip(conn[n - 1], (p["x"], p["y"], p["z"]))))
+    edge = {1.28: 0.85, 3.9: -0.84, 5.0: -2.08}      # wing leading edge; lower intake lip under the engine
+    for n in (1, 2, 3, 10, 11, 12): x = P[n]["x"] + length[n][0] / 2; check(f"pylon {n} starts behind the leading edge", x < edge[abs(P[n]["z"])] - .1, f"{x:.2f}")
+    nose = {"{FBC29BFE-3D24-4C64-B81D-941239D12249}": (1.88, -1.00), "{SU57_R74M2}": (1.47, -1.47), "{B4C01D60-A8A3-4237-BD72-CA7655BC0FE9}": (2.43, -1.17), "{SU57_R77M}": (1.87, -1.87)}      # measured model ends
+    for n, d in ((4, "Door_SideBay_L"), (9, "Door_SideBay_R"), (5, "Door_MainBay_FL"), (6, "Door_MainBay_RL")):
+        for e in P[n]["launchers"].values():
+            if e["CLSID"] in nose:
+                dx = P[n]["x"] + (e["attach_point_position"][1] if e["attach_point_position"] else 0); a, b = nose[e["CLSID"]]; check(f"station {n}: {e['CLSID'][1:9]} between the door ends", dx + a < doors[d][3] and dx + b > doors[d][4] - .02, f"{dx + b:.2f} .. {dx + a:.2f}")
+    a = ac["encyclopediaAnimation"]["args"]; check("bays open in the loadout preview", (a[26], a[338], a[27]) == (1, 1, 1))
+
+
 def flame():
     """The afterburner textures named in SU57.lua exist in the layout DCS's effect expects."""
     g = runtime([MOD / "Weapons/SU57_Weapons.lua", MOD / "SU57.lua"], {"custom_missiles": True})
@@ -159,6 +176,6 @@ def flame():
             check(f"nozzle {i} flame{suf}", got == (size, mips, b"DXT5"), str(got))
 
 
-structure(); pylons(); values(); models(); flame()
+structure(); pylons(); values(); models(); stations(); flame()
 print("PASS" if not fails else f"{fails} FAILED")
 sys.exit(1 if fails else 0)

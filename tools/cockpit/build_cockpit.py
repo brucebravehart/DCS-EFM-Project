@@ -185,7 +185,7 @@ def make_materials():
     full = lambda n, p: mat(n, *(f"su57_cpt_{n}_{k}.dds" for k in ("diff", "nrm", "RoughMet", "glow")), PANEL_LIGHT_ARG, p)
     M = {f"atlas{a}": full(f"atlas{a}", 1.0) for a in range(NBAKE)}; M["plate"] = full("plates", 1.2); M["decal"] = mat("decals", "su57_cpt_decals.dds")
     M["lamp_off"] = mat("lamps_off_m", "su57_cpt_lamps_off.png"); M["lamp_on"] = mat("lamps_on_m", "su57_cpt_lamps_on.png", glow="su57_cpt_lamps_on.png", power=1.6)
-    for k, f, d, a in (("hudglass", (.90, .97, .90), (.42, .62, .46), .055), ("sideglass", (.95, .97, .95), (.60, .66, .62), .03)):
+    for k, f, d, a in (("hudglass", (.975, .985, .975), (.42, .62, .46), .055), ("sideglass", (.95, .97, .95), (.60, .66, .62), .03)):
         m, g = new_material("su57_cpt_" + k, "EDM_Glass_Material"); 
         if k == "hudglass": im = bpy.data.images.load(os.path.join(TEXDIR, "su57_cpt_hudglass_dirt.png")); im.name = "su57_cpt_hudglass_dirt"      # painted coating (make_textures.py)
         setup_glass(m, g, f, TEXDIR, f"su57_cpt_{k}_dirt", d, a); M[k] = m
